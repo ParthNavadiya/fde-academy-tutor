@@ -18,3 +18,9 @@ Reproduce: `./setup.sh && ./test.sh`. For Chromium smoke tests: `cd frontend && 
 - Built the production frontend and ran the full headless Chromium smoke test on port 8001: passed.
 - Same-origin requests on alternate loopback ports work; mismatched origins remain rejected.
 - Added a visible HTML loading/error recovery screen, React runtime error boundary, no-cache HTML, and configurable start port. Embedded browser behavior on the learner's Mac was not directly tested.
+
+## Detailed lesson reader
+- All 233 section IDs have a matching individually authored diagram, walkthrough, common mistake and practice check, validated at course load and by the curriculum test.
+- Existing section IDs, learning evidence and SQLite schema are unchanged.
+- Diagrams use responsive HTML/CSS and require neither an external image service nor a local model.
+- 26 automated tests, production type check/build and full Chromium smoke flow on port 8001: PASS. New browser checks cover visual lesson content, collapsible practice check, navigation between Daily lesson and Masterclass tutor, and Day 30 reading.

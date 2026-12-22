@@ -8,6 +8,23 @@ from typing import Literal
 
 COURSE = json.loads(Path(__file__).with_name("sections.json").read_text())
 SECTIONS = {s["id"]: s for d in COURSE["days"] for m in d["modules"] for s in m["sections"]}
+# The expanded explanations are maintained separately from stable section IDs.
+# Fail loudly on missing, duplicate, empty, or malformed lesson content.
+details = {}
+for line in Path(__file__).with_name("lesson_details.txt").read_text().splitlines():
+    if not line.strip() or line.startswith("#"):
+        continue
+    section_id, diagram, walkthrough, mistake, practice_check = line.split("|")
+    nodes = [node.strip() for node in diagram.split(" > ")]
+    steps = [step.strip() for step in walkthrough.split("~")]
+    if section_id in details or len(nodes) < 3 or len(steps) < 3 or not all([*nodes, *steps, mistake, practice_check]):
+        raise ValueError(f"Invalid detailed lesson: {section_id}")
+    details[section_id] = {"diagram": nodes, "walkthrough": steps, "mistake": mistake, "practice_check": practice_check}
+if details.keys() != SECTIONS.keys():
+    raise ValueError(f"Detailed lesson coverage mismatch: {SECTIONS.keys() ^ details.keys()}")
+for sid, section in SECTIONS.items():
+    section["detail"] = details[sid]
+
 QUIZZES = {q["id"]: q for q in COURSE["quizzes"]}
 INTERVALS = [1, 3, 7, 14, 30]
 

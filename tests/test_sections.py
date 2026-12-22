@@ -16,6 +16,8 @@ class SectionsTest(unittest.TestCase):
         self.assertEqual(len(COURSE['days']),30)
         self.assertEqual(len(SECTIONS),233)
         self.assertTrue(all(s['check'][0] and s['check'][1] and s['tasks'] for s in SECTIONS.values()))
+        self.assertTrue(all(len(s['detail']['diagram'])>=3 and len(s['detail']['walkthrough'])>=3 and s['detail']['mistake'] and s['detail']['practice_check'] for s in SECTIONS.values()))
+        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),233)
         self.assertEqual(len(COURSE['quizzes']),6)
         self.assertEqual(len(COURSE['practicals']),6)
     def test_approval_and_persistence(self):

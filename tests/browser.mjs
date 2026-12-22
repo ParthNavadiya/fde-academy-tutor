@@ -19,7 +19,13 @@ try{
  await page.getByText('Fixture assessment — 9/10').waitFor();
  await page.getByRole('button',{name:'Resume section 1/2.8'}).click();
  await page.getByRole('heading',{name:'Interactive playground'}).waitFor();
+ await page.getByRole('heading',{name:'Step-by-step explanation'}).waitFor();
+ assert.ok(await page.locator('.diagram-node').count()>=3);
+ await page.getByRole('heading',{name:'Common mistake'}).waitFor();
+ await page.getByText('Check your understanding — expected result').click();
+ await page.getByText('For 600 invoices with the same rates, hours saved=90 and avoided errors=48.').waitFor();
  await page.getByText('180',{exact:true}).waitFor();
+ await page.screenshot({path:'/tmp/fde-expanded-section.png',fullPage:true});
  await page.getByRole('button',{name:'2 hours',exact:true}).click();
  await page.getByRole('button',{name:'Mark understood'}).click();
  await page.getByRole('button',{name:'Completed',exact:true}).waitFor();
@@ -38,6 +44,15 @@ try{
  await page.getByRole('heading',{name:'Approve today’s learning session'}).waitFor();
  await page.getByRole('button',{name:'8 hours',exact:true}).click();
  await page.getByRole('heading',{name:'Core concepts'}).waitFor();
+ await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
+ await page.getByRole('heading',{name:'Step-by-step explanation'}).waitFor();
+ await page.getByLabel('Course day').selectOption('30');
+ await page.getByRole('heading',{name:'Step-by-step explanation'}).waitFor();
+ await page.getByText('Begin capstone demo with a customer and concrete problem, not a list of frameworks.').waitFor();
+ await page.getByRole('button',{name:'Daily lesson'}).click();
+ await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
+ assert.equal(await page.getByLabel('Course day').inputValue(),'1');
+ await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Open in playground'}).click();
  await page.getByLabel('I trust this code.').check();
  await page.getByRole('button',{name:'Run code'}).click();
@@ -82,5 +97,5 @@ try{
  await page.getByRole('button',{name:'30-day roadmap'}).click();
  await page.getByRole('heading',{name:'30-day roadmap'}).waitFor();
  assert.deepEqual(errors,[]);
- console.log('PASS browser: history import, KPI simulation, section completion, module quiz, approval, Python/JS/TS execution, quiz, completion, persistence, portfolio, light theme, mobile navigation.');
+ console.log('PASS browser: detailed lessons, diagram, daily-to-section navigation and Day 30, history import, KPI simulation, section completion, module quiz, approval, Python/JS/TS execution, quiz, completion, persistence, portfolio, light theme, mobile navigation.');
 }finally{await browser.close()}
