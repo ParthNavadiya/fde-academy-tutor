@@ -93,6 +93,14 @@ class AcademyTests(TestCase):
     def test_cross_origin(self):
         r=self.client.post("/api/availability",json={"hours":8},headers={"Origin":"https://evil.example"})
         self.assertEqual(r.status_code,403)
+    def test_alternate_port_origin(self):
+        for host in ("127.0.0.1","localhost"):
+            authority=f"{host}:8001"
+            headers={"Host":authority,"Origin":f"http://{authority}"}
+            self.assertEqual(self.client.get("/api/course",headers=headers).status_code,200)
+            self.assertEqual(self.client.post("/api/availability",json={"hours":2},headers=headers).status_code,200)
+            headers["Origin"]=f"http://{host}:9999"
+            self.assertEqual(self.client.post("/api/availability",json={"hours":0},headers=headers).status_code,403)
     def test_all_days(self):
         for day in range(1,31): self.finish(day)
         self.assertEqual(self.state()["current"],31)

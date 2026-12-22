@@ -5,10 +5,11 @@ const require=createRequire(new URL('../frontend/package.json',import.meta.url))
 const {chromium}=require('playwright');
 const browser=await chromium.launch({headless:true, ...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
 const page=await browser.newPage({viewport:{width:1440,height:1000}});
+const base=process.env.TEST_BASE_URL||'http://127.0.0.1:8000';
 const errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 try{
- await page.goto('http://127.0.0.1:8000');
+ await page.goto(base);
  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
  await page.screenshot({path:'/tmp/fde-dashboard.png',fullPage:true});
  await page.getByRole('button',{name:'Masterclass tutor',exact:true}).click();
@@ -23,13 +24,13 @@ try{
  await page.getByRole('button',{name:'Mark understood'}).click();
  await page.getByRole('button',{name:'Completed',exact:true}).waitFor();
  await page.getByRole('button',{name:'Quizzes',exact:true}).click();
- const sections=await page.request.get('http://127.0.0.1:8000/api/sections').then(r=>r.json());
+ const sections=await page.request.get(base+'/api/sections').then(r=>r.json());
  for(const [i,q] of sections.quizzes[0].questions.entries()) await page.locator(`input[name=q${i}]`).nth(q[2]).check();
  await page.getByRole('button',{name:'Grade quiz'}).click();
  await page.getByRole('heading',{name:'Score 5/5'}).waitFor();
  await page.getByRole('button',{name:'Overview'}).click();
  // Postpone to assert the original day-level gate remains active.
- await page.request.post('http://127.0.0.1:8000/api/availability',{data:{hours:0}});
+ await page.request.post(base+'/api/availability',{data:{hours:0}});
  await page.reload();
  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
 
@@ -51,7 +52,7 @@ try{
  await page.locator('pre.output').getByText('42',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Quiz',exact:true}).click();
- const course=await page.request.get('http://127.0.0.1:8000/api/course').then(r=>r.json());
+ const course=await page.request.get(base+'/api/course').then(r=>r.json());
  for(const [i,q] of course.days[0].quiz.entries()) await page.locator(`input[name=q${i}]`).nth(q.answer).check();
  await page.getByRole('button',{name:'Submit quiz'}).click();
  await page.getByText('Score: 100%',{exact:true}).waitFor();

@@ -12,3 +12,9 @@ Tested in a Linux development environment, with a temporary SQLite database, Pyt
 - Python playground runs explicitly trusted source under local user permissions, not a sandbox. Bind to loopback only.
 
 Reproduce: `./setup.sh && ./test.sh`. For Chromium smoke tests: `cd frontend && npx playwright install chromium && cd .. && ./test.sh --browser`. On macOS test reminders only after granting permissions.
+
+## Alternate-port and startup recovery regression
+- 18 API/curriculum/example tests and 8 lab tests passed (26 total).
+- Built the production frontend and ran the full headless Chromium smoke test on port 8001: passed.
+- Same-origin requests on alternate loopback ports work; mismatched origins remain rejected.
+- Added a visible HTML loading/error recovery screen, React runtime error boundary, no-cache HTML, and configurable start port. Embedded browser behavior on the learner's Mac was not directly tested.

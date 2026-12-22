@@ -64,13 +64,15 @@ def create_app(db_path=None):
     @app.middleware("http")
     async def local_boundary(req:Request,call_next):
         # Restrict browser-origin mutations. Direct local CLI is trusted by design.
-        host=req.headers.get("host","").split(":")[0]
+        authority=req.headers.get("host","")
+        host=authority.split(":")[0]
         # TestClient uses testserver; allow only in test factory.
         if host not in ({"localhost","127.0.0.1","testserver"} if db_path else {"localhost","127.0.0.1"}):
             from fastapi.responses import JSONResponse
             return JSONResponse({"detail":"Local use only"},status_code=403)
         origin=req.headers.get("origin")
-        if origin and origin not in {"http://localhost:8000","http://127.0.0.1:8000","http://localhost:5173","http://127.0.0.1:5173","http://testserver"}:
+        allowed_origins={f"http://{authority}","http://localhost:5173","http://127.0.0.1:5173"}
+        if origin and origin not in allowed_origins:
             from fastapi.responses import JSONResponse
             return JSONResponse({"detail":"Origin not permitted"},status_code=403)
         return await call_next(req)
@@ -221,9 +223,9 @@ def create_app(db_path=None):
 
     @app.get("/{path:path}")
     def frontend(path:str):
-        if path.startswith("api/"):raise HTTPException(404,"API not found")
+        if path.startswith(("api/","assets/")):raise HTTPException(404,"Resource not found")
         index=dist/"index.html"
         if not index.exists():raise HTTPException(503,"Build the frontend with npm run build, then restart.")
-        return FileResponse(index)
+        return FileResponse(index, headers={"Cache-Control":"no-cache"})
     return app
 app=create_app()

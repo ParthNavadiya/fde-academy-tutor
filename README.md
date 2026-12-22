@@ -17,7 +17,7 @@ Requirements: Node.js 20+ (current LTS preferred), npm, Python 3.11+ and a brows
 
 4. Open **http://127.0.0.1:8000** in Chrome or Safari. Keep Terminal running. Ctrl+C stops the server; your SQLite progress remains saved.
 
-After first setup, daily lessons and all offline content work without internet. If port 8000 is busy, stop the other local service first. The app is intentionally bound to loopback, not the public internet.
+After first setup, daily lessons and all offline content work without internet. If port 8000 is busy, run `./start.sh 8001` and open http://127.0.0.1:8001. If the screen is blank, try a hard reload in Chrome (Cmd+Shift+R), check `/api/health`, and rebuild with `(cd frontend && npm run build)` before restarting. The app is intentionally bound to loopback, not the public internet.
 
 ## Masterclass tutor
 
