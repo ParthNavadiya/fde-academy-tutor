@@ -14,10 +14,19 @@ class SectionsTest(unittest.TestCase):
     def post(self,path,body): return self.client.post('/api/'+path,json=body)
     def test_curriculum(self):
         self.assertEqual(len(COURSE['days']),30)
-        self.assertEqual(len(SECTIONS),233)
+        self.assertEqual(len(SECTIONS),523)
         self.assertTrue(all(s['check'][0] and s['check'][1] and s['tasks'] for s in SECTIONS.values()))
         self.assertTrue(all(len(s['detail']['diagram'])>=3 and len(s['detail']['walkthrough'])>=3 and s['detail']['mistake'] and s['detail']['practice_check'] for s in SECTIONS.values()))
-        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),233)
+        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),523)
+        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),88)
+        for day in COURSE['days'][1:]:
+            self.assertEqual(len(day['modules']),5)
+            for module in day['modules']:
+                self.assertEqual([s['id'] for s in module['sections']], [
+                    f"{day['day']}/{module['number']}.{n}" for n in (1, 2, 3)
+                ])
+                self.assertEqual(len({s['title'] for s in module['sections']}),3)
+            self.assertEqual(sum(len(m['sections']) for m in day['modules']),15)
         self.assertEqual(len(COURSE['quizzes']),6)
         self.assertEqual(len(COURSE['practicals']),6)
     def test_approval_and_persistence(self):
@@ -34,6 +43,27 @@ class SectionsTest(unittest.TestCase):
         self.assertEqual(s['notes'][id],'Check exceptions')
         self.assertEqual(s['reviews'][id]['stage'],0)
         self.assertEqual(self.post('section',{'id':id,'action':'review','remembered':True}).status_code,409)
+    def test_future_code_examples(self):
+        import subprocess,sys
+        examples = [s['code'] for s in SECTIONS.values() if not s['id'].startswith('1/') and 'code' in s]
+        self.assertEqual(len(examples),14)
+        for code in examples:
+            with self.subTest(code=code[:50]):
+                result=subprocess.run([sys.executable,'-c',code],capture_output=True,text=True,timeout=5)
+                self.assertEqual(result.returncode,0,result.stderr)
+    def test_future_subsections_preserve_prior_state(self):
+        self.post('availability',{'hours':2})
+        old_id='2/1.1'
+        new_id='2/1.2'
+        self.post('section',{'id':old_id,'action':'complete'})
+        self.post('section',{'id':old_id,'action':'note','text':'Original section note'})
+        self.post('section',{'id':new_id,'action':'open'})
+        state=TestClient(create_app(self.db)).get('/api/section-state').json()
+        self.assertIn(old_id,state['completed'])
+        self.assertNotIn(new_id,state['completed'])
+        self.assertEqual(state['notes'][old_id],'Original section note')
+        self.assertEqual(state['cursor'],new_id)
+        self.assertEqual(self.post('section',{'id':new_id,'action':'complete'}).status_code,200)
     def test_history_import_no_fake_completion(self):
         r=self.post('section-import',{'cursor':'1/5.9.1','evidence':[['test','9/10','reported']], 'scheduled':[['2026-12-23','recall']]})
         self.assertEqual(r.status_code,200)

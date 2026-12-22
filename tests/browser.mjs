@@ -49,6 +49,19 @@ try{
  await page.getByLabel('Course day').selectOption('30');
  await page.getByRole('heading',{name:'Step-by-step explanation'}).waitFor();
  await page.getByText('Begin capstone demo with a customer and concrete problem, not a list of frameworks.').waitFor();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'Capstone customer brief and requirement traceability'}).waitFor();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'Portfolio project selection and scope prioritization'}).waitFor();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByText('Show data flow and responsibility at architecture boundaries.',{exact:false}).waitFor();
+ await page.getByLabel('Course day').selectOption('2');
+ await page.getByRole('heading',{name:'Functions, scope and reusable contracts',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'Function arguments, defaults and keyword arguments'}).waitFor();
+ await page.getByRole('button',{name:'Open code in playground'}).waitFor();
+ assert.equal(await page.locator('.section-tree details').count(),5);
+ assert.equal(await page.locator('.section-tree .section-item').count(),15);
  await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
  assert.equal(await page.getByLabel('Course day').inputValue(),'1');
@@ -97,5 +110,5 @@ try{
  await page.getByRole('button',{name:'30-day roadmap'}).click();
  await page.getByRole('heading',{name:'30-day roadmap'}).waitFor();
  assert.deepEqual(errors,[]);
- console.log('PASS browser: detailed lessons, diagram, daily-to-section navigation and Day 30, history import, KPI simulation, section completion, module quiz, approval, Python/JS/TS execution, quiz, completion, persistence, portfolio, light theme, mobile navigation.');
+ console.log('PASS browser: detailed lessons, diagram, 15 sections on future days, sequential Day 2/30 navigation, history import, KPI simulation, section completion, module quiz, approval, Python/JS/TS execution, quiz, completion, persistence, portfolio, light theme, mobile navigation.');
 }finally{await browser.close()}

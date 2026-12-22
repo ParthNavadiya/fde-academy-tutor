@@ -25,6 +25,49 @@ if details.keys() != SECTIONS.keys():
 for sid, section in SECTIONS.items():
     section["detail"] = details[sid]
 
+# Preserve the original .1 sections and their progress IDs. The later days
+# now have distinct concept/implementation/practice subsections, not summaries
+# duplicated under new IDs. The two new lessons per module are maintained as
+# individually authored records, independent of any model or network request.
+future_ids = set()
+for line in Path(__file__).with_name("future_sections.txt").read_text().splitlines():
+    if not line.strip() or line.startswith("#"):
+        continue
+    sid, title, concept, diagram, walkthrough, example, mistake, exercise, expected, interview = line.split("|")
+    day_text, number = sid.split("/")
+    day_number = int(day_text)
+    module_number, section_number = map(int, number.split("."))
+    nodes = [node.strip() for node in diagram.split(" > ")]
+    steps = [step.strip() for step in walkthrough.split("~")]
+    question, answer = interview.split("~")
+    if (sid in SECTIONS or sid in future_ids or not 2 <= day_number <= 30
+            or not 1 <= module_number <= 5 or section_number not in (2, 3)
+            or len(nodes) < 3 or len(steps) < 3
+            or not all([title, concept, *nodes, *steps, example, mistake, exercise, expected, question, answer])):
+        raise ValueError(f"Invalid future subsection: {sid}")
+    target = COURSE["days"][day_number - 1]["modules"][module_number - 1]["sections"]
+    section = {
+        "id": sid, "number": number, "title": title, "concepts": [concept],
+        "example": example, "tasks": [exercise], "check": [exercise, expected],
+        "interview": [question, answer], "status": "upcoming",
+        "detail": {"diagram": nodes, "walkthrough": steps, "mistake": mistake, "practice_check": expected},
+    }
+    target.append(section)
+    future_ids.add(sid)
+expected_ids = {f"{d}/{m}.{n}" for d in range(2, 31) for m in range(1, 6) for n in (2, 3)}
+if future_ids != expected_ids:
+    raise ValueError(f"Future subsection coverage mismatch: {future_ids ^ expected_ids}")
+for day in COURSE["days"][1:]:
+    for module in day["modules"]:
+        module["sections"].sort(key=lambda sec: int(sec["number"].split(".")[-1]))
+# Rebuild the lookup in teaching order so traversal follows each module.
+SECTIONS = {s["id"]: s for d in COURSE["days"] for m in d["modules"] for s in m["sections"]}
+
+for sid, source in json.loads(Path(__file__).with_name("future_examples.json").read_text()).items():
+    if sid not in future_ids or not source.strip():
+        raise ValueError(f"Invalid future code example: {sid}")
+    SECTIONS[sid]["code"] = source
+
 QUIZZES = {q["id"]: q for q in COURSE["quizzes"]}
 INTERVALS = [1, 3, 7, 14, 30]
 

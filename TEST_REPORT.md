@@ -24,3 +24,10 @@ Reproduce: `./setup.sh && ./test.sh`. For Chromium smoke tests: `cd frontend && 
 - Existing section IDs, learning evidence and SQLite schema are unchanged.
 - Diagrams use responsive HTML/CSS and require neither an external image service nor a local model.
 - 26 automated tests, production type check/build and full Chromium smoke flow on port 8001: PASS. New browser checks cover visual lesson content, collapsible practice check, navigation between Daily lesson and Masterclass tutor, and Day 30 reading.
+
+## Multi-section curriculum expansion (Days 2–30)
+- 523 total sections: 88 unchanged Day 1 sections and 435 later sections (15 per day, three per module). Added 290 unique section IDs with topic-specific visual diagrams, walkthroughs, examples, practice checks, and interview answers.
+- Curriculum assertions cover every module's three distinct IDs/titles and detailed content. Original IDs remain valid; completion and notes persist while new sections start incomplete.
+- 14 additional self-contained Python examples execute successfully without optional model or network.
+- 20 API/curriculum/example tests plus 8 lab tests (28 total): PASS.
+- TypeScript type check, Vite build and full Chromium browser smoke flow on port 8001: PASS. Sequential navigation across Day 30 subsections and module boundaries, Day 2 code example, 15 visible section entries, earlier history import/approval/progress and main app workflows verified.
