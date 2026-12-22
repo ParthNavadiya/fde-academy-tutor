@@ -1,2 +1,118 @@
-# fde-academy-tutor
-Local-first 30-day Forward Deployed Engineering masterclass: React, FastAPI, SQLite, exercises, quizzes and spaced repetition.
+# FDE Academy Tutor — Local-first 30-day AI engineering course
+
+Built for an experienced React/Node developer transitioning into AI-focused Forward Deployed Engineering. A standalone React + TypeScript application served by FastAPI, with SQLite progress storage and optional local Ollama. No account, mandatory hosted AI service or API key is needed.
+
+## Start on macOS (Apple Silicon or Intel)
+
+Requirements: Node.js 20+ (current LTS preferred), npm, Python 3.11+ and a browser. First-time package installation requires internet. The setup builds the frontend from source. No Docker required for the academy itself.
+
+1. Clone the repository (or unzip the source archive) into a writable folder, e.g. ~/Documents/fde-academy-tutor.
+2. Open Terminal in that folder. If necessary, run `chmod +x setup.sh start.sh test.sh scripts/*.sh`.
+3. Execute:
+
+    ```bash
+    ./setup.sh
+    ./start.sh
+    ```
+
+4. Open **http://127.0.0.1:8000** in Chrome or Safari. Keep Terminal running. Ctrl+C stops the server; your SQLite progress remains saved.
+
+After first setup, daily lessons and all offline content work without internet. If port 8000 is busy, stop the other local service first. The app is intentionally bound to loopback, not the public internet.
+
+## Masterclass tutor
+
+Choose **Masterclass tutor** in the sidebar. This is the expanded curriculum: 233 sections, including 88 foundation and Python sections on Day 1 and five focused modules for each of Days 2–30. Each section provides explanations, examples, tasks, teach-back questions and interview prompts. Day 1 includes diagrams, executable Python examples, nine kinds of offline simulations, six module quizzes and six rubric-based practicals. Later days pair the section tutor with the original daily examples, quizzes, drills and portfolio projects under Daily lesson.
+
+- Approve availability (2, 4 or 8 hours) on the tutor or dashboard. Unavailable days preserve all pending work.
+- Mark sections understood only after you can answer the recall question. Cards recur on day 1, 3, 7, 14 and 30 after completion; a missed answer schedules tomorrow. A separate day-level revision feature is available.
+- Use the section tree to revisit any topic. Notes, quiz attempts, cursor, practical responses and section completions persist in SQLite.
+- **Import prior history**: open Masterclass tutor → Imported history → select your private history JSON. This restores the resume cursor, recorded assessment evidence and revision plan without declaring unverified sections completed. It does not transmit anything externally. Imported history is separate from new quiz submissions. The public source intentionally does not include private records.
+- Optional local Ollama is a separate tutor for questions; the course, assessments, labs and answer explanations do not require it.
+- The daily roadmap and masterclass section progress are intentionally tracked separately. Day-level completion requires the normal daily tasks and quiz.
+
+## Daily workflow
+
+* Open at around 8:45 AM IST; choose 8h, 4h, 2h or postpone. A new day needs explicit approval. There is no assumed availability. Select Daily lesson → Study, Practice, Quiz, Learning log.
+* Tick only study blocks you actually completed. A partial session suggests blocks fitting your time. Progress survives restart; unfinished blocks remain pending. Approval resets by India calendar date and after completing a lesson; you may reapprove if continuing on the same calendar day.
+* 8-hour timetable: 09:00 recall (30m), 09:30 theory (90m), 11:00 break, 11:15 coding (75m), 12:30 lunch, 13:30 lab (120m), 15:30 break, 15:45 cases (60m), 16:45 interview (60m), 17:45 assessment (45m). End 18:30.
+* Complete all seven blocks and pass the three-question quiz (80% threshold effectively requires 3/3). Progress is self-reported; the app does not claim to measure actual hours or independent skill.
+* Smart revision schedules each completed day's three cards. Successful recall follows increments 1, 2, 4, 7, 16 days (= days 1, 3, 7, 14, 30 if on time), then 30-day repeats. Failed recall resets to one day. Delayed reviews shift future dates.
+* Interview prep includes 300 prompts (90 short factual questions + 210 explanation/application prompts), expected points, timed self-assessment and saved scores. No professional certification or hiring prediction.
+* Practice tab contains two DSA drills and one SQL drill each day, with hints/solutions. Use **SQL fixtures** in the playground to load fictional practice tables.
+* Portfolio lab has four guided independent MVPs and 20 checkpoints. The academy includes guides, not four fully implemented applications: building them is part of your study. Use the day-specific exercises and project guides.
+* Your notes are saved explicitly. Export a JSON copy from Settings; for exact restore back up the SQLite DB.
+
+## Free local AI tutor (optional, 8 GB RAM)
+
+Install Ollama from https://ollama.com/ (first model download needs internet). Start Ollama, then in Terminal:
+
+```bash
+ollama pull qwen2.5:1.5b
+```
+
+The default model name is configurable in Settings. Small quantized models are recommended; speed/quality depend on available memory and hardware. A 1.5B model is limited and may hallucinate, so verify output against the preloaded notes. Do not paste employer confidential data. The backend calls only `127.0.0.1:11434`; if unavailable it returns **labeled offline course notes**, never a paid cloud fallback. Tutor requests are independent questions (not persistent multi-turn chat history). The app uses a 2048-token context and short generation budget; model support and quality can vary.
+
+## Notifications
+
+* In Settings enable browser notifications and grant permission. While the app is open, it checks the India-time clock and asks for availability once per day at or after 8:45 AM. If browser tabs are suspended, delivery can be delayed.
+* Optional native macOS reminder even when the browser is closed (requires logged-in Mac and timezone set to India):
+
+```bash
+./scripts/install-mac-reminder.sh
+# remove later:
+./scripts/uninstall-mac-reminder.sh
+```
+
+Allow system notification permissions if prompted. The reminder does not auto-start a lesson or force the app open. No notification guarantee with Mac powered off, logged out, Focus mode or asleep; launchd may fire on wake. This macOS-specific script requires local verification.
+
+## Safety and data
+
+This is a single-user **local development app**, not a production multi-tenant service. Do not expose it to the network or use it as a hosted code runner. Browser-origin and Host checks restrict external requests. No authentication is provided.
+
+* Python playground executes trusted code with your local account permissions, not in a security sandbox. It requires explicit trust confirmation, uses a temporary working directory, minimal env, CPU/time/output bounds. Never execute code from unknown sources. Do not enter secrets.
+* JavaScript and TypeScript run in a disposable browser worker, with a runtime timeout; TypeScript transpilation is not a full type checker. Use trusted code; the worker is not a comprehensive security sandbox.
+* SQL runs in an in-memory SQLite database, with attachments/extensions blocked and query progress limits. It is discarded after each run. PostgreSQL-specific syntax or advanced framework examples may need a separate environment.
+* Some course examples require dependencies, local model, or a separate project. The academy installs FastAPI/Pydantic; LangGraph, cloud SDKs, pgvector, Docker etc. are lab dependencies you install separately when needed.
+* SQLite file: `data/academy.sqlite3`. To back up reliably, stop the server with Ctrl+C, copy this file to a safe location, and restore by replacing the database file while server is stopped. JSON export is a readable copy, not an automated restore mechanism.
+* No telemetry, remote fonts, paid APIs or cloud deployment are required. Local model/electricity/hardware and any elective lab cloud resources may incur costs. Free does not guarantee availability.
+
+## Developer workflow
+
+```bash
+# Backend
+.venv/bin/python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+# Separate terminal, frontend dev proxy
+cd frontend
+npm run dev
+# Visit http://127.0.0.1:5173
+```
+
+Architecture:
+
+```text
+React / TypeScript / Vite -> FastAPI (local HTTP) -> SQLite
+                                  |-> preloaded curriculum + SQL fixtures
+                                  |-> local Ollama (optional)
+                                  |-> local Python process / ephemeral SQL
+Browser JS/TS worker -> local console output
+```
+
+Course data resides in backend/curriculum.txt, backend/drills.txt, backend/fixtures.sql and backend/curriculum.py. Backend uses transactional SQLite storage for progress. Frontend assets are built into frontend/dist and served by the same origin.
+
+## Tests
+
+```bash
+./test.sh              # backend unit/integration tests and frontend typecheck/build
+cd frontend
+npx playwright install chromium
+cd ..
+./test.sh --browser    # runs against a temporary test DB; stop any server on port 8000 first
+```
+
+For a preinstalled Chromium executable, use `CHROMIUM_PATH=/path/to/chromium ./test.sh --browser`. The browser test uses temporary screenshots under /tmp; no real learner DB is touched.
+
+See TEST_REPORT.md for actual verification performed.
+
+Additional offline practice: `project-guides/casebook.md` contains 15 architecture cases and 10 customer decomposition scenarios with rubrics.
+
+See `TEST_REPORT.md` for limits and `preview/dashboard.png` for an actual screenshot.

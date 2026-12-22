@@ -1,0 +1,14 @@
+.venv/
+node_modules/
+__pycache__/
+data/
+frontend/dist/
+.playwright/
+*.sqlite3*
+.DS_Store
+
+# Local-only private learning records
+private-*.json
+*private-learning-history.json
+
+frontend/node_modules

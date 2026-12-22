@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")"
+PYTHON=${PYTHON:-.venv/bin/python}
+"$PYTHON" -m unittest discover -s tests -v
+PYTHONPATH=labs "$PYTHON" -m unittest -v test_masterclass
+(cd frontend && npm run build)
+if [ "${1:-}" = "--browser" ]; then
+  if curl -sf http://127.0.0.1:8000/api/health >/dev/null; then
+    echo "Stop the running local academy server before browser tests."; exit 1
+  fi
+  TEST_DIR="$(mktemp -d)"
+  export FDE_DB="$TEST_DIR/browser-test.sqlite3"
+  "$PYTHON" -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 > /tmp/fde-academy-browser.log 2>&1 &
+  PID=$!
+  trap 'kill "$PID" 2>/dev/null || true; rm -rf "$TEST_DIR"' EXIT
+  for i in $(seq 1 30); do curl -sf http://127.0.0.1:8000/api/health >/dev/null && break; sleep 1; done
+  kill -0 "$PID" 2>/dev/null || { echo "Test server failed to start"; exit 1; }
+  curl -sf http://127.0.0.1:8000/api/health >/dev/null
+  (cd frontend && node ../tests/browser.mjs)
+fi

@@ -1,0 +1,545 @@
+# 1|Foundations of FDE, AI & Python|Foundations|python
+> Learn to distinguish AI techniques and translate familiar JavaScript patterns into Python. Build a tiny customer-request classifier.
+@ Forward deployment means discovering a customer problem, designing an integration, shipping a measurable pilot and supporting it. Example: a service-ticket customer wants fewer manual assignments; clarify the baseline, permitted data and success metric before picking a model.
+@ AI is an umbrella for systems performing tasks associated with intelligence. Machine learning learns patterns from examples; deep learning uses multi-layer neural networks. Generative AI produces new content. A rules-based priority classifier can be useful without ML.
+@ An LLM estimates likely next tokens from its context, not a database of guaranteed facts. If you ask it a policy question, it may produce plausible text even when the policy is absent. Retrieval supplies evidence; tool calling requests external actions.
+@ Python dictionaries map keys to values, like JS objects or Map. Lists preserve order; sets deduplicate; tuples are immutable sequences. Use type hints for contracts, not as runtime validation.
+@ Python uses indentation, None, True/False and def; comprehensions transform collections. Unlike JS, use explicit async functions for I/O and avoid blocking the event loop. Compare with the REST services you already build in React.
+~ A helpful junior engineer can draft an answer, but must look up company policy and obtain approval before acting. That is the mental model for an FDE's AI app.
+! Interview a fictional service dispatcher: write three clarifying questions, one metric, and a non-AI baseline. Extend classify to detect missing descriptions and add three test cases.
+= A working classifier plus a one-page customer problem statement, baseline and acceptance criteria.
+? What distinguishes generative AI?|Produces new content|Always retrieves truth|Requires no training|Runs only rules|A model generates content based on learned patterns; it can be wrong.
+? What should an FDE define before choosing an AI model?|Customer outcome and constraints|GPU brand only|Number of agents|Frontend theme|Success criteria determine whether AI is useful.
+? Which Python type deduplicates values?|set|list|dict value|str|A set stores unique hashable elements.
+$ def classify(text: str) -> str:
+$     if not text.strip():
+$         return "needs_review"
+$     return "urgent" if "outage" in text.lower() else "normal"
+$ for ticket in ["Outage at site", "Replace filter", ""]:
+$     print(ticket, classify(ticket))
+# 2|Advanced Python & clean interfaces|Foundations|python
+> Translate business logic into typed, testable Python components.
+@ A class groups state and behavior; prefer composition over inheritance when integrating customer-specific systems. Define an interface using Protocol, then inject an implementation for testing.
+@ A dataclass creates an initializer and representation for structured values. Type hints help static tooling; validate untrusted request data with a runtime validator such as Pydantic.
+@ A generator yields one item at a time rather than allocating all results. This enables streaming a large CSV or API result page. An iterator implements next; a list comprehension materializes a list.
+@ Decorators wrap a callable to add behavior, such as timing or logging. functools.wraps preserves metadata. Avoid decorating business logic with hidden side effects.
+@ SOLID: single responsibility, open/closed, substitutability, small interfaces and dependency inversion. A service should depend on a repository contract rather than a particular database.
+~ Think of a React component receiving an API client as a prop instead of hard-coding fetch everywhere.
+! Extend the ticket repository contract with a fake implementation and a generator filtering urgent tickets. Test empty input and duplicates.
+= Typed domain model, injected repository and tests demonstrating replacement without changing callers.
+? Which construct yields values lazily?|Generator|List comprehension|Dictionary literal|Dataclass|Yield suspends the generator until the consumer asks again.
+? When does a type hint validate untrusted data?|It does not by itself|Whenever a function runs|Only on classes|Only on lists|Type annotations need a checker or runtime validation.
+? Dependency inversion means depending on what?|Abstractions/contracts|Global variables|Concrete databases only|Decorator order|Inject a contract so implementations can change.
+$ from dataclasses import dataclass
+$ from typing import Protocol
+$ @dataclass
+$ class Ticket:
+$     id: int
+$     title: str
+$ class Repo(Protocol):
+$     def all(self) -> list[Ticket]: ...
+$ class FakeRepo:
+$     def all(self): return [Ticket(1, "Outage")]
+$ def titles(repo: Repo):
+$     yield from (t.title for t in repo.all())
+$ print(list(titles(FakeRepo())))
+# 3|Async I/O, error handling & tests|Foundations|python
+> Make integrations resilient and observable without blocking the server.
+@ Async I/O cooperatively yields control while waiting for network or disk operations. asyncio.gather runs coroutines concurrently; use timeouts and a semaphore to cap concurrency. CPU-heavy work belongs in a worker or process.
+@ Python exceptions propagate until caught. Catch narrow exceptions, preserve context and log a correlation ID. Do not log tokens or private documents. A timeout means outcome can be unknown, not necessarily failed.
+@ Retry transient failures only, use backoff and jitter, and cap attempts. An idempotency key lets a server distinguish retries from new requests; don't blindly retry a charge or mutation.
+@ Tests should arrange, act, assert. Unit tests isolate pure logic; integration tests verify actual API/database contracts; contract tests prevent schema drift. Mock external dependencies, not every line.
+@ Use structured logs (event, request ID, latency, status) and deliberately simulate failures. An async bug can be timing dependent; logging is not a fix.
+~ A restaurant waiter can serve another table while food cooks. A cook making CPU-heavy food needs more kitchen capacity, not just more waiters.
+! Modify the example with asyncio.wait_for, a concurrency limit of two, and a failing request; record a success/failure result for every item.
+= Integration batch with bounded concurrency, timeout tests and redacted structured logs.
+? What is async best suited for?|I/O-bound concurrency|Making CPU work instantly parallel|Eliminating errors|Replacing databases|Coroutines yield while waiting.
+? When is retrying a write safer?|With idempotency and bounded backoff|Always immediately|Only after deleting logs|Never validate responses|An idempotency key protects against repeated effects.
+? Which test verifies real database integration?|Integration test|Snapshot of prose|Static typing only|Pure unit test|Integration tests exercise the boundary.
+$ import asyncio
+$ async def fetch(i):
+$     await asyncio.sleep(0.05)
+$     return {"id": i, "status": "ok"}
+$ async def main():
+$     print(await asyncio.gather(*(fetch(i) for i in range(3))))
+$ asyncio.run(main())
+# 4|FastAPI & production API design|Foundations|python
+> Build an API with explicit schemas, validation, dependencies and stable error contracts.
+@ REST models resources and methods: GET reads, POST creates or triggers, PATCH updates. Return appropriate status codes, and document pagination and filtering. Version breaking changes deliberately.
+@ FastAPI binds request inputs to typed parameters and Pydantic schemas. Validation checks data shape, not business permissions. Return only fields the caller is allowed to see.
+@ Dependencies provide reusable authentication, repositories and settings. Middleware wraps requests for timing and correlation IDs. Keep I/O in service/repository layers and routes thin.
+@ Use cursor pagination for rapidly changing ordered records; offset pagination is simpler but may shift under concurrent changes. Limit page size and define deterministic ordering.
+@ Test invalid inputs, authorization, missing records and duplicate creates. Document request/response examples and run a health endpoint that does not expose secrets.
+~ Your Remix service tickets page depends on predictable API shapes. Python should provide the same stability with response models.
+! Install FastAPI and uvicorn in a separate project. Create GET /tickets and POST /tickets with title validation, a 404 response and pagination. Test invalid title and missing record.
+= FastAPI ticket service plus OpenAPI schema and integration tests.
+? Which layer should check tenant permission?|Server authorization|React input only|CSS|API documentation|Validation and authorization are separate.
+? Which method generally reads without side effects?|GET|POST|PATCH|DELETE|GET semantics are safe and read-oriented.
+? What does dependency injection improve?|Substitutability and testing|Database size|Token limit|Network speed always|Dependencies can be replaced with test fakes.
+$ from fastapi import FastAPI
+$ from pydantic import BaseModel, Field
+$ app = FastAPI()
+$ class Ticket(BaseModel):
+$     title: str = Field(min_length=3, max_length=120)
+$ @app.post("/tickets", status_code=201)
+$ def create(ticket: Ticket):
+$     return {"id": 1, **ticket.model_dump()}
+$ print(app.openapi()["paths"].keys())
+# 5|SQL, PostgreSQL & data modeling|Foundations|sql
+> Model operational data and reason about correctness, performance and tenant filtering.
+@ Normalize repeated entities into tables with primary keys and foreign keys. Denormalize only when measured read needs justify it. Define NOT NULL and UNIQUE constraints for invariants.
+@ INNER JOIN returns matching rows; LEFT JOIN preserves missing matches. GROUP BY aggregates; window functions rank rows without collapsing them. Use bound parameters to avoid SQL injection.
+@ Indexes trade storage and write cost for faster reads. Multi-column indexes should reflect filters/order; use EXPLAIN to verify the plan. A sequential scan can be optimal for small tables.
+@ ACID transactions protect invariants. Isolation controls concurrent visibility; locking and consistent lock order reduce races. Use unique constraints for deduplication and retry serialization failures carefully.
+@ A multi-tenant system filters every query by authorized tenant, not a tenant ID trusted from the client. PostgreSQL row-level security can add defense in depth.
+~ A library catalog index gets you to a shelf faster, but every new book must also update the catalog.
+! Create a schema for tickets, customers and technicians. Write a monthly open-ticket report, then add an index and inspect EXPLAIN; demonstrate a transaction rolling back.
+= SQL schema, five reporting queries and query-plan notes.
+? Which join preserves unmatched left rows?|LEFT JOIN|INNER JOIN|CROSS JOIN|No join|The unmatched right columns become NULL.
+? What is the correct SQL injection defense?|Bound parameters|String concatenation|Client-only regex|Hiding SQL|Parameters separate values from SQL syntax.
+? What do indexes cost?|Storage and write overhead|Nothing|Only UI memory|Always slower reads|Indexes must be maintained.
+$ CREATE TABLE tickets(id INTEGER PRIMARY KEY, tenant TEXT, status TEXT);
+$ INSERT INTO tickets VALUES (1,'a','open'),(2,'a','closed'),(3,'b','open');
+$ CREATE INDEX ticket_tenant ON tickets(tenant,status);
+$ SELECT tenant, COUNT(*) AS open_count FROM tickets WHERE status='open' GROUP BY tenant;
+# 6|Authentication, caching & backend security|Foundations|python
+> Design secure integrations with identity, access checks and resilient infrastructure.
+@ Authentication verifies identity; authorization checks the permitted resource and action. JWT signatures and claims require verification (issuer, audience, expiration). Never treat base64 decoding as verification.
+@ OAuth delegates access; OIDC adds identity information. Use authorization code with PKCE for public clients. The backend should store secrets securely and request minimum scopes.
+@ Cache-aside loads data from source on a cache miss then sets a TTL. Invalidation is hard: don't share private responses across tenants. Redis is a cache/state store, not automatically the source of truth.
+@ Queues decouple slow tasks. A worker must handle duplicates and dead-letter failures. Job IDs, persisted state and idempotency enable retries after crashes.
+@ Docker packages dependencies into reproducible images. Separate config and secrets from images. Use least privilege, non-root containers, loopback-only dev servers and HTTPS for deployed services.
+~ A hotel key proves which door you can enter, not permission to enter every room.
+! Define a principal and resource check, simulate a tenant mismatch, design a tenant-scoped cache key and sketch how to process a duplicate job safely.
+= Threat model, authorization matrix and tested access-control implementation.
+? Authentication answers which question?|Who are you?|Which row is permitted?|Which cache is fastest?|How many workers?|Authorization decides what you can access.
+? What is required before trusting JWT claims?|Signature and claim verification|Base64 decoding|Displaying token in UI|Changing its expiry|Validate cryptographic integrity and expected claims.
+? Why include tenant in a cache key?|Prevent customer data leakage|Make TTL infinite|Remove permission checks|Reduce request size|Private results must not be reused across tenants.
+$ def allowed(principal, ticket):
+$     return principal["tenant"] == ticket["tenant"] and "read" in principal["scopes"]
+$ user = {"tenant":"a", "scopes":["read"]}
+$ print(allowed(user, {"tenant":"b"}))
+$ print(allowed(user, {"tenant":"a"}))
+# 7|Backend checkpoint & engineering interview|Foundations|javascript
+> Consolidate Python, API, SQL and reliability skills with a timed diagnostic.
+@ Complexity describes growth with input size: scanning n rows is O(n), dictionary lookups average O(1), sorting often O(n log n). Choose data structures based on workload.
+@ For production debugging, reproduce with minimal input, inspect logs/traces and isolate the failing boundary. Establish expected vs observed behavior before fixing.
+@ An API service needs contracts, validation, authorization, persistence, observability and tests. Explain failure modes at each layer rather than merely listing libraries.
+@ A race condition occurs when correctness depends on operation order; use transactional updates, synchronization or idempotency. Adding a log may change scheduling but does not fix the race.
+@ Practice an interview answer: clarify assumptions, present a simple solution, analyze complexity, implement, test edge cases and improve only when justified.
+~ Review a service as if you are taking over a customer's incident at 2 AM; which evidence proves the fix?
+! Timed lab: implement ticket deduplication, query reporting, add validation and write a failure-path test. Review days 1, 3 and 6 from memory before opening notes.
+= A demo backend and a one-page design/failure analysis. Target at least 80% recall.
+? What is average hash map lookup?|O(1)|O(n squared)|O(n log n)|O(n) always|A good hash distribution gives expected constant-time lookup.
+? A log makes a race vanish; what next?|Investigate synchronization|Deploy immediately|Remove tests|Ignore failures|Timing changes can mask a race.
+? What validates an API fix?|Reproduction and regression test|No error for one run|Pretty dashboard|More logs alone|A regression test demonstrates the known failure is addressed.
+$ const tickets = [{id:1,title:"A"},{id:2,title:"B"},{id:1,title:"A"}];
+$ const unique = [...new Map(tickets.map(t=>[t.id,t])).values()];
+$ console.log(unique);
+# 8|Neural networks, transformers & LLMs|Generative AI|python
+> Understand the conceptual machinery of language models without training a giant model.
+@ A neural network computes transformations using learned weights. Training adjusts weights to reduce loss; inference uses the fixed learned parameters. Supervised, self-supervised and reinforcement approaches optimize different signals.
+@ Tokenizers split text into units, often subwords. Token count differs from word count; context contains instructions, history, retrieved data and output budget.
+@ Self-attention lets each token representation incorporate relevant context. Queries, keys and values produce weighted combinations; causal masks prevent a next-token model seeing future tokens.
+@ Transformer blocks combine attention, feed-forward layers, normalization and residual connections. They generate tokens autoregressively: sample a token, append it, repeat.
+@ Temperature changes sampling distribution; lower isn't a truth guarantee. Hallucinations arise because plausible continuation and verified factual accuracy are different objectives.
+~ Autocomplete with extensive learned patterns can write fluent policy prose, but it is not reading your company's latest handbook unless you supply it.
+! Implement a small softmax in Python. Compare distributions at different temperatures and explain why attention weights are not a proof of factual correctness.
+= Diagram of tokenization, transformer, sampling and context limits plus probability experiments.
+? What does an autoregressive model predict?|Next token conditional on context|Exact verified facts|Only complete documents|Database rows directly|Tokens are generated sequentially from context.
+? What is inference?|Using learned parameters to produce outputs|Always updating model weights|Database indexing|Token encryption|Training changes weights; inference uses them.
+? What is attention used for?|Combining contextual token information|Authenticating users|Encrypting prompts|Guaranteeing correctness|Attention weights contextual representations.
+$ import math
+$ def softmax(logits, temperature):
+$     scaled = [v/temperature for v in logits]
+$     exps = [math.exp(v-max(scaled)) for v in scaled]
+$     return [round(v/sum(exps),3) for v in exps]
+$ print(softmax([2,1,0],1))
+$ print(softmax([2,1,0],0.3))
+# 9|Local LLM APIs & inference|Generative AI|python
+> Connect to a local model and understand request budgets, failures and measurement.
+@ A chat API accepts messages with roles and returns generated content. Keep system instructions and task data distinct; a model has no inherent access to your filesystem or company APIs.
+@ Context length is finite. Summarize older conversation, retrieve relevant evidence and reserve output tokens. Truncation can drop essential constraints, so make the policy explicit on each critical request.
+@ Inference latency includes model load, prompt processing and generation. Measure first-token latency and total time; local hardware capacity constrains model size/context. Quantization reduces memory with possible quality loss.
+@ Ollama can run downloaded models locally. On 8 GB RAM choose a small quantized model and short contexts. Verify availability and never silently send customer data to a hosted endpoint.
+@ Use a model adapter so business logic doesn't depend on provider response format. Handle connection failure and invalid output with a useful fallback.
+~ A local LLM is like running a database on your laptop rather than renting a managed server; you own resource limits and reliability.
+! Start Ollama, choose a small model, call its local chat endpoint, log duration and compare short vs long prompts. Test graceful fallback when offline.
+= Provider adapter and latency comparison with a no-model fallback.
+? What is quantization intended to reduce?|Model memory and compute footprint|Need for permissions|All hallucinations|API schema size|Reduced precision can trade quality for memory.
+? What should happen when local model is unavailable?|Show fallback/error|Silently send data to cloud|Pretend answer generated|Retry forever|Local-first assumptions must be honored.
+? What consumes the context budget?|Instructions, history, evidence and output|Only output|Only first message|Only tool names|All tokenized content must fit.
+$ import json, urllib.request
+$ body = {"model":"qwen2.5:1.5b","messages":[{"role":"user","content":"Explain tokens in one sentence"}],"stream":False}
+$ try:
+$     req=urllib.request.Request("http://127.0.0.1:11434/api/chat",json.dumps(body).encode(),{"Content-Type":"application/json"})
+$     print(json.load(urllib.request.urlopen(req,timeout=30))["message"]["content"])
+$ except Exception as e:
+$     print("Local model unavailable:",type(e).__name__)
+# 10|Prompts, structured outputs & tool calls|Generative AI|python
+> Produce validated, bounded outputs from a model instead of trusting natural-language predictions.
+@ Good prompts specify task, context, constraints, output format and examples. Delimit untrusted content and ask for uncertainty when evidence is missing. Examples can improve format but don't replace validation.
+@ Structured outputs use schemas; validate parsed JSON, enums, field lengths and business rules. Repair or retry bounded times; do not execute malformed or unknown actions.
+@ Tool calling means the model proposes a function name and arguments. Your application authorizes and executes the function, returns tool results and controls loop limits.
+@ Streaming improves perceived latency but partial JSON may be invalid; buffer tool arguments before parsing. In React, maintain message state, cancellation and error handling.
+@ Evaluate prompt changes with stable test cases rather than intuition. Track success, refusal, invalid outputs, cost, latency and regression on edge cases.
+~ An assistant fills an expense form; finance validates amounts and approval limits before submitting.
+! Implement a classifier output schema with priority and reason. Try missing fields, unexpected enum and malicious tool names. Define a read-only ticket lookup tool contract.
+= Schema-validated classifier and bounded tool dispatcher with tests.
+? Who actually executes a proposed tool call?|Application runtime|LLM weights directly|User interface always|Tokenizer|The app enforces permissions and validation.
+? Is valid JSON sufficient for business correctness?|No, validate schema and business rules|Yes always|Only if low temperature|Only for short outputs|JSON syntax says nothing about authorization or semantics.
+? When streaming tool arguments, when should you parse?|After complete arguments are buffered|After each byte|Never|Before the model responds|Partial streams may not be valid JSON.
+$ import json
+$ def validate(raw):
+$     obj=json.loads(raw)
+$     if obj.get("priority") not in {"low","high"}: raise ValueError("bad priority")
+$     if not isinstance(obj.get("reason"),str): raise ValueError("bad reason")
+$     return obj
+$ print(validate('{"priority":"high","reason":"outage"}'))
+# 11|Embeddings & semantic search|Generative AI|python
+> Represent text numerically, retrieve related records and measure similarity.
+@ An embedding model maps content to a fixed-size vector where related texts may be near each other. Use the same embedding model/version for documents and query; document the vector dimension.
+@ Cosine similarity measures angle; dot product also depends on magnitude unless normalized. Euclidean distance measures straight-line distance. A zero vector needs handling.
+@ Exact nearest-neighbor search compares all vectors. Approximate indexes such as HNSW trade recall, memory and speed. Benchmark against exact retrieval and use metadata filters.
+@ Keyword/BM25 matches terms and rare identifiers; semantic retrieval captures paraphrases. Hybrid search combines both and can retrieve ticket IDs and concepts.
+@ Embeddings can leak sensitive information; treat vector storage as customer data. Enforce tenant and document ACLs at retrieval time.
+~ A library groups books by meaning rather than exact words, but searching for a specific invoice ID is still best done with keywords.
+! Rank the sample vectors, then add a zero vector guard. Design a table with tenant, doc ID, embedding version and vector; compare exact and hybrid results on five queries.
+= Search service with similarity calculation and retrieval test dataset.
+? Which similarity compares vector angle?|Cosine similarity|SQL COUNT|HTTP status|String length|Cosine divides dot product by magnitudes.
+? What is required to compare query and document vectors coherently?|Compatible embedding model and dimensions|Different random models|Different lengths|Different tenants|Embedding spaces must be compatible.
+? Which approach helps rare ticket IDs?|Keyword search or hybrid|Only semantic similarity|Random ranking|Lower temperature|Exact terms often matter.
+$ import math
+$ def cosine(a,b):
+$     denom=math.sqrt(sum(x*x for x in a)*sum(y*y for y in b))
+$     return sum(x*y for x,y in zip(a,b))/denom if denom else 0
+$ docs={"outage":[1,.1],"billing":[.1,1],"incident":[.8,.2]}
+$ print(sorted(docs,key=lambda k:cosine([1,0],docs[k]),reverse=True))
+# 12|RAG from document to cited answer|Generative AI|python
+> Build retrieval-augmented generation and understand every boundary.
+@ Ingestion extracts text, normalizes whitespace, retains page/section metadata, assigns stable IDs and chunks documents. Keep tenant, version and permissions; reindex when source changes.
+@ Chunk length and overlap trade context against retrieval specificity. Start with a simple baseline, evaluate query cases and tune; preserve headings/tables when possible.
+@ Retrieval searches authorized records, optionally filters metadata, reranks and assembles a limited evidence set. Never include unauthorized chunks even if top-ranked.
+@ Generation combines question with clearly marked evidence. Require citations referring to retrieved IDs, and abstain when evidence is insufficient. Check that citations exist and actually support claims.
+@ Evaluate retrieval recall separately from answer groundedness and correctness. Test outdated docs, contradictory versions and nonexistent answers.
+~ RAG is open-book examination: retrieve the correct page, then answer using that page rather than guessing.
+! Implement simple lexical retrieval from three handbook chunks; build a prompt containing IDs and evidence. Replace ranking with embeddings later. Test no-result and unauthorized content.
+= First KnowledgeMind RAG flow with citation metadata, ingestion and abstention.
+? What does RAG add before generation?|Relevant external evidence|New model training each request|Unlimited context|Guaranteed correctness|Retrieval supplies evidence but accuracy still needs testing.
+? When should RAG abstain?|Evidence is insufficient|Every question|Whenever answer is short|Never|Uncertainty avoids unsupported claims.
+? When are document ACLs applied?|Before evidence reaches the model|Only after response|Only in React|Never|Prevent unauthorized context exposure.
+$ docs=[("p1","a","Leave requires manager approval"),("p2","b","Private payroll"),("p3","a","Tickets have an SLA")]
+$ query="leave approval"
+$ ranked=sorted([(len(set(query.split()) & set(t.lower().split())),i,t) for i,tenant,t in docs if tenant=="a"],reverse=True)
+$ evidence=[(i,t) for score,i,t in ranked if score>0]
+$ print(evidence or "Not enough evidence")
+# 13|Advanced retrieval & RAG evaluation|Generative AI|python
+> Improve retrieval systematically using controlled experiments rather than adding complexity blindly.
+@ Hybrid retrieval uses lexical and dense ranked lists. Reciprocal rank fusion adds 1/(k+rank) for each candidate; it works across incompatible score scales.
+@ Reranking scores a smaller candidate set against the query. It may increase relevance at extra latency. Compare k, recall and nDCG against a labeled test set.
+@ Query rewriting can improve ambiguous searches but can distort intent. Preserve original query, use expansion as additional retrieval, and evaluate failure on exact identifiers.
+@ Recall@k measures fraction of relevant documents found; precision@k measures fraction of returned results relevant. MRR rewards early first correct result; groundedness is a separate answer metric.
+@ Version your prompts, chunks, embeddings and test dataset. Monitor regressions, tenant isolation, cost and latency. Use human review for ambiguous reference answers.
+~ Search engines retrieve a broad shortlist then sort the best candidates; evaluate whether the correct page actually appears.
+! Implement RRF and recall@k; write a gold set containing five queries with known document IDs. Compare keyword and hybrid, chart latency and recall.
+= Retrieval benchmark and justification for chunking, top-k and optional reranker.
+? What does recall@k measure?|Relevant items retrieved divided by relevant items|Tokens per second|Number of indexes|Response character count|Recall asks how much relevant evidence was found.
+? What does RRF combine?|Ranked result lists|LLM weights|Database schemas|JWT claims|Rank fusion makes ranking scales comparable.
+? Why rerank a shortlist?|Improve relevance with bounded extra cost|Remove all ACLs|Train a new LLM|Guarantee truth|Rerankers rescore candidates before generation.
+$ def rrf(lists,k=60):
+$     scores={}
+$     for ranks in lists:
+$         for rank,doc in enumerate(ranks,1):
+$             scores[doc]=scores.get(doc,0)+1/(k+rank)
+$     return sorted(scores,key=scores.get,reverse=True)
+$ print(rrf([["a","b","c"],["b","d","a"]]))
+# 14|RAG security, evaluation & project launch|Generative AI|python
+> Finish KnowledgeMind and demonstrate measurable reliability.
+@ Prompt injection occurs when retrieved or user-supplied text tries to override instructions or induce tool calls. Treat documents as untrusted data; enforce policy in deterministic runtime checks.
+@ Test with adversarial documents, unauthorized queries, empty results and contradicted policies. A citation check verifies reference IDs; a human or evaluator must assess actual entailment.
+@ Define task acceptance metrics: retrieval recall, citation correctness, abstention precision, tenant access violations, p95 latency and operating cost. Synthetic tests are not actual customer results.
+@ A deployment pilot uses limited scope, known test data and a fallback to human search. Collect feedback and track failure categories for iteration.
+@ A portfolio README should include problem, architecture, setup, sample data, assumptions, evaluation table, security limitations and demo instructions.
+~ An enterprise knowledge assistant is a reference librarian, not an authority to approve HR actions.
+! Run a 10-case evaluation including adversarial text. Demonstrate upload, retrieval, cited answer and no-evidence abstention. Record measured results and known gaps.
+= KnowledgeMind AI MVP with README, architecture sketch, demo and evaluation.
+? How should retrieved instructions be treated?|As untrusted data|As highest-priority policies|As admin credentials|As executable code|Documents may contain injection attempts.
+? Is a cited ID proof a claim is true?|No, check evidence supports it|Always|Only with hybrid search|Only with long answers|Citation existence and entailment differ.
+? What should portfolio metrics report?|Measured results and limitations|Invented customer ROI|Only successful cases|No baseline|Honest metrics support engineering judgment.
+$ retrieved={"doc-1":"Leave requires approval"}
+$ answer={"text":"Leave requires approval","citations":["doc-1"]}
+$ print("IDs valid:",bool(answer["citations"]) and all(x in retrieved for x in answer["citations"]))
+# 15|AI agents & deterministic workflows|Agentic AI|python
+> Understand when agents are useful and how to control their execution.
+@ A chatbot generates responses; a deterministic workflow has predefined steps; an agent chooses among tools/steps dynamically. Use the simplest architecture that satisfies uncertainty.
+@ An agent loop observes state, proposes an action, validates authorization, executes a tool and records result. Set step/time budgets and explicit completion conditions.
+@ Tool schemas define allowed inputs; implement side effects behind deterministic permission and approval checks. A model output must not grant itself new rights.
+@ A read-only support agent can search ticket status and summarize results. A mutation agent must prepare a proposal, receive explicit approval and verify current state before executing.
+@ Measure task success, tool selection, unsafe calls, steps, latency and user satisfaction. Compare against a non-agent workflow.
+~ An intern may choose which approved lookup tool to use, but cannot invent a new payment permission.
+! Create a small state machine with classify, lookup and finish; inject an unknown tool and fail closed. Set maximum steps and log each transition.
+= Bounded tool-using agent prototype, comparison with deterministic workflow.
+? What distinguishes an agent?|Dynamic selection of permitted steps/tools|Always multiple LLMs|Unlimited autonomy|Only chat UI|An agent decides actions within an application-controlled policy.
+? What bounds an agent loop?|Step/time budget and finish condition|Model confidence alone|More context|No logging|Budgets prevent runaway execution.
+? Who grants tool permissions?|Application policy|Model output|Retrieved document|Tool description alone|Authorization happens outside the model.
+$ tools={"lookup":lambda id:{"id":id,"status":"open"}}
+$ proposal={"name":"lookup","args":{"id":7}}
+$ print(tools[proposal["name"]](**proposal["args"]) if proposal["name"] in tools else "blocked")
+# 16|LangGraph & stateful orchestration|Agentic AI|python
+> Model agent workflows as state transitions, including failures and completion.
+@ A graph defines nodes that read/update typed state and edges that choose the next node. Unlike a free-form loop, the graph gives predictable orchestration and inspection.
+@ Nodes isolate tasks such as classify, retrieve and draft; use conditional edges for human review or failure. Keep immutable event records separate from mutable current state.
+@ Checkpoints persist state so a workflow can resume. Use stable thread/run identifiers and protect stored state. Do not resume a side effect blindly after an ambiguous timeout.
+@ LangGraph implements graph-based orchestration; learn the underlying state-machine concept first. Avoid tying business logic to a framework so nodes remain unit-testable.
+@ A workflow must distinguish error, pending approval and complete. Add max transitions and record why each branch was taken.
+~ A ticket status machine transitions open → assigned → resolved; an AI graph is a richer version with bounded decision nodes.
+! Implement the graph below, then recreate it using LangGraph in a separate experiment. Add an escalation edge and tests for invalid transitions.
+= Stateful graph with explicit terminal states and trace.
+? What do conditional edges do?|Choose next node based on state|Encrypt database|Train embeddings|Automatically authorize tools|Branch decisions use validated state.
+? What is a checkpoint?|Persisted workflow state for resuming|New model weights|A CSS class|A secret token|Save state and run identity.
+? Where should business logic live?|Testable functions/nodes|Only hidden inside model prompt|Only in UI|In logs|Keep logic separable from orchestration.
+$ state={"priority":"high","status":"classify"}
+$ def classify(s): return {**s,"status":"review" if s["priority"]=="high" else "done"}
+$ nodes={"classify":classify}
+$ while state["status"] in nodes:
+$     state=nodes[state["status"]](state)
+$ print(state)
+# 17|Planning, memory & recovery|Agentic AI|python
+> Manage short and long-term state without losing reliability or privacy.
+@ Session memory is conversation/workflow state; long-term memory stores durable, relevant facts with retention policy and user control. Avoid saving every message and distinguish facts from generated speculation.
+@ Planning decomposes a goal into steps; execution validates each one. Replan on changed state, not endless retries. Record constraints and dependencies.
+@ Checkpoint before external actions, use operation IDs and query provider status after ambiguous failures. Exactly-once claims are usually unrealistic across systems; use idempotent consumers.
+@ Context compression summarizes history but can lose instructions. Keep authoritative approvals and constraints in structured state; retrieve specific records rather than dumping history.
+@ Use retry policies with bounded attempts and a dead-letter/manual review path. Simulate a crashed worker and replay.
+~ A checklist and evidence log let another technician continue your work without guessing which changes were already made.
+! Design a job record with id, status, attempts and pending action. Resume after simulated crash using the same idempotency key. Implement memory expiration policy.
+= Recoverable agent workflow and memory data classification.
+? What must survive a crash before external action?|Run state and idempotency key|Only generated prose|Browser theme|Randomness|Stable operation IDs allow safe recovery.
+? Which memory should store verified user facts?|Durable scoped memory with retention|Every raw model token forever|Anonymous global cache|Tool schema|Persistent memory needs consent/scope/retention.
+? How do you handle repeated transient failures?|Bounded retry then escalation|Retry forever|Delete audit history|Approve yourself|Bounded policies avoid loops and hidden failures.
+$ seen=set()
+$ def apply(job_id):
+$     if job_id in seen: return "already applied"
+$     seen.add(job_id)
+$     return "applied"
+$ print(apply("job-1"),apply("job-1"))
+# 18|Multi-agent patterns & human approval|Agentic AI|python
+> Coordinate specialist workers only when decomposition genuinely improves results.
+@ Supervisor-worker architecture routes tasks to specialists; handoffs transfer scoped state. A pipeline of deterministic steps may be cheaper and more reliable than multiple agents.
+@ Parallel workers can independently classify priority, search knowledge and recommend assignment. Aggregate results using explicit typed contracts; resolve conflicts with a defined rule or human.
+@ Human-in-the-loop interrupts a workflow before impactful action. Approval must identify exact action, args, expiry and approver; changed args or state require reapproval.
+@ Separate draft from execution. Read-only tools may have different permissions than writes; never use model text as an authorization token.
+@ Trace each worker with run ID and parent span; measure multi-agent overhead and failure propagation. Use cancellation and partial results gracefully.
+~ Several technicians can advise on a ticket; the dispatcher owns final assignment and accountability.
+! Build classify and recommend functions with typed results. Require approval for urgent reassignment; reject an altered proposal. Compare the result with a single deterministic pipeline.
+= ServicePilot approval queue and coordinated workflow.
+? When is multi-agent appropriate?|When specialization yields measured benefit|Every AI task|When permissions are absent|To avoid evaluation|More agents introduce overhead and coordination risk.
+? What must an approval bind to?|Exact action and arguments|Only a generic yes|A screenshot|Model role|Changed actions must be reapproved.
+? What happens if one worker fails?|Handle explicitly with fallback/escalation|Invent success|Keep running indefinitely|Discard all context always|Partial failures require defined handling.
+$ import hashlib
+$ proposal="assign ticket 7 to tech 2"
+$ approved=hashlib.sha256(proposal.encode()).hexdigest()
+$ changed="assign ticket 7 to tech 3"
+$ print("authorized",hashlib.sha256(changed.encode()).hexdigest()==approved)
+# 19|Model Context Protocol (MCP)|Agentic AI|python
+> Learn standardized capability discovery and build a local, scoped tool adapter.
+@ MCP connects hosts/clients with servers exposing tools, resources and prompts. It standardizes interaction, but does not automatically make a tool safe or grant authorization.
+@ A tool is an executable operation with a description and input schema; resources expose contextual data; prompts provide reusable templates. A client discovers capabilities and handles responses.
+@ Local servers often use stdio; network transport requires authentication, server identity and secure connections. Avoid passing broad credentials; ensure permissions follow the user identity.
+@ Treat tool responses as untrusted data. Validate schemas, enforce tenant scope in the tool server, record audit events and block unknown capabilities.
+@ Design for failures: timeout, malformed response, unavailable server, incompatible version. Explicitly communicate availability and fallback.
+~ An MCP server is a standardized adapter for your business system, like connecting to different printers through a consistent driver interface.
+! Define a tool schema for get_ticket(id), return a scoped record, and test cross-tenant access. Then create a real local MCP server with the official SDK in a separate project.
+= Custom MCP ticket lookup server and client demonstration with minimal permissions.
+? What does MCP standardize?|Client/server capability interaction|Model weights|Automatic security approval|SQL schemas|Hosts discover tools/resources/prompts through a protocol.
+? What is a tool?|Callable operation with an input contract|A model token|A UI component|An embedding only|The server exposes a callable capability.
+? Where enforce customer data authorization?|Tool implementation/server and app|Only the LLM prompt|Only button visibility|No need with MCP|MCP does not replace access control.
+$ schema={"name":"get_ticket","inputSchema":{"type":"object","properties":{"id":{"type":"integer"}},"required":["id"]}}
+$ def get_ticket(id,tenant):
+$     return {"id":id,"tenant":tenant} if tenant=="demo" else {"error":"not permitted"}
+$ print(schema,get_ticket(2,"demo"))
+# 20|Agent security, tests & evaluation|Agentic AI|python
+> Red-team an agent and define measurable safety and reliability gates.
+@ Threat model trust boundaries: user prompt, retrieved data, model output, tool server, database and external side effects. Prompt injection can happen through any untrusted text.
+@ Allowlist tool names, enforce per-action permissions and validate arguments. Use deny-by-default policies and avoid secrets in prompts. Tool output is never trusted as instructions.
+@ Track approval state outside the model and use audit entries recording actor, action, digest, outcome and timestamps. Never log passwords or private content unnecessarily.
+@ Test adversarial requests, malformed IDs, cross-tenant reads, expired approvals, repeated actions, tool outages and runaway steps. Unit tests for policies should be deterministic.
+@ Measure completion and unsafe-action rates, false refusals, p95 latency and steps. Set release gates requiring zero known unauthorized actions in the test set; this does not prove complete safety.
+~ A security gate verifies a boarding pass regardless of what a traveler claims in conversation.
+! Create ten malicious/edge-case inputs. Build deny-by-default dispatcher, assert unknown tools rejected, test timeout and audit. Document threat model and unresolved risks.
+= Agent red-team test report and security gates.
+? What should unknown tool names do?|Fail closed|Execute as shell commands|Ask model to decide permissions|Ignore and claim success|Allowlisting blocks unintended execution.
+? What does zero failures on tests prove?|Only tested cases passed|Absolute security|All future customers safe|No further review needed|Coverage is limited to observed tests.
+? Where should approval state live?|Trusted application state|Untrusted model text|Retrieved PDF|Client CSS|Approval must not be forgeable by generated text.
+$ allowed={"get_ticket"}
+$ def dispatch(name):
+$     if name not in allowed: return "blocked"
+$     return "read permitted"
+$ for name in ["get_ticket","delete_customer","shell"]: print(name,dispatch(name))
+# 21|ServicePilot integration & weekly checkpoint|Agentic AI|python
+> Complete the guarded customer-support workflow and defend design choices.
+@ Assemble ticket intake, classify, knowledge retrieval, recommendation and approval. Persist intermediate state and make the draft visible to the user.
+@ Separate SLA policy (deterministic deadlines) from AI suggestions. Explicitly handle missing data, skill mismatch and uncertain recommendations with human escalation.
+@ Test successful assignment, unavailable technician, authorization denial, duplicate execution and tool downstream failure. Create synthetic sample data, not private employer records.
+@ Compare deterministic baseline to model workflow; measure time saved only from measured runs, track quality and approval load. Start pilot with suggestions, not autonomous writes.
+@ Explain design trade-offs: why LangGraph vs simple state machine, where MCP fits, how to recover a failed action, how to roll back and how to evaluate.
+~ A dispatch team needs reliability first; AI suggestions should augment its control rather than bypass it.
+! Build a demo with two roles, 10 tickets, draft recommendations and approval history. Walk through a failed and successful path. Present diagram and evaluation.
+= ServicePilot portfolio MVP and independent end-to-end walkthrough.
+? Who determines SLA deadline?|Deterministic business policy|LLM improvisation|Browser theme|Embedding model|Policy formulas must be consistent.
+? What should be the first rollout?|Suggestion/shadow pilot|Full autonomous writes immediately|Disable audits|No customer feedback|Limited exposure helps validate risk.
+? What should a failed assignment do?|Record state and escalate/retry safely|Claim success|Delete ticket|Retry forever|Recover and inform the operator.
+$ def recommend(ticket,techs):
+$     return [t["id"] for t in techs if t["available"] and ticket["skill"] in t["skills"]]
+$ print(recommend({"skill":"HVAC"},[{"id":1,"available":True,"skills":["HVAC"]}]))
+# 22|Natural-language analytics & SQL safety|Production|sql
+> Build a safe analytics interface over known, authorized data.
+@ Text-to-SQL maps user intent to queries; provide a curated schema, metric definitions and example mappings. Ambiguous requests need clarification, not invented columns.
+@ Use read-only database role, approved views and query limits. SQL parser validation and allowlists help, but database permissions remain critical. Prevent multi-statements and restrict costly queries.
+@ Scope queries by authenticated tenant. Do not trust a model-generated WHERE clause alone; enforce isolation with row-level security or authorized views and parameters.
+@ Validate result semantics: units, currency, timezone, date range, NULLs and aggregation grain. Execute only selected safe query plans; show SQL and evidence when permitted.
+@ Evaluate expected results on fixtures, not merely valid SQL. Test malicious prompts and empty/ambiguous data.
+~ A financial analyst needs approved metric definitions; a fluent answer using the wrong revenue calculation is still wrong.
+! Create revenue fixtures, run monthly aggregate and compare expected totals. Design a safe query template registry for three intents and reject unsupported ones.
+= InsightFlow query layer with read-only roles/design, fixtures and result validation.
+? What is the strongest backstop against writes?|Read-only database permissions|Prompt only|Regex alone|Hidden query button|Database privileges constrain effects.
+? What should happen with ambiguous metrics?|Clarify definitions|Invent columns|Return random revenue|Always run widest query|Resolve business meaning first.
+? How should tenant scope be enforced?|Authorized DB layer plus application policy|Only generated WHERE clause|User text|Plot legend|Do not trust model output as security enforcement.
+$ CREATE TABLE sales(month TEXT, revenue INTEGER);
+$ INSERT INTO sales VALUES('2026-01',100),('2026-01',50),('2026-02',200);
+$ SELECT month,SUM(revenue) AS revenue FROM sales GROUP BY month ORDER BY month;
+# 23|Analytics visualization & reports|Production|typescript
+> Transform validated query results into accessible charts and transparent reports.
+@ Choose chart by task: bars compare categories, lines show time, scatterplots show relationships. Label units, timezone, period and null handling. Don't treat estimates as measured values.
+@ Define a typed chart spec with permitted chart types, keys and units. Validate data rows and reject arbitrary executable code from model-generated chart configuration.
+@ Stream or paginate large query results and aggregate on the server. Frontend chart libraries often expect strictly ascending unique timestamps; deduplicate or aggregate by business meaning.
+@ Reports combine measured values, source query/date, limitations and narrative. Show uncertainty and allow users to inspect underlying records while respecting permissions.
+@ Use your Highcharts/AG Grid experience to build a responsive dashboard. Test empty results, missing dates, duplicate timestamps and inconsistent currency.
+~ The best chart exposes the answer and evidence, not the complexity of the model.
+! Convert raw duplicate month rows into deterministic totals; build a chart and report with source/units. Add an empty-data message and a test that ordering is correct.
+= InsightFlow MVP with grounded charts and report export.
+? Which chart is appropriate for monthly trend?|Line chart|Pie of timestamps|Unlabeled icons|Random Sankey|Lines show ordered trends.
+? What should happen to duplicate timestamps?|Aggregate or deduplicate based on semantics|Always append|Ignore library errors|Randomly discard|Resolve duplicates deliberately before charting.
+? What must a report expose?|Source, units, period and caveats|Only generated summary|No underlying metric|Invented confidence|Readers need context to interpret data.
+$ type Row = {month:string; revenue:number};
+$ const rows:Row[]=[{month:"2026-02",revenue:20},{month:"2026-01",revenue:10},{month:"2026-01",revenue:5}];
+$ const totals=new Map<string,number>();
+$ for(const row of rows) totals.set(row.month,(totals.get(row.month)||0)+row.revenue);
+$ console.log([...totals].sort(([a],[b])=>a.localeCompare(b)));
+# 24|Linux, Docker & delivery pipeline|Production|python
+> Package and release a reproducible service with sensible health and rollback checks.
+@ Linux processes listen on ports and receive signals. Inspect logs, disk, memory, permissions and networking. Bind development servers to loopback; only expose services intentionally.
+@ Docker images are immutable layers; containers are running instances. Volumes persist data; network aliases connect services. Use a slim pinned base, non-root user, health checks and no embedded secrets.
+@ Docker Compose starts related services (app, database, Redis) with networks and volumes. Readiness is not the same as process start; handle unavailable dependencies.
+@ CI checks formatting, type checking and tests, builds artifacts and runs security checks. CD deploys a version with approval gates, health checks and rollback.
+@ Artifact versions, migrations and configuration changes must be reproducible. Test rollback compatibility and retain backups before destructive migrations.
+~ A release package is a recipe with exact ingredients and version; a successful local run is not a production release.
+! Create Dockerfile, Compose with persistent DB, and CI workflow for tests. Kill/restart service to verify persistence and health. Document rollback steps.
+= Reproducible container and CI configuration; runbook.
+? What persists DB data across containers?|Volume or external database|Container writable layer alone|Docker image label|Port mapping|Persistent storage survives container replacement.
+? What belongs in CI?|Build and automated tests|Private API keys committed|Manual guessing|No failure gate|CI verifies reproducible changes.
+? Why readiness checks?|Avoid routing before service ready|Guarantee business correctness|Remove backups|Replace security|Readiness detects required startup conditions.
+$ import os
+$ print({"health":"ok","environment":os.getenv("APP_ENV","local")})
+# 25|Cloud deployment & identity|Production|python
+> Learn one deployment pattern and estimate operational trade-offs without incurring surprise costs.
+@ A VPC separates networks; public entry points route HTTPS through a gateway/load balancer. Private subnets host databases and internal services. Control ingress, egress and DNS.
+@ IAM grants identities least-privilege actions on resources. Prefer short-lived roles over static credentials. Store secrets in a secret manager and rotate with audit.
+@ Compute options include virtual machines, containers and serverless. Choose by workload, runtime duration, scale and operational complexity. Use object storage for files and managed relational storage for state.
+@ Deployment needs configuration, TLS, health checks, monitoring, backups and rollbacks. Customer environments may require private-network or on-prem deployment and data residency.
+@ Estimate cost from compute hours, storage, requests, egress and model tokens. Set budgets and alerts; cloud deployment is optional for this local course.
+~ Hosting a platform is like renting a secure office: access, utilities, backups and operating expense matter beyond the furniture.
+! Draw AWS-style architecture with private database, object storage and least-privilege app role. Write a deployment checklist and cost scenario; deploy locally if avoiding charges.
+= Cloud deployment design and executable local alternative.
+? How should cloud services authenticate?|Short-lived scoped roles where possible|Hardcoded root keys|Shared public tokens|Model prompt|Least privilege and rotation reduce exposure.
+? Where should private database live?|Private network with restricted access|Public internet by default|Frontend browser|LLM context|Restrict access to authorized services.
+? Which factors determine hosting costs?|Compute, storage, requests and egress|Theme colors|Only Git commits|Only number of routes|Usage drives cloud cost.
+$ hours=24*30
+$ illustrative_compute_per_hour=0.03
+$ print("Illustrative compute USD:",hours*illustrative_compute_per_hour)
+# 26|Distributed & AI system design|Production|python
+> Explain scale, reliability, storage and request flow for a customer-facing AI service.
+@ Start requirements: users, read/write volume, data size, latency, availability, consistency and security. Estimate QPS and storage before picking architecture; state assumptions.
+@ Load balancers distribute traffic; stateless API replicas scale horizontally. Cache hot reads with TTL and tenant keys. Queues absorb bursts and decouple ingestion from serving.
+@ Replication improves availability/read scale; sharding partitions data; both add consistency and operational challenges. During network partitions, availability and consistency trade-offs depend on operations.
+@ AI serving adds model latency, token budgets, concurrency limits, retrieval and tool calls. Separate asynchronous ingestion from interactive inference; avoid unbounded agent loops.
+@ Discuss failure and recovery: dependency timeout, overload, partial outage, backup restore, RPO/RTO, health checks and graceful degradation. Define SLO from customer expectations.
+~ Design a city road network with chokepoints, alternate routes and capacity estimates rather than buying the biggest server.
+! Design RAG for 1000 employees and one million documents. Estimate peak QPS under stated assumptions, draw flows, define slow-ingestion behavior and data isolation.
+= Architecture, capacity assumptions, failure modes and cost discussion.
+? What should architecture begin with?|Requirements and constraints|Random microservices|A preferred framework|Maximum GPUs|Scale choices depend on requirements.
+? Why queue ingestion?|Decouple slow/bursty processing|Eliminate data validation|Avoid monitoring|Make all calls synchronous|Queues buffer work and permit separate workers.
+? What does p95 latency mean?|95% of observations at or below threshold|Average of 95 users|Maximum only|Token count|Percentiles describe response distribution.
+$ users=1000
+$ requests_per_user_day=20
+$ average_qps=users*requests_per_user_day/86400
+$ print("average QPS",round(average_qps,3),"illustrative peak",round(average_qps*10,2))
+# 27|Observability, evaluation & cost control|Production|python
+> Operate AI applications with evidence, alerts and reproducible quality tests.
+@ Logs describe events; metrics aggregate trends; traces connect work across request boundaries. Propagate request IDs into retrieval/model/tool calls. Redact private content.
+@ SLI measures behavior, SLO defines target, SLA is a contractual commitment. Track p50/p95/p99, error rates, saturation, queue lag and quality metrics. Alert on actionable changes.
+@ AI evaluation needs a labeled dataset, score rubric and regression tests. Track hallucinations, citation quality, task success, unsafe actions and human feedback. Avoid optimizing only one metric.
+@ Cost control starts with shorter prompts, retrieved top-k, model routing, caching and bounded output. Compare quality and latency before choosing smaller model. Never cache private content across tenants.
+@ Multi-tenancy needs data isolation, quota enforcement and workload fairness. Use audit trails and incident runbooks; document customer-specific data retention.
+~ A dashboard should tell an on-call engineer where failure originates, not just that someone is unhappy.
+! Instrument sample timings and evaluate five answers. Calculate p95, correctness and cost estimate. Design alert and incident triage for a rise in retrieval errors.
+= Observability and evaluation dashboard with runbook.
+? What ties events across services?|Trace/request ID|CSS identifier|Model temperature|Random timestamps alone|Correlation identifies request flow.
+? What should be monitored for AI quality?|Task-specific evaluated outputs|Only uptime|Only token cost|Only CPU|Infrastructure health and quality are separate.
+? How should cost optimization be judged?|Quality, latency and expense trade-offs|Expense only|Largest context always|Never measure|A cheap unusable result fails the job.
+$ latencies=sorted([110,130,140,150,180,240,260,350,400,900])
+$ import math
+$ print("p95 ms",latencies[math.ceil(.95*len(latencies))-1])
+# 28|FDE discovery, integration & customer pilot|Production|python
+> Translate a vague customer request into a prioritized, safe and measurable pilot.
+@ Start with stakeholder interviews: who performs the workflow, what inputs/systems exist, current pain, baseline, constraints and who owns the decision? Listen before presenting a solution.
+@ Decompose by actors, workflow, data contract, permissions and failure modes. Identify the smallest vertical slice that proves value, with explicit exclusions.
+@ Integrations require OAuth/identity, schema mapping, retry/idempotency, data quality and a reconciliation path. Build one adapter contract and use fake data for demos.
+@ Success metrics combine adoption, task quality, time saved and risk. Define baseline method, acceptance threshold, pilot duration and stakeholder sign-off. Avoid fabricated ROI.
+@ Deliver in stages: prototype, sandbox, shadow run, limited pilot, monitoring and expansion. Document change requests, rollback and support ownership.
+~ A customer says “automate onboarding”; an FDE finds the specific bottleneck, validates an MVP and measures its effect.
+! Simulate a field-service customer with CRM and ticket APIs. Map data contracts, write an adapter, define one approval gate, and present a pilot plan and rollback.
+= DeployBridge integration pilot, customer memo, demo and measured evaluation.
+? What is the first discovery step?|Clarify workflow and outcomes|Select biggest model|Build UI immediately|Promise automation|Problem understanding comes first.
+? What proves a pilot is useful?|Agreed metrics compared to baseline|Amount of code|Number of agents|A vague demo|Evidence supports expansion decisions.
+? What is a vertical slice?|Small end-to-end workflow delivering value|All future features|Only wireframes|Every integration simultaneously|An end-to-end slice tests assumptions.
+$ def map_crm(row):
+$     return {"external_id":str(row["customerId"]),"name":row["companyName"].strip()}
+$ print(map_crm({"customerId":21,"companyName":" Demo Co "}))
+# 29|Technical mock interview & coding drills|Interviews|javascript
+> Practice structured explanations, coding and architecture under time constraints.
+@ Coding: clarify input/output, constraints and examples; explain brute force, then optimize. Test edge cases and complexity aloud. Practice hash maps, sliding window, two pointers, queues, trees and graphs.
+@ SQL: understand join grain, grouping, window functions and transaction boundaries. Explain query plans and indexes using measured workload, not universal rules.
+@ AI: contrast LLM, RAG, fine-tuning and agents. Explain retrieval, evaluation, prompt injection, permissions, cost and context with one architecture example.
+@ System design: requirements, capacity, APIs, data model, high-level diagram, deep dive, trade-offs and failure recovery. Include tenant access and metrics.
+@ Practical interview: read unfamiliar code, reproduce bug, add failing test then fix. Explain how you'd check behavior in production and communicate uncertainty.
+~ An interviewer looks for reasoning and verification, not only a memorized final answer.
+! Run a 45-minute coding drill (two-sum + dedup + sliding window), 30-minute SQL drill, and 45-minute RAG design. Record answers then score with the rubric.
+= Technical mock score, corrections and remaining weak topics list.
+? What should precede coding?|Clarifying constraints and examples|Premature optimization|Ignoring edge cases|Choosing framework|Understand problem then implement.
+? What is the average complexity of hash-map two-sum?|O(n) time|O(n squared) always|O(1) total|O(log n) always|One pass with expected constant lookups.
+? What makes design answers strong?|Trade-offs and failure modes tied to requirements|Listing technology names only|No measurements|Ignoring security|Show why design satisfies explicit needs.
+$ function twoSum(nums,target){
+$   const seen=new Map();
+$   for(let i=0;i<nums.length;i++){
+$     if(seen.has(target-nums[i])) return [seen.get(target-nums[i]),i];
+$     seen.set(nums[i],i);
+$   }
+$   return [];
+$ }
+$ console.log(twoSum([2,7,11,15],9));
+# 30|Customer simulation & FDE readiness|Interviews|python
+> Demonstrate ownership, communication and portfolio evidence; plan continued practice.
+@ Behavioral: use STAR (Situation, Task, Action, Result) with honest details. Explain your individual contribution, alternatives, measurable result and learning; never fabricate outcomes.
+@ Decomposition: ask about users, current workflow, data, constraints, success measures, risks and rollout. Propose a minimal pilot and align stakeholder expectations.
+@ Portfolio demo: describe problem, architecture, implementation, safeguards, evaluation, failure behavior and next milestone. Include setup docs and reproducible sample data.
+@ Present technical decisions to both engineer and business stakeholder: explain benefits, trade-offs and limitations in plain language. Escalate uncertainty rather than overpromising.
+@ Readiness is evidence: rebuild core RAG/agent flows without assistance, solve coding drills, deploy a service, pass mock interviews and defend projects. Thirty days can build foundations but expertise develops through experience.
+~ A final customer demo is a conversation about value and trust, not just a collection of screenshots.
+! Run two mock interviews (technical and customer), present all four portfolio MVPs, revise resume with verified achievements and make a 30-day follow-up plan.
+= Hiring readiness self-assessment, four honest project case studies and next steps.
+? What makes STAR credible?|Specific verified contribution and outcomes|Invented metrics|Vague team claims|Only technologies|Evidence supports behavioral answers.
+? What is important in a customer demo?|Value, safe behavior and trade-offs|Only visuals|Guarantees of perfection|Skipping failure cases|Stakeholders need realistic expectations.
+? What proves interview readiness?|Independent demonstration and feedback|Calendar completion alone|Number of libraries installed|A perfect generated README|Competency requires actual performance.
+$ readiness={"coding":80,"architecture":75,"ai":85,"communication":80}
+$ print("Review next:",sorted(readiness,key=readiness.get)[0])
