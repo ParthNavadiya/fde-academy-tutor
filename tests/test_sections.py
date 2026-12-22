@@ -14,19 +14,25 @@ class SectionsTest(unittest.TestCase):
     def post(self,path,body): return self.client.post('/api/'+path,json=body)
     def test_curriculum(self):
         self.assertEqual(len(COURSE['days']),30)
-        self.assertEqual(len(SECTIONS),523)
+        self.assertEqual(len(SECTIONS),642)
         self.assertTrue(all(s['check'][0] and s['check'][1] and s['tasks'] for s in SECTIONS.values()))
         self.assertTrue(all(len(s['detail']['diagram'])>=3 and len(s['detail']['walkthrough'])>=3 and s['detail']['mistake'] and s['detail']['practice_check'] for s in SECTIONS.values()))
-        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),523)
+        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),642)
         self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),88)
         for day in COURSE['days'][1:]:
             self.assertEqual(len(day['modules']),5)
             for module in day['modules']:
+                count = len(module['sections'])
+                self.assertGreaterEqual(count,3)
                 self.assertEqual([s['id'] for s in module['sections']], [
-                    f"{day['day']}/{module['number']}.{n}" for n in (1, 2, 3)
+                    f"{day['day']}/{module['number']}.{n}" for n in range(1, count+1)
                 ])
-                self.assertEqual(len({s['title'] for s in module['sections']}),3)
-            self.assertEqual(sum(len(m['sections']) for m in day['modules']),15)
+                self.assertEqual(len({s['title'] for s in module['sections']}),count)
+        from collections import Counter
+        distribution = Counter(len(m['sections']) for d in COURSE['days'][1:] for m in d['modules'])
+        self.assertEqual(distribution, {3:57,4:65,5:18,6:3,7:1,8:1})
+        self.assertEqual([len(m['sections']) for m in COURSE['days'][1]['modules']], [5,4,6,5,8])
+        self.assertEqual([len(m['sections']) for m in COURSE['days'][29]['modules']], [3,3,3,3,3])
         self.assertEqual(len(COURSE['quizzes']),6)
         self.assertEqual(len(COURSE['practicals']),6)
     def test_approval_and_persistence(self):
@@ -46,7 +52,7 @@ class SectionsTest(unittest.TestCase):
     def test_future_code_examples(self):
         import subprocess,sys
         examples = [s['code'] for s in SECTIONS.values() if not s['id'].startswith('1/') and 'code' in s]
-        self.assertEqual(len(examples),14)
+        self.assertEqual(len(examples),25)
         for code in examples:
             with self.subTest(code=code[:50]):
                 result=subprocess.run([sys.executable,'-c',code],capture_output=True,text=True,timeout=5)
@@ -54,7 +60,7 @@ class SectionsTest(unittest.TestCase):
     def test_future_subsections_preserve_prior_state(self):
         self.post('availability',{'hours':2})
         old_id='2/1.1'
-        new_id='2/1.2'
+        new_id='2/1.5'
         self.post('section',{'id':old_id,'action':'complete'})
         self.post('section',{'id':old_id,'action':'note','text':'Original section note'})
         self.post('section',{'id':new_id,'action':'open'})

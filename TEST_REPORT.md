@@ -31,3 +31,9 @@ Reproduce: `./setup.sh && ./test.sh`. For Chromium smoke tests: `cd frontend && 
 - 14 additional self-contained Python examples execute successfully without optional model or network.
 - 20 API/curriculum/example tests plus 8 lab tests (28 total): PASS.
 - TypeScript type check, Vite build and full Chromium browser smoke flow on port 8001: PASS. Sequential navigation across Day 30 subsections and module boundaries, Day 2 code example, 15 visible section entries, earlier history import/approval/progress and main app workflows verified.
+
+## Topic-dependent curriculum depth
+- 642 total sections: 119 new topic-specific lessons across 88 later modules. Day 1 and all 523 prior section IDs remain intact; 57 simpler modules retain three sections, while 88 expanded modules contain 4–8 sections.
+- Curriculum validation checks contiguous IDs, distinct lesson topics and unique walkthroughs; no fixed three-section limit. The dashboard reader displays day totals and module counts.
+- Added 11 self-contained runnable Python examples (25 total in future lessons), including closures, decorators, async task groups, SQL reservation guards, ML metrics, attention, lexical retrieval and bounded agent simulation. All examples passed execution tests.
+- Final validation: 20 API/curriculum/example tests plus 8 lab tests, production TypeScript/Vite build, and full Chromium browser smoke flow on port 8001 all passed. Browser test asserts Day 2's five unequal module depths, 28 entries, navigation through subsections 1.4 and 1.5 then the next module; Day 30's short review path still works.

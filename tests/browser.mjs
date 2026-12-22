@@ -61,7 +61,16 @@ try{
  await page.getByRole('heading',{name:'Function arguments, defaults and keyword arguments'}).waitFor();
  await page.getByRole('button',{name:'Open code in playground'}).waitFor();
  assert.equal(await page.locator('.section-tree details').count(),5);
- assert.equal(await page.locator('.section-tree .section-item').count(),15);
+ assert.equal(await page.locator('.section-tree .section-item').count(),28);
+ assert.deepEqual(await page.locator('.module-section-count').allTextContents(),['(5 sections)','(4 sections)','(6 sections)','(5 sections)','(8 sections)']);
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'Scope, return values and pure functions'}).waitFor();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'*args, **kwargs and argument unpacking',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'LEGB scope, closures and nonlocal'}).waitFor();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'OOP classes, objects, self and constructors',exact:true}).waitFor();
  await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
  assert.equal(await page.getByLabel('Course day').inputValue(),'1');
@@ -110,5 +119,5 @@ try{
  await page.getByRole('button',{name:'30-day roadmap'}).click();
  await page.getByRole('heading',{name:'30-day roadmap'}).waitFor();
  assert.deepEqual(errors,[]);
- console.log('PASS browser: detailed lessons, diagram, 15 sections on future days, sequential Day 2/30 navigation, history import, KPI simulation, section completion, module quiz, approval, Python/JS/TS execution, quiz, completion, persistence, portfolio, light theme, mobile navigation.');
+ console.log('PASS browser: detailed lessons, diagram, variable module depths, sequential Day 2/30 navigation, history import, KPI simulation, section completion, module quiz, approval, Python/JS/TS execution, quiz, completion, persistence, portfolio, light theme, mobile navigation.');
 }finally{await browser.close()}

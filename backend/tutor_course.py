@@ -25,41 +25,49 @@ if details.keys() != SECTIONS.keys():
 for sid, section in SECTIONS.items():
     section["detail"] = details[sid]
 
-# Preserve the original .1 sections and their progress IDs. The later days
-# now have distinct concept/implementation/practice subsections, not summaries
-# duplicated under new IDs. The two new lessons per module are maintained as
-# individually authored records, independent of any model or network request.
+# Keep all previously published section IDs and add only meaningful learning
+# outcomes. Modules have variable depths, determined by the authored content.
+# The original two additions per module remain required for compatibility;
+# further sections are contiguous and may be extended without a fixed quota.
 future_ids = set()
-for line in Path(__file__).with_name("future_sections.txt").read_text().splitlines():
-    if not line.strip() or line.startswith("#"):
-        continue
-    sid, title, concept, diagram, walkthrough, example, mistake, exercise, expected, interview = line.split("|")
-    day_text, number = sid.split("/")
-    day_number = int(day_text)
-    module_number, section_number = map(int, number.split("."))
-    nodes = [node.strip() for node in diagram.split(" > ")]
-    steps = [step.strip() for step in walkthrough.split("~")]
-    question, answer = interview.split("~")
-    if (sid in SECTIONS or sid in future_ids or not 2 <= day_number <= 30
-            or not 1 <= module_number <= 5 or section_number not in (2, 3)
-            or len(nodes) < 3 or len(steps) < 3
-            or not all([title, concept, *nodes, *steps, example, mistake, exercise, expected, question, answer])):
-        raise ValueError(f"Invalid future subsection: {sid}")
-    target = COURSE["days"][day_number - 1]["modules"][module_number - 1]["sections"]
-    section = {
-        "id": sid, "number": number, "title": title, "concepts": [concept],
-        "example": example, "tasks": [exercise], "check": [exercise, expected],
-        "interview": [question, answer], "status": "upcoming",
-        "detail": {"diagram": nodes, "walkthrough": steps, "mistake": mistake, "practice_check": expected},
-    }
-    target.append(section)
-    future_ids.add(sid)
-expected_ids = {f"{d}/{m}.{n}" for d in range(2, 31) for m in range(1, 6) for n in (2, 3)}
-if future_ids != expected_ids:
-    raise ValueError(f"Future subsection coverage mismatch: {future_ids ^ expected_ids}")
+for filename, baseline in (("future_sections.txt", True), ("depth_sections.txt", False)):
+    file_ids = set()
+    for line in Path(__file__).with_name(filename).read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        sid, title, concept, diagram, walkthrough, example, mistake, exercise, expected, interview = line.split("|")
+        day_text, number = sid.split("/")
+        day_number = int(day_text)
+        module_number, section_number = map(int, number.split("."))
+        nodes = [node.strip() for node in diagram.split(" > ")]
+        steps = [step.strip() for step in walkthrough.split("~")]
+        question, answer = interview.split("~")
+        if (sid in SECTIONS or sid in future_ids or not 2 <= day_number <= 30
+                or not 1 <= module_number <= 5
+                or (section_number not in (2, 3) if baseline else section_number < 4)
+                or len(nodes) < 3 or len(steps) < 3
+                or not all([title, concept, *nodes, *steps, example, mistake, exercise, expected, question, answer])):
+            raise ValueError(f"Invalid future subsection in {filename}: {sid}")
+        target = COURSE["days"][day_number - 1]["modules"][module_number - 1]["sections"]
+        section = {
+            "id": sid, "number": number, "title": title, "concepts": [concept],
+            "example": example, "tasks": [exercise], "check": [exercise, expected],
+            "interview": [question, answer], "status": "upcoming",
+            "detail": {"diagram": nodes, "walkthrough": steps, "mistake": mistake, "practice_check": expected},
+        }
+        target.append(section)
+        file_ids.add(sid)
+        future_ids.add(sid)
+    if baseline:
+        expected_ids = {f"{d}/{m}.{n}" for d in range(2, 31) for m in range(1, 6) for n in (2, 3)}
+        if file_ids != expected_ids:
+            raise ValueError(f"Original future subsection coverage mismatch: {file_ids ^ expected_ids}")
 for day in COURSE["days"][1:]:
     for module in day["modules"]:
         module["sections"].sort(key=lambda sec: int(sec["number"].split(".")[-1]))
+        expected = [f"{day['day']}/{module['number']}.{n}" for n in range(1, len(module["sections"]) + 1)]
+        if [sec["id"] for sec in module["sections"]] != expected:
+            raise ValueError(f"Non-contiguous sections in Day {day['day']} module {module['number']}")
 # Rebuild the lookup in teaching order so traversal follows each module.
 SECTIONS = {s["id"]: s for d in COURSE["days"] for m in d["modules"] for s in m["sections"]}
 
