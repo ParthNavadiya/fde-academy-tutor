@@ -1,0 +1,637 @@
+{
+  "1/5.9.1": {
+    "intro": [
+      "A Python module is an importable file containing reusable functions, classes, constants, or business logic. Imports allow another file to use those definitions without copying code. As a React developer, think of calculator.py as the Python equivalent of a separate utils.ts file.",
+      "You normally do not need an explicit export keyword for a function defined in a Python module. Importing a module runs its top-level statements on the first normal import; reusable definitions should not trigger customer-facing actions just because another file imports them."
+    ],
+    "why": "An FDE building an invoice or ticket booking system should separate model inference from exact pricing, database operations and permission checks. Modules let you test deterministic calculations independently from a local LLM and replace integrations without changing unrelated code.",
+    "comparison": {
+      "title": "JavaScript / TypeScript versus Python",
+      "headers": [
+        "JavaScript / TypeScript",
+        "Python"
+      ],
+      "rows": [
+        [
+          "utils.ts",
+          "utils.py"
+        ],
+        [
+          "export function calculate()",
+          "def calculate()"
+        ],
+        [
+          "import { calculate } from './utils'",
+          "from utils import calculate"
+        ],
+        [
+          "import * as utils from './utils'",
+          "import utils"
+        ]
+      ]
+    },
+    "architecture": {
+      "title": "Invoice application responsibilities",
+      "root": "main.py — application entry point",
+      "nodes": [
+        [
+          "extractor.py",
+          "AI data extraction"
+        ],
+        [
+          "validator.py",
+          "Validate required fields"
+        ],
+        [
+          "calculator.py",
+          "Exact business calculations"
+        ],
+        [
+          "database.py",
+          "Persist records"
+        ],
+        [
+          "notification.py",
+          "Controlled notifications"
+        ],
+        [
+          "logger.py",
+          "Record errors safely"
+        ]
+      ]
+    },
+    "blocks": [
+      {
+        "title": "Create your first module",
+        "text": "Create calculator.py and main.py in the same directory. Define the calculation in calculator.py and call it from main.py. Run python3 main.py from that directory.",
+        "files": [
+          {
+            "name": "calculator.py",
+            "code": "def calculate_total(quantity, price):\n    return quantity * price\n\ndef calculate_tax(amount, tax_rate):\n    return amount * tax_rate / 100\n"
+          },
+          {
+            "name": "main.py",
+            "code": "import calculator\n\ntotal = calculator.calculate_total(5, 100)\ntax = calculator.calculate_tax(total, 18)\nprint('Total:', total)\nprint('Tax:', tax)\nprint('Final amount:', total + tax)\n"
+          }
+        ],
+        "output": "Total: 500\nTax: 90.0\nFinal amount: 590.0"
+      },
+      {
+        "title": "Four import styles",
+        "text": "Import the whole module to keep the origin of functions visible. Import an individual function when you need only that symbol. Use a meaningful alias if the module name is long. Avoid wildcard imports in ordinary application code because they obscure names and may cause collisions.",
+        "files": [
+          {
+            "name": "main.py",
+            "code": "import calculator\ncalculator.calculate_total(5, 100)\n\nfrom calculator import calculate_total\ncalculate_total(5, 100)\n\nimport calculator as calc\ncalc.calculate_total(5, 100)\n\n# Generally avoid: from calculator import *\n"
+          }
+        ]
+      },
+      {
+        "title": "Why the main guard matters",
+        "text": "Python runs top-level code during the first normal import. Move demo execution, database connections and other effects into explicit entry-point functions. When a file is run directly its __name__ is '__main__'; when imported normally as calculator, its __name__ is 'calculator'.",
+        "files": [
+          {
+            "name": "calculator.py",
+            "code": "def add(a, b):\n    return a + b\n\nif __name__ == '__main__':\n    print('Calculator started')\n    print(add(10, 20))\n"
+          }
+        ],
+        "output": "python3 calculator.py prints Calculator started and 30. Import calculator in main.py skips the guarded block."
+      },
+      {
+        "title": "Apply this to an AI ticket booking system",
+        "text": "ai_assistant.py interprets customer language. availability.py reads authoritative seat inventory. pricing.py calculates fare. booking.py validates and reserves a seat atomically. payment.py verifies payment provider state. main.py coordinates the workflow. AI cannot invent inventory, prices or payment success."
+      }
+    ],
+    "interviews": [
+      [
+        "What is a Python module?",
+        "An importable file or module object exposing reusable definitions."
+      ],
+      [
+        "What is the difference between import and from import?",
+        "Import binds a module name; from import binds selected objects in the current namespace."
+      ],
+      [
+        "Does Python run code when importing?",
+        "Yes, top-level code is normally executed on the first import; loaded modules are cached."
+      ],
+      [
+        "Why use the main guard?",
+        "Run entry-point code on direct execution without triggering it on normal import."
+      ],
+      [
+        "How do modules improve an AI application?",
+        "Separate inference, validation, business rules and infrastructure for independent testing and replacement."
+      ]
+    ],
+    "assignment": [
+      "Create pricing.py with calculate_ticket_price(quantity, price).",
+      "Create calculate_discount(amount, percentage) in pricing.py.",
+      "Import both functions into main.py.",
+      "Calculate the final amount for four tickets costing ₹500 each with a 10% discount.",
+      "Use a main guard to test pricing.py independently."
+    ],
+    "assignment_answer": "Base = 4 × 500 = ₹2,000; discount = ₹200; final amount = ₹1,800. Importing pricing.py should not execute the guarded test.",
+    "lab": "ticket-pricing",
+    "quiz": [
+      [
+        "Which statement imports only calculate_total?",
+        [
+          "import calculator",
+          "from calculator import calculate_total",
+          "import calculate_total from calculator",
+          "require('calculator')"
+        ],
+        1,
+        "from import binds the chosen function."
+      ],
+      [
+        "What is __name__ when calculator.py is imported normally?",
+        [
+          "__main__",
+          "Python",
+          "calculator",
+          "None"
+        ],
+        2,
+        "The module name is calculator for this top-level import."
+      ],
+      [
+        "Which task belongs to pricing.py?",
+        [
+          "Understand customer emotions",
+          "Invent prices",
+          "Calculate deterministic ticket totals",
+          "Manage all application responsibilities"
+        ],
+        2,
+        "Exact amounts require deterministic business logic."
+      ],
+      [
+        "What happens to a main-guard block when its module is imported?",
+        [
+          "It always runs",
+          "It is skipped",
+          "It raises an exception",
+          "It deletes the module"
+        ],
+        1,
+        "The module name is not __main__ during a normal import."
+      ],
+      [
+        "Which architecture is best for this example?",
+        [
+          "One file containing everything",
+          "Separate AI, pricing, booking and payment modules",
+          "Let the LLM handle every operation",
+          "Avoid reusable functions"
+        ],
+        1,
+        "Clear boundaries allow independent testing and validation."
+      ]
+    ],
+    "diagram": [
+      "main.py calls calculate_total(5, 100)",
+      "calculator.py multiplies quantity × price",
+      "Return total: 500",
+      "Calculate 18% tax: 90",
+      "main.py returns final amount: 590"
+    ]
+  },
+  "1/5.9.2": {
+    "intro": [
+      "A package groups related Python modules under a namespace. A module is one importable unit, whereas a package can contain multiple modules and subpackages. A regular package normally contains __init__.py; namespace packages are a separate mechanism and may omit it.",
+      "Qualified imports identify the source of a symbol, much like importing from a named TypeScript folder. Use a consistent package root rather than modifying sys.path at random."
+    ],
+    "why": "Separate ticket pricing, inventory and booking packages when the application grows. A namespace gives clear ownership and avoids collisions between equally named helpers.",
+    "comparison": {
+      "title": "Module versus package",
+      "headers": [
+        "Module",
+        "Package"
+      ],
+      "rows": [
+        [
+          "totals.py",
+          "billing/"
+        ],
+        [
+          "Contains functions/classes",
+          "Contains modules/subpackages"
+        ],
+        [
+          "import totals",
+          "from billing.totals import total"
+        ]
+      ]
+    },
+    "architecture": {
+      "title": "Package structure",
+      "root": "ticket_project/",
+      "nodes": [
+        [
+          "billing/__init__.py",
+          "Regular package initializer"
+        ],
+        [
+          "billing/totals.py",
+          "Pure pricing functions"
+        ],
+        [
+          "billing/cli.py",
+          "Command entry point"
+        ],
+        [
+          "tests/",
+          "Independent verification"
+        ]
+      ]
+    },
+    "blocks": [
+      {
+        "title": "Create a working regular package",
+        "text": "Create an empty __init__.py inside billing. Run python3 -m billing.cli from the parent project directory. This locates billing.cli via the module search path and gives it the appropriate package context.",
+        "files": [
+          {
+            "name": "billing/__init__.py",
+            "code": "# Keep initialization small.\n"
+          },
+          {
+            "name": "billing/totals.py",
+            "code": "def total(qty, price):\n    return qty * price\n"
+          },
+          {
+            "name": "billing/cli.py",
+            "code": "from billing.totals import total\n\nif __name__ == '__main__':\n    print(total(4, 500))\n"
+          }
+        ],
+        "output": "2000"
+      },
+      {
+        "title": "Absolute and relative imports",
+        "text": "from billing.totals import total is an absolute import. Inside billing, from .totals import total is a package-relative import. Directly running billing/cli.py may not provide the same package context; prefer python3 -m billing.cli from the parent directory. Avoid circular dependencies by moving shared contracts to a lower-level module."
+      }
+    ],
+    "interviews": [
+      [
+        "What does __init__.py do?",
+        "It marks a regular package and is executed when the package is initialized; it may be empty."
+      ],
+      [
+        "Why run python -m billing.cli?",
+        "It resolves the module by name and preserves package context."
+      ],
+      [
+        "How can circular imports be reduced?",
+        "Separate responsibilities and shared contracts so modules do not depend on one another in a cycle."
+      ]
+    ],
+    "assignment": [
+      "Build billing/__init__.py, billing/totals.py and billing/cli.py.",
+      "Run python3 -m billing.cli from the project directory.",
+      "Change the input to 3 tickets at ₹120 and check the output."
+    ],
+    "assignment_answer": "The output should be 360, and the import should resolve without adding arbitrary sys.path entries."
+  },
+  "1/5.9.3": {
+    "intro": [
+      "A dependency is an external package your program needs. Python typically uses an isolated virtual environment per project. pyproject.toml can declare build metadata, project dependencies and optional development tools; a lockfile or resolved requirements records exact compatible installations.",
+      "As a React developer, compare pyproject.toml with package.json and an isolated venv with the project's node_modules environment. They are analogous, not identical."
+    ],
+    "why": "A customer deployment must reproduce the tested environment. Keep optional local AI libraries separate from lightweight offline learning and deterministic API functionality.",
+    "comparison": {
+      "title": "Dependency ecosystem",
+      "headers": [
+        "React / Node.js",
+        "Python"
+      ],
+      "rows": [
+        [
+          "package.json",
+          "pyproject.toml"
+        ],
+        [
+          "npm install",
+          "python -m pip install ..."
+        ],
+        [
+          "package-lock.json",
+          "Tool-specific lock or resolved requirements"
+        ],
+        [
+          "node_modules",
+          "Project virtual environment"
+        ]
+      ]
+    },
+    "blocks": [
+      {
+        "title": "Create an isolated environment",
+        "text": "Run these in a new project directory. On macOS, source activates the environment. Installing libraries needs network access or locally cached packages; the lesson itself is offline.",
+        "files": [
+          {
+            "name": "Terminal",
+            "code": "python3 -m venv .venv\nsource .venv/bin/activate\npython -m pip --version\n"
+          }
+        ]
+      },
+      {
+        "title": "Declare dependencies",
+        "text": "This example declares FastAPI for runtime and pytest for development. The compatible ranges are illustrative; pin resolved versions through the chosen packaging workflow for reproducibility.",
+        "files": [
+          {
+            "name": "pyproject.toml",
+            "code": "[project]\nname = 'booking-demo'\nversion = '0.1.0'\nrequires-python = '>=3.11'\ndependencies = ['fastapi']\n\n[project.optional-dependencies]\ndev = ['pytest']\n"
+          }
+        ]
+      }
+    ],
+    "assignment": [
+      "Create sample pyproject.toml with one runtime and one dev dependency.",
+      "Explain why your Mac's global Python and a project virtual environment may contain different packages."
+    ],
+    "assignment_answer": "Runtime dependencies are necessary to run the application; dev dependencies support testing. Activate or explicitly address the intended venv interpreter."
+  },
+  "1/5.9.4": {
+    "intro": [
+      "Configuration controls environment-specific behavior without changing the program's source. Use environment variables for runtime settings such as database path, local model name and execution mode. Validate configuration before starting the application.",
+      "Environment variables arrive as strings. Parse booleans and numbers explicitly. Local secrets must not be committed, sent to a browser or printed in logs."
+    ],
+    "why": "An FDE may deploy the same app to customer QA and production environments. Explicit validated configuration prevents accidentally connecting the wrong database or enabling the wrong action mode.",
+    "blocks": [
+      {
+        "title": "Read and validate a local mode",
+        "text": "Use a safe default for this example, and fail fast if an unknown mode is configured. os.getenv does not automatically read a .env file.",
+        "files": [
+          {
+            "name": "config.py",
+            "code": "import os\n\ndef read_mode():\n    mode = os.getenv('FDE_MODE', 'local')\n    if mode not in ('local', 'test'):\n        raise ValueError('Unsupported FDE_MODE')\n    return mode\n\nif __name__ == '__main__':\n    print(read_mode())\n"
+          }
+        ],
+        "output": "FDE_MODE=local python3 config.py prints local."
+      },
+      {
+        "title": "Boolean trap",
+        "text": "bool('false') is True because the string is not empty. Validate allowed values and parse deliberately.",
+        "files": [
+          {
+            "name": "config.py",
+            "code": "def parse_bool(raw):\n    value = raw.strip().lower()\n    if value not in ('true', 'false'):\n        raise ValueError('Invalid boolean')\n    return value == 'true'\n\nassert parse_bool('false') is False\n"
+          }
+        ]
+      }
+    ],
+    "assignment": [
+      "Set FDE_MODE=local and read it in Python.",
+      "Try an unsupported value and verify that the program rejects it.",
+      "Parse DEBUG=false correctly."
+    ],
+    "assignment_answer": "local is accepted; unsupported mode raises a validation error; DEBUG=false is False, not True."
+  },
+  "1/5.9.5": {
+    "intro": [
+      "A production package separates transport, business policy, persistence and integrations. For a small project, start with a few focused modules. Add folders when responsibilities and dependencies justify them rather than creating an elaborate structure for its own sake.",
+      "Services coordinate use cases, pure functions enforce exact calculations, repositories handle stored data and adapters access external providers."
+    ],
+    "why": "The booking API must remain correct when the local AI model is unavailable. A clean structure isolates the model adapter and keeps seat reservation and fare calculation deterministic.",
+    "architecture": {
+      "title": "Booking API architecture",
+      "root": "app/main.py — entry point",
+      "nodes": [
+        [
+          "routers/",
+          "HTTP request and response"
+        ],
+        [
+          "services/",
+          "Booking use cases"
+        ],
+        [
+          "domain/",
+          "Price and state invariants"
+        ],
+        [
+          "repositories/",
+          "SQLite persistence"
+        ],
+        [
+          "adapters/",
+          "Model and payment integrations"
+        ],
+        [
+          "tests/",
+          "Regression and contract checks"
+        ]
+      ]
+    },
+    "blocks": [
+      {
+        "title": "Trace a booking request",
+        "text": "The route parses the request and establishes the actor. The service validates authorization and requests an atomic seat hold through a repository. The domain computes fare and valid state transitions. Payment adapter obtains verified provider status before confirmation. The route returns a typed result. An LLM may assist discovery but cannot bypass these policies."
+      },
+      {
+        "title": "Choose tests by boundary",
+        "text": "Unit-test the fare function, test service rules with fake repositories, test actual database constraints with a temporary SQLite database, and run API integration tests that assert both results and absence of unauthorized effects."
+      }
+    ],
+    "assignment": [
+      "Sketch a package layout for a movie ticket API.",
+      "Indicate where price validation, seat reservation, payment verification and authorization belong.",
+      "Describe one unit test and one integration test for the design."
+    ],
+    "assignment_answer": "Price in domain logic; reserve via service and transactional repository; verify payment through controlled adapter; enforce actor/resource authorization in service and boundary; unit test exact pricing and integration test conflicting reservations."
+  },
+  "8/1.7": {
+    "intro": [
+      "A confusion matrix compares predicted positive or negative labels to the real labels. For fraud detection, TP is a detected fraud, FP is a legitimate order incorrectly flagged, FN is a missed fraud, and TN is a legitimate order correctly passed.",
+      "Accuracy alone can conceal a rare-positive problem. Precision measures how many alerts are actually positive, recall measures how many real positives are caught, and F1 is their harmonic mean."
+    ],
+    "why": "A customer needs fraud review to balance missed fraud with unnecessary reviews. Choose thresholds from labeled validation data and measure business costs; a 99% headline accuracy may be misleading.",
+    "comparison": {
+      "title": "Confusion matrix for 1000 orders",
+      "headers": [
+        "Actual / predicted",
+        "Fraud",
+        "Legitimate"
+      ],
+      "rows": [
+        [
+          "Actual fraud",
+          "15 (TP)",
+          "5 (FN)"
+        ],
+        [
+          "Actual legitimate",
+          "30 (FP)",
+          "950 (TN)"
+        ]
+      ]
+    },
+    "blocks": [
+      {
+        "title": "Calculate each metric",
+        "text": "Recall = 15/(15+5) = 75%. Precision = 15/(15+30) = 33.3%. Accuracy = (15+950)/1000 = 96.5%. F1 = 2×15/(2×15+30+5) ≈ 46.2%. A high recall may come with many false alerts, so review capacity matters."
+      }
+    ],
+    "lab": "confusion"
+  },
+  "11/2.2": {
+    "intro": [
+      "Cosine similarity compares vector directions, independently of magnitude. A dot product adds element-wise products, and Euclidean norm is the square root of the sum of squared components.",
+      "Divide dot product by both norms. A zero vector has no direction, making cosine undefined. For real RAG, choose the metric compatible with the selected embedding model and index."
+    ],
+    "why": "A document assistant can rank policy chunks by embedding similarity to a question. Vector scores help retrieve candidate evidence, but they are not proof that a claim is supported.",
+    "blocks": [
+      {
+        "title": "Calculate by hand",
+        "text": "Query [1,0] and candidate [1,1] have dot product 1. Their norms are 1 and √2. Cosine is 1/√2 ≈ 0.707. Candidate [1,0] scores 1 and candidate [0,1] scores 0, so the ranking is [1,0], [1,1], [0,1]."
+      }
+    ],
+    "lab": "vector"
+  },
+  "12/2.2": {
+    "intro": [
+      "Chunk size controls how much document text each index record contains. Overlap repeats a small boundary portion so a relevant sentence spanning two chunks remains discoverable. Stride is chunk size minus overlap.",
+      "Use a positive stride, keep document and page metadata, and evaluate retrieval quality. A small chunk can lose context, while a large one can add noise. Token counts depend on the model tokenizer."
+    ],
+    "why": "HR policy questions often need an entitlement and its exception together. Chunking can preserve this relationship while avoiding sending an entire PDF to the model.",
+    "blocks": [
+      {
+        "title": "Dry run with a small token list",
+        "text": "For 10 toy tokens, chunk size 4 and overlap 1, stride is 3. Start positions are 0, 3 and 6. Chunks cover indices [0,1,2,3], [3,4,5,6], [6,7,8,9]. Tokens 3 and 6 are repeated."
+      }
+    ],
+    "lab": "chunk"
+  },
+  "12/5.4": {
+    "intro": [
+      "Start RAG development with a deterministic retrieval baseline, even before installing embeddings or a local model. This verifies ingestion, metadata, source selection and no-answer handling independently of model behavior."
+    ],
+    "why": "A customer asks how many leave days they receive. Retrieve only permitted policy text, return its source ID and abstain if the question has no relevant source. That makes failures easier to diagnose than tuning an LLM blindly.",
+    "architecture": {
+      "title": "Offline document retrieval baseline",
+      "root": "User question",
+      "nodes": [
+        [
+          "Tokenize",
+          "Normalize query and documents"
+        ],
+        [
+          "Retrieve",
+          "Match terms in fixture corpus"
+        ],
+        [
+          "Rank",
+          "Sort by relevance score"
+        ],
+        [
+          "Answer evidence",
+          "Return source excerpt or no match"
+        ]
+      ]
+    },
+    "blocks": [
+      {
+        "title": "Trace a retrieval case",
+        "text": "Document A contains annual leave of 18 days. Document B contains sick leave of 6 days. The query 'sick leave' overlaps two terms with B and one with A, so B ranks first. 'travel reimbursement' overlaps neither, so return no match. This is lexical retrieval, not semantic understanding or generation."
+      }
+    ]
+  },
+  "15/2.4": {
+    "intro": [
+      "A controlled agent loop is a state machine: it decides a next operation, checks authority and schema, executes only permitted tools, then evaluates observed results. It must have explicit stopping conditions and avoid repeating effects."
+    ],
+    "why": "A support assistant may retrieve a ticket and draft an answer. It cannot claim the ticket changed status unless the authoritative operation proves success. Tool authorization and completion checks live outside the model.",
+    "architecture": {
+      "title": "Agent execution boundaries",
+      "root": "Goal + state + budget",
+      "nodes": [
+        [
+          "Model proposal",
+          "Suggest a narrow tool call"
+        ],
+        [
+          "Policy check",
+          "Validate actor, arguments and scope"
+        ],
+        [
+          "Controlled adapter",
+          "Execute authorized operation"
+        ],
+        [
+          "Observation",
+          "Record result and update state"
+        ],
+        [
+          "Stop condition",
+          "Complete, retry within budget or escalate"
+        ]
+      ]
+    },
+    "blocks": [
+      {
+        "title": "Trace a denied tool and a permitted tool",
+        "text": "A model proposes delete_ticket when only lookup is authorized. The adapter denies it and records the event. A following get_ticket call for an authorized record returns actual status. The agent finishes based on verified data rather than its own claim."
+      }
+    ]
+  },
+  "26/3.4": {
+    "intro": [
+      "Inventory is authoritative persisted state. Search results are indicative; a reservation must atomically claim the seat/show/departure using a database invariant. Model responses and cached search results cannot guarantee availability."
+    ],
+    "why": "Movie and bus booking systems risk double-selling scarce seats when two customers request the same inventory. The database must prevent two active claims, and payment confirmation must reconcile uncertain provider outcomes.",
+    "architecture": {
+      "title": "Reservation state machine",
+      "root": "Authoritative seat inventory",
+      "nodes": [
+        [
+          "Available",
+          "Can create an atomic hold"
+        ],
+        [
+          "Held",
+          "Owner + expiry + exact price"
+        ],
+        [
+          "Confirmed",
+          "Verified payment and valid reservation"
+        ],
+        [
+          "Released",
+          "Hold expired or cancellation permitted"
+        ]
+      ]
+    },
+    "blocks": [
+      {
+        "title": "Concurrent booking example",
+        "text": "Customer A and B select A1 at the same time. A conditional update or unique reservation invariant allows one active hold. The loser receives a conflict/unavailable response. The winner continues to payment; timeout stays unknown until reconciled."
+      }
+    ]
+  },
+  "28/4.2": {
+    "intro": [
+      "Time savings are calculated in consistent units: daily case volume multiplied by minutes saved per case, divided by 60. Error reduction is volume multiplied by the difference in error rates. Relative improvement and percentage-point change are distinct."
+    ],
+    "why": "An FDE must show customer impact with a measured baseline. Gross process hours are not automatically realized headcount savings, and quality/review costs matter.",
+    "blocks": [
+      {
+        "title": "Invoice KPI calculation",
+        "text": "1,200 invoices at 12 minutes each imply 14,400 minutes or 240 employee-hours. At 3 minutes, 3,600 minutes or 60 hours. Gross savings = 180 hours and time reduction = 75%. A 10% error rate implies 120 expected errors; 2% implies 24; 96 expected errors avoided. Rate change is 8 percentage points or 80% relative reduction."
+      }
+    ],
+    "lab": "kpi"
+  },
+  "29/1.4": {
+    "intro": [
+      "Lower-bound binary search finds the first sorted position where the value is at least the target, or the length of the list if no such position exists. Use half-open interval [lo, hi) to keep boundaries consistent."
+    ],
+    "why": "Binary search is useful for ordered schedule, timestamp and inventory lookups. In an interview, communicate the invariant, edge cases and complexity rather than memorizing code.",
+    "blocks": [
+      {
+        "title": "Dry run: first occurrence",
+        "text": "Array [1,3,3,7], target 3. Initially lo=0, hi=4. Mid=2 gives 3, so hi=2. Mid=1 gives 3, so hi=1. Mid=0 gives 1, so lo=1. lo equals hi, return index 1. Empty array returns 0; target above all values returns n."
+      }
+    ]
+  }
+}

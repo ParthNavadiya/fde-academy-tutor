@@ -76,7 +76,10 @@ for sid, source in json.loads(Path(__file__).with_name("future_examples.json").r
         raise ValueError(f"Invalid future code example: {sid}")
     SECTIONS[sid]["code"] = source
 
+from .teaching import build_teaching
+TEACHING = build_teaching(COURSE, SECTIONS)
 QUIZZES = {q["id"]: q for q in COURSE["quizzes"]}
+LESSON_QUIZZES = {"lesson:" + sid: {"questions": content["quiz"]} for sid, content in TEACHING.items()}
 INTERVALS = [1, 3, 7, 14, 30]
 
 def blank():
@@ -87,7 +90,7 @@ def shift(value, n):
 
 class Section(BaseModel):
     id: str
-    action: Literal["open", "complete", "note", "review"]
+    action: Literal["open", "complete", "note", "review", "practice"]
     text: str = Field(default="", max_length=20000)
     remembered: bool = False
 
@@ -113,6 +116,12 @@ def register(app, state, today):
     @app.get("/api/sections")
     def course(): return COURSE
 
+    @app.get("/api/section-lesson/{day}/{number}")
+    def lesson_teaching(day: int, number: str):
+        sid = f"{day}/{number}"
+        check_id(sid)
+        return TEACHING[sid]
+
     @app.get("/api/section-state")
     def study():
         with state() as s:
@@ -133,6 +142,8 @@ def register(app, state, today):
                         t["reviews"][body.id] = {"stage": 0, "due": shift(today(), 1)}
                 elif body.action == "note":
                     t["notes"][body.id] = body.text
+                elif body.action == "practice":
+                    t.setdefault("lesson_work", {})[body.id] = body.text
                 elif body.action == "review":
                     r = t["reviews"].get(body.id)
                     if not r or not r["due"] or r["due"] > today():
@@ -144,7 +155,7 @@ def register(app, state, today):
 
     @app.post("/api/section-quiz")
     def quiz(body: Quiz):
-        q = QUIZZES.get(body.id)
+        q = QUIZZES.get(body.id) or LESSON_QUIZZES.get(body.id)
         if not q: raise HTTPException(404,"Quiz not found")
         questions = q["questions"]
         if len(body.answers)!=len(questions) or any(not 0 <= a < len(question[1]) for a,question in zip(body.answers,questions)):

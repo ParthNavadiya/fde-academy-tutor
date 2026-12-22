@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from fastapi.testclient import TestClient
 from backend.main import create_app
-from backend.tutor_course import COURSE, SECTIONS
+from backend.tutor_course import COURSE, SECTIONS, TEACHING
 
 class SectionsTest(unittest.TestCase):
     def setUp(self):
@@ -35,6 +35,39 @@ class SectionsTest(unittest.TestCase):
         self.assertEqual([len(m['sections']) for m in COURSE['days'][29]['modules']], [3,3,3,3,3])
         self.assertEqual(len(COURSE['quizzes']),6)
         self.assertEqual(len(COURSE['practicals']),6)
+    def test_all_section_teaching_and_quizzes(self):
+        self.assertEqual(set(TEACHING),set(SECTIONS))
+        for sid,content in TEACHING.items():
+            self.assertEqual(len(content['quiz']),5,sid)
+            self.assertTrue(content['assignment'] and content['assignment_answer'] and len(content['interviews'])>=2,sid)
+            self.assertTrue(content['module_context']['concept'] and content['module_context']['example'],sid)
+            for prompt,choices,correct,why in content['quiz']:
+                self.assertTrue(prompt and why and len(choices)>=2,sid)
+                self.assertEqual(len(choices),len(set(choices)),sid)
+                self.assertTrue(0<=correct<len(choices),sid)
+        self.assertEqual(self.client.get('/api/section-lesson/999/1.1').status_code,404)
+        sample=self.client.get('/api/section-lesson/1/5.9.1').json()
+        self.assertEqual(sample['quiz_source'],'authored')
+        self.assertEqual(sample['lab'],'ticket-pricing')
+        self.assertEqual(len(sample['blocks'][0]['files']),2)
+    def test_lesson_assessment_and_assignment_persist(self):
+        sid='1/5.9.1'
+        quiz=TEACHING[sid]['quiz']
+        body={'id':'lesson:'+sid,'answers':[q[2] for q in quiz]}
+        self.assertEqual(self.post('section-quiz',body).status_code,409)
+        self.assertEqual(self.post('section',{'id':sid,'action':'practice','text':'my solution'}).status_code,409)
+        self.post('availability',{'hours':2})
+        self.assertEqual(self.post('section-quiz',body).json(),{'score':5,'total':5})
+        wrong=[(q[2]+1)%len(q[1]) for q in quiz]
+        self.assertEqual(self.post('section-quiz',{'id':'lesson:'+sid,'answers':wrong}).json()['score'],0)
+        self.assertEqual(self.post('section-quiz',{'id':'lesson:'+sid,'answers':[999]}).status_code,422)
+        self.assertEqual(self.post('section',{'id':sid,'action':'practice','text':'my solution'}).status_code,200)
+        state=TestClient(create_app(self.db)).get('/api/section-state').json()
+        self.assertEqual(state['lesson_work'][sid],'my solution')
+        self.assertEqual([a['score'] for a in state['attempts']['lesson:'+sid]],[5,0])
+        self.assertNotIn(sid,state['completed'])
+        # Existing quiz and attempt namespaces remain independent.
+        self.assertNotIn(COURSE['quizzes'][0]['id'],state['attempts'])
     def test_approval_and_persistence(self):
         id='1/5.8.2'
         self.assertEqual(self.post('section',{'id':id,'action':'complete'}).status_code,409)

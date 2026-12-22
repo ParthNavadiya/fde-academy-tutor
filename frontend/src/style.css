@@ -45,3 +45,74 @@
 .worked-example h3,.mistake-callout h3{margin:0 0 8px}
 .practice-answer{border:1px solid var(--border);border-radius:9px;padding:10px 14px;background:var(--surface2)}
 @container (max-width:650px){.diagram-nodes{flex-direction:column;align-items:stretch}.diagram-nodes li{flex-direction:column;align-items:stretch;gap:0}.diagram-node{min-height:54px;flex-direction:row;text-align:left;justify-content:flex-start;padding:12px}.diagram-arrow{transform:none;align-self:center}}
+
+/* Shared masterclass lesson reader — topic content, not a fixed lesson length. */
+.section-reader{gap:24px;scroll-margin-top:84px}
+.lesson-hero{border-bottom:1px solid var(--border);padding:5px 0 20px}
+.lesson-hero h2{font-size:clamp(23px,3vw,34px);line-height:1.25;margin:8px 0;color:var(--text)}
+.lesson-hero p{color:var(--muted)}
+.lesson-badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.lesson-badges span{display:flex;align-items:center;gap:5px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:4px 9px;font-size:12px}
+.lesson-block{display:grid;gap:12px;min-width:0}
+.lesson-block h3{font-size:19px;line-height:1.35;display:flex;align-items:center;gap:8px;margin:0}
+.lesson-block p{margin:0;overflow-wrap:anywhere;font-size:15px;line-height:1.7}
+.lesson-block li{margin:6px 0}
+.lesson-block h4{margin:0;font-size:15px}
+.lesson-roadmap{border:1px solid var(--border);border-radius:12px;padding:10px 14px;background:var(--surface2)}
+.lesson-roadmap summary{display:flex;align-items:center;gap:8px}
+.lesson-roadmap summary small{margin-left:auto;color:var(--muted);font-weight:400}
+.roadmap-lesson{display:flex;gap:10px;width:100%;text-align:left;padding:8px 10px;border-radius:7px;line-height:1.4}
+.current-roadmap{color:var(--accent);background:var(--surface3);font-weight:600}
+.module-context{border:1px solid var(--border);border-radius:10px;padding:8px 12px}
+.module-context p{margin:8px 0}
+.lesson-table-wrap{overflow:auto;border:1px solid var(--border);border-radius:10px}
+.lesson-table{border-collapse:collapse;width:100%;text-align:left}
+.lesson-table th,.lesson-table td{padding:11px 14px;border-bottom:1px solid var(--border);overflow-wrap:anywhere}
+.lesson-table th{background:var(--surface2);color:var(--text);font-size:13px}
+.lesson-table tr:last-child td{border-bottom:0}
+.arch-tree{display:grid;justify-items:center;gap:12px;background:var(--surface2);border-radius:12px;padding:18px;border:1px solid var(--border)}
+.arch-root{display:flex;align-items:center;gap:10px;border:1px solid var(--accent);border-radius:10px;background:var(--surface);padding:14px;flex-wrap:wrap}
+.arch-children{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:100%}
+.arch-children>div{display:grid;justify-items:center;text-align:center;gap:8px;padding:15px 10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow-wrap:anywhere}
+.arch-children svg,.arch-root svg{color:var(--accent)}
+.flow-interactive figcaption strong{display:flex;align-items:center;gap:8px}
+.flow-interactive .diagram-node{cursor:pointer;min-width:0;width:100%;transition:border-color .15s,background .15s}
+.flow-interactive .node-active{border-color:var(--accent);background:var(--surface3);box-shadow:inset 0 0 0 1px var(--accent)}
+.flow-interactive .node-past{border-color:var(--success)}
+.flow-current{display:grid;gap:5px;border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
+.flow-buttons{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end}
+.source-file{border:1px solid var(--border);border-radius:10px;overflow:hidden;min-width:0}
+.source-header{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface2);padding:7px 12px}
+.source-header span{display:flex;align-items:center;gap:7px;font-size:13px}
+.source-header .button{padding:4px 10px;min-height:29px}
+.source-file pre{margin:0;border-radius:0;border:0;overflow:auto;max-width:100%;white-space:pre}
+.lesson-output{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:12px}
+.lesson-output pre{white-space:pre-wrap;margin:5px 0;color:var(--success);font-size:13px;overflow-wrap:anywhere}
+.pricing-lab{display:grid;gap:15px;padding:17px}
+.pricing-inputs{display:grid;gap:12px}
+.pricing-inputs label{display:grid;gap:6px}
+.pricing-inputs span{display:flex;justify-content:space-between}
+.pricing-inputs input{width:100%;accent-color:var(--primary)}
+.pricing-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pricing-results>div{display:grid;gap:3px;padding:12px;background:var(--surface);border-radius:8px;border:1px solid var(--border)}
+.pricing-results strong{font-size:19px}
+.pricing-results .pricing-total{grid-column:1/-1;color:var(--success);border-color:var(--success)}
+.pricing-results .pricing-total strong{font-size:27px}
+.interview-card{border:1px solid var(--border);border-radius:9px;padding:10px 13px;background:var(--surface2)}
+.interview-card p{margin:8px 0}
+.lesson-block-heading{display:flex;gap:10px;align-items:center;color:var(--accent)}
+.lesson-block-heading span{display:block;font-size:12px;color:var(--muted)}
+.assessment-block,.assignment-block{padding:18px;border:1px solid var(--border);border-radius:13px;background:var(--surface2)}
+.lesson-question{margin:0;min-width:0;border:0;padding:15px 0;border-bottom:1px solid var(--border)}
+.lesson-question legend{font-weight:600;line-height:1.6;max-width:100%;overflow-wrap:anywhere}
+.lesson-choice{display:flex;align-items:start;gap:10px;border:1px solid var(--border);background:var(--surface);padding:10px;border-radius:8px;margin:8px 0;cursor:pointer}
+.lesson-choice input{margin-top:5px;flex-shrink:0;accent-color:var(--primary)}
+.lesson-choice span{overflow-wrap:anywhere}
+.choice-selected{border-color:var(--accent)}
+.choice-correct{border-color:var(--success)}
+.choice-wrong{border-color:#e0a34c}
+.answer-correct{color:var(--success)}
+.answer-wrong{color:#e0a34c}
+.lesson-score{display:grid;gap:6px;text-align:center;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.lesson-score strong{font-size:32px;color:var(--success)}
+@media(max-width:520px){.arch-children{grid-template-columns:1fr}.assessment-block,.assignment-block{padding:12px}.lesson-block h3{font-size:17px}.section-reader{gap:20px}.flow-buttons{justify-content:stretch}.flow-buttons .button{flex:1}}
