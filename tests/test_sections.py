@@ -14,11 +14,11 @@ class SectionsTest(unittest.TestCase):
     def post(self,path,body): return self.client.post('/api/'+path,json=body)
     def test_curriculum(self):
         self.assertEqual(len(COURSE['days']),30)
-        self.assertEqual(len(SECTIONS),655)
+        self.assertEqual(len(SECTIONS),662)
         self.assertTrue(all(s['check'][0] and s['check'][1] and s['tasks'] for s in SECTIONS.values()))
         self.assertTrue(all(len(s['detail']['diagram'])>=3 and len(s['detail']['walkthrough'])>=3 and s['detail']['mistake'] and s['detail']['practice_check'] for s in SECTIONS.values()))
-        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),655)
-        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),101)
+        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),662)
+        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),108)
         for day in COURSE['days'][1:]:
             self.assertEqual(len(day['modules']),5)
             for module in day['modules']:
@@ -176,6 +176,65 @@ class SectionsTest(unittest.TestCase):
         self.assertNotIn(new,state["completed"])
         self.assertEqual(state["notes"][old],"Types need runtime validation")
         self.assertEqual(state["lesson_work"][new],"TestClient 201 422 502")
+        self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
+        self.assertEqual(state["cursor"],new)
+
+    def test_async_programming_unit_all_eight(self):
+        expected = [f"1/5.12.{n}" for n in range(1, 9)]
+        sections = COURSE["days"][0]["modules"][4]["sections"]
+        self.assertEqual([s["id"] for s in sections if s.get("unit") == "Async programming and concurrency"], expected)
+        i = next(i for i, s in enumerate(sections) if s["id"] == expected[0])
+        self.assertEqual(sections[i-1]["id"], "1/5.11.7")
+        self.assertEqual(sections[i+8]["id"], "1/5.13.1")
+        labs = set()
+        for sid in expected:
+            with self.subTest(sid=sid):
+                response = self.client.get("/api/section-lesson/" + sid)
+                self.assertEqual(response.status_code, 200)
+                content = response.json()
+                self.assertEqual(content["quiz_source"], "authored")
+                self.assertGreaterEqual(len(content["blocks"]), 4)
+                self.assertGreaterEqual(len(content["interviews"]), 5)
+                self.assertGreaterEqual(len(content["assignment"]), 4)
+                self.assertEqual(len(content["quiz"]), 5)
+                self.assertTrue(content["comparison"]["rows"] and content["lab"].startswith("async-"))
+                labs.add(content["lab"])
+                src = SECTIONS[sid]["code"]
+                if sid == expected[-1]:
+                    src += """
+with TestClient(app) as client:
+    for title, valid_sources in (("Broken provider", 1), ("Slow provider", 1), ("Disagreement", 2)):
+        r = client.post("/triage", json={"title": title})
+        assert r.json() == {"status": "review_required", "priority": None, "valid_sources": valid_sources}
+    r = client.post("/triage", json={"title": "Server down"})
+    assert r.json() == {"status": "suggested", "priority": "high", "valid_sources": 2}
+    assert client.post("/triage", json={"title": ""}).status_code == 422
+    assert client.post("/triage", json={"title": "All unavailable"}).status_code == 503
+"""
+                result = self.post("run", {"language":"python","code":src,"trusted":True})
+                self.assertEqual(result.status_code, 200)
+                self.assertTrue(result.json()["ok"], result.json())
+                self.assertTrue(result.json()["output"].strip().endswith(content["expected_code_output"]), result.json())
+                for block in content["blocks"]:
+                    for file in block.get("files", []):
+                        if file["name"].endswith(".py"):
+                            compile(file["code"], file["name"], "exec")
+        self.assertEqual(len(labs), 8)
+
+    def test_async_programming_preserves_progress(self):
+        self.post("availability", {"hours":4})
+        old, new = "1/5.12.1", "1/5.12.8"
+        self.post("section", {"id":old,"action":"complete"})
+        self.post("section", {"id":old,"action":"note","text":"Existing async notes"})
+        self.post("section", {"id":new,"action":"open"})
+        self.post("section", {"id":new,"action":"practice","text":"No provider agreement means review"})
+        self.assertEqual(self.post("section-quiz", {"id":"lesson:"+new,
+            "answers":[q[2] for q in TEACHING[new]["quiz"]]}).json(), {"score":5,"total":5})
+        state = TestClient(create_app(self.db)).get("/api/section-state").json()
+        self.assertIn(old,state["completed"])
+        self.assertNotIn(new,state["completed"])
+        self.assertEqual(state["notes"][old],"Existing async notes")
+        self.assertEqual(state["lesson_work"][new],"No provider agreement means review")
         self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
         self.assertEqual(state["cursor"],new)
 

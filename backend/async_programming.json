@@ -1,0 +1,1573 @@
+{
+  "1/5.12.1": {
+    "section": {
+      "id": "1/5.12.1",
+      "number": "5.12.1",
+      "title": "Synchronous vs asynchronous and blocking I/O",
+      "unit": "Async programming and concurrency",
+      "status": "upcoming",
+      "concepts": [
+        "Synchronous code completes one operation before continuing to the next. Blocking I/O keeps the caller waiting: for example, time.sleep, a synchronous HTTP request, or a blocking database query. In an event-loop thread, such a call prevents other coroutines from progressing.",
+        "Async I/O lets a coroutine suspend while waiting for data so the event loop can run another ready coroutine. Concurrency is overlapping progress; parallelism means actual simultaneous execution. Async I/O is useful for waiting, not a guarantee of CPU speedup."
+      ],
+      "example": "An independent CRM lookup of 2 s and inventory lookup of 3 s yield ideal 5 s sequential versus 3 s concurrent. Saving = 2 s; reduction = 40%. These are illustrative, not measured service latency.",
+      "check": [
+        "What is blocking I/O?",
+        "A synchronous wait keeps the caller occupied until the operation completes."
+      ],
+      "interview": [
+        "Concurrency vs parallelism?",
+        "Concurrency overlaps progress; parallelism means simultaneous execution."
+      ],
+      "tasks": [
+        "Implement both sequential and concurrent fake CRM and inventory functions."
+      ],
+      "detail": {
+        "diagram": [
+          "Receive a customer request",
+          "Identify independent I/O calls",
+          "Choose blocking sequence or awaitable I/O",
+          "Overlap waits when safe",
+          "Collect results before business decisions"
+        ],
+        "walkthrough": [
+          "Imagine CRM takes 2 seconds and inventory takes 3 seconds. Sequential execution ideally needs 5 seconds. If both are independent and run concurrently, the ideal elapsed time is about 3 seconds, ignoring overhead.",
+          "The synchronous example calls CRM before inventory; time.sleep simulates a blocking wait. Async functions instead use asyncio.sleep to yield control during the simulated I/O.",
+          "asyncio.gather schedules both coroutines and collects results in input order. The runnable example uses tiny artificial delays rather than relying on real customer systems.",
+          "If inventory needs the customer ID from CRM, that dependency must be awaited first. Never parallelize dependent operations merely for speed."
+        ],
+        "mistake": "Do not put time.sleep, synchronous HTTP or heavy computation directly in an async event-loop handler. Do not confuse concurrency with parallelism or assume all dependent calls can overlap.",
+        "practice_check": "Both examples return CRM and Inventory. Ideal sequential 5 s, concurrent 3 s, reduction 40%. Dependent work remains sequential."
+      },
+      "code": "import asyncio\nimport time\n\ndef fetch_sync(name, delay):\n    time.sleep(delay)\n    return name\n\nasync def fetch_async(name, delay):\n    await asyncio.sleep(delay)\n    return name\n\nasync def main():\n    result = await asyncio.gather(\n        fetch_async(\"CRM\", 0.02),\n        fetch_async(\"Inventory\", 0.03)\n    )\n    print(\"Concurrent:\", result)\n\nprint(\"Sequential:\", [\n    fetch_sync(\"CRM\", 0.02),\n    fetch_sync(\"Inventory\", 0.03)\n])\nasyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "Synchronous code completes one operation before continuing to the next. Blocking I/O keeps the caller waiting: for example, time.sleep, a synchronous HTTP request, or a blocking database query. In an event-loop thread, such a call prevents other coroutines from progressing.",
+        "Async I/O lets a coroutine suspend while waiting for data so the event loop can run another ready coroutine. Concurrency is overlapping progress; parallelism means actual simultaneous execution. Async I/O is useful for waiting, not a guarantee of CPU speedup."
+      ],
+      "why": "As a React/Node developer you already use asynchronous HTTP calls. An FDE often combines a CRM, retrieval service and inventory API. Independent network waits can overlap, improving user-facing latency without assuming unlimited provider capacity.",
+      "diagram": [
+        "Receive a customer request",
+        "Identify independent I/O calls",
+        "Choose blocking sequence or awaitable I/O",
+        "Overlap waits when safe",
+        "Collect results before business decisions"
+      ],
+      "comparison": {
+        "title": "Execution styles",
+        "headers": [
+          "Concept",
+          "What happens",
+          "When to use"
+        ],
+        "rows": [
+          [
+            "Synchronous",
+            "Caller waits",
+            "Simple logic, dependent steps"
+          ],
+          [
+            "Async I/O",
+            "Awaitable suspends and other work proceeds",
+            "Independent network calls"
+          ],
+          [
+            "Parallel CPU work",
+            "Runs work simultaneously on suitable workers",
+            "CPU-bound transformations"
+          ],
+          [
+            "Blocking in async def",
+            "Event-loop thread cannot progress",
+            "Avoid; offload suitable blocking I/O"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Compare sequential and concurrent waits",
+          "text": "The complete runnable example below uses local sleeps to mimic independent I/O. Short delays keep the exercise fast. It prints matching results; actual elapsed time depends on the scheduler."
+        },
+        {
+          "title": "Blocking call inside async code",
+          "text": "Declaring async def does not transform time.sleep or synchronous requests into non-blocking operations. await asyncio.sleep is appropriate for a simulated asynchronous wait.",
+          "files": [
+            {
+              "name": "blocking.py",
+              "code": "import asyncio\nimport time\n\nasync def main():\n    await asyncio.to_thread(time.sleep, 0.02)\n    print(\"Blocking I/O offloaded\")\n\nasyncio.run(main())\n"
+            }
+          ],
+          "output": "Blocking I/O offloaded"
+        },
+        {
+          "title": "I/O-bound versus CPU-bound",
+          "text": "I/O-bound work spends time waiting on services or devices. CPU-bound work spends time computing. On a typical Python 3.11 interpreter, threads do not generally speed up CPU-heavy pure Python work due to the GIL; consider processes or native libraries, with memory/overhead measurements."
+        },
+        {
+          "title": "A safe performance metric",
+          "text": "Measure end-to-end p50 and p95 latency, throughput, timeout rate, CPU/RAM and provider errors. A latency reduction is (old minus new) divided by old. A faster endpoint that drops required data is not a successful deployment."
+        }
+      ],
+      "interviews": [
+        [
+          "What is blocking I/O?",
+          "A synchronous wait keeps the caller occupied until the operation completes."
+        ],
+        [
+          "Concurrency vs parallelism?",
+          "Concurrency overlaps progress; parallelism means simultaneous execution."
+        ],
+        [
+          "Does async make CPU-heavy Python faster?",
+          "Not automatically; consider suitable processes or native code."
+        ],
+        [
+          "When can calls overlap?",
+          "When their dependencies and side effects permit independent execution."
+        ],
+        [
+          "What is the ideal latency from 2 s plus 3 s?",
+          "Sequential 5 s; concurrent 3 s when independent, ignoring overhead."
+        ]
+      ],
+      "assignment": [
+        "Implement both sequential and concurrent fake CRM and inventory functions.",
+        "Explain why time.sleep inside async def is blocking.",
+        "Calculate ideal latency reduction for 2 s and 3 s.",
+        "Identify one dependent call that cannot start before another."
+      ],
+      "assignment_answer": "Both examples return CRM and Inventory. Ideal sequential 5 s, concurrent 3 s, reduction 40%. Dependent work remains sequential.",
+      "quiz": [
+        [
+          "Two independent calls take 2 s and 3 s. Ideal sequential time?",
+          [
+            "2 s",
+            "3 s",
+            "5 s",
+            "6 s"
+          ],
+          2,
+          "Sequential durations add."
+        ],
+        [
+          "Ideal concurrent time for those calls?",
+          [
+            "3 s",
+            "5 s",
+            "1 s",
+            "6 s"
+          ],
+          0,
+          "Independent waits overlap; the longest determines ideal duration."
+        ],
+        [
+          "Which statement blocks the event-loop thread?",
+          [
+            "await asyncio.sleep(1)",
+            "time.sleep(1)",
+            "asyncio.create_task(coro())",
+            "await existing_task"
+          ],
+          1,
+          "time.sleep blocks the calling thread."
+        ],
+        [
+          "Does async automatically speed CPU-heavy Python computation?",
+          [
+            "Always",
+            "Only Python 3.11",
+            "No",
+            "Only with gather"
+          ],
+          2,
+          "Async I/O overlaps waits, not CPU execution."
+        ],
+        [
+          "Inventory needs CRM customer ID. What should happen?",
+          [
+            "Run before CRM",
+            "Guess the ID",
+            "Delete CRM",
+            "Await CRM first"
+          ],
+          3,
+          "A data dependency imposes ordering."
+        ]
+      ],
+      "lab": "async-timeline",
+      "expected_code_output": "Sequential: ['CRM', 'Inventory']\nConcurrent: ['CRM', 'Inventory']"
+    }
+  },
+  "1/5.12.2": {
+    "section": {
+      "id": "1/5.12.2",
+      "number": "5.12.2",
+      "title": "Async def, await, coroutines and the event loop",
+      "unit": "Async programming and concurrency",
+      "status": "upcoming",
+      "concepts": [
+        "An async def function returns a coroutine object when called. The body is not executed merely by creating that object. Await the coroutine or schedule it as a Task so it can run.",
+        "The event loop schedules ready tasks cooperatively: a coroutine runs until it returns, raises, or awaits something that actually suspends. Await does not always suspend; it depends on whether the awaited operation is ready. asyncio.run creates and manages an event loop for a standalone script."
+      ],
+      "example": "The local Event example deliberately coordinates the order instead of relying on arbitrary timer races. It demonstrates coroutine creation, scheduling, suspension and resumption.",
+      "check": [
+        "What does calling an async def return?",
+        "A coroutine object, not the final value."
+      ],
+      "interview": [
+        "What is the event loop?",
+        "A scheduler running ready callbacks and tasks and coordinating asynchronous I/O."
+      ],
+      "tasks": [
+        "Create a coroutine returning your name."
+      ],
+      "detail": {
+        "diagram": [
+          "Call async def: coroutine object",
+          "Schedule it with create_task",
+          "Coroutine starts and reaches waiting Event",
+          "Main becomes ready and signals Event",
+          "Await task and read completed result"
+        ],
+        "walkthrough": [
+          "Define an async function. Calling fetch(ready) creates its coroutine but does not execute the print statements.",
+          "create_task schedules it on the currently running event loop. await asyncio.sleep(0) explicitly yields control so the task can start.",
+          "The fetch task waits on an Event instead of consuming CPU. The main task prints its message and sets the Event to resume fetch.",
+          "Await the task to receive its return value. In an already-running framework event loop use await, not nested asyncio.run."
+        ],
+        "mistake": "Do not forget to await a coroutine, discard tasks without managing them, or invoke asyncio.run from an already running loop.",
+        "practice_check": "Coroutine creation prints first; fetch starts and waits; main signals; fetch resumes; result is CRM data."
+      },
+      "code": "import asyncio\n\nasync def fetch(ready):\n    print(\"1. fetch started\")\n    await ready.wait()\n    print(\"3. fetch resumed\")\n    return \"CRM data\"\n\nasync def main():\n    ready = asyncio.Event()\n    coroutine = fetch(ready)\n    print(\"Coroutine created\")\n    task = asyncio.create_task(coroutine)\n    await asyncio.sleep(0)\n    print(\"2. main can do work\")\n    ready.set()\n    result = await task\n    print(result)\n\nasyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "An async def function returns a coroutine object when called. The body is not executed merely by creating that object. Await the coroutine or schedule it as a Task so it can run.",
+        "The event loop schedules ready tasks cooperatively: a coroutine runs until it returns, raises, or awaits something that actually suspends. Await does not always suspend; it depends on whether the awaited operation is ready. asyncio.run creates and manages an event loop for a standalone script."
+      ],
+      "why": "The event-loop mental model helps an FDE debug unawaited-coroutine warnings, slow model requests and blocked endpoints. JavaScript async functions start executing synchronously until their first await; Python async def calls instead create a coroutine object.",
+      "diagram": [
+        "Call async def: coroutine object",
+        "Schedule it with create_task",
+        "Coroutine starts and reaches waiting Event",
+        "Main becomes ready and signals Event",
+        "Await task and read completed result"
+      ],
+      "comparison": {
+        "title": "Common syntax",
+        "headers": [
+          "JavaScript / TypeScript",
+          "Python",
+          "Meaning"
+        ],
+        "rows": [
+          [
+            "async function f()",
+            "async def f()",
+            "Declare async function"
+          ],
+          [
+            "await promise",
+            "await coroutine/task",
+            "Receive result when ready"
+          ],
+          [
+            "Promise.all([...])",
+            "asyncio.gather(...)",
+            "Run independent awaitables"
+          ],
+          [
+            "Runtime-managed loop",
+            "asyncio.run(main())",
+            "Standalone Python entry point"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Coroutine is not the returned value",
+          "text": "A call to an async function creates a coroutine. Use await to execute it and get the result.",
+          "files": [
+            {
+              "name": "await_example.py",
+              "code": "import asyncio\nasync def get_name():\n    return \"Parth\"\n\nasync def main():\n    coroutine = get_name()\n    print(await coroutine)\n\nasyncio.run(main())\n"
+            }
+          ],
+          "output": "Parth"
+        },
+        {
+          "title": "Event loop and cooperative scheduling",
+          "text": "An Event is a local synchronization primitive: wait pauses until another task sets it. The event loop does not preempt long Python computation."
+        },
+        {
+          "title": "Await and create_task",
+          "text": "await f() is appropriate for dependent work; create_task(f()) lets the coroutine progress independently while you do other async work. Retain and await tasks rather than silently losing errors."
+        },
+        {
+          "title": "Standalone versus hosted code",
+          "text": "Use asyncio.run once at the script boundary. In an async FastAPI route or notebook that already has a running loop, use await or the host's supported entry point instead."
+        }
+      ],
+      "interviews": [
+        [
+          "What does calling an async def return?",
+          "A coroutine object, not the final value."
+        ],
+        [
+          "What is the event loop?",
+          "A scheduler running ready callbacks and tasks and coordinating asynchronous I/O."
+        ],
+        [
+          "What does await do?",
+          "Waits for an awaitable and suspends the caller when necessary."
+        ],
+        [
+          "Why retain a Task?",
+          "So its result, failure and lifecycle are managed."
+        ],
+        [
+          "Why not asyncio.run inside an async route?",
+          "The route already executes in an event loop; use await."
+        ]
+      ],
+      "assignment": [
+        "Create a coroutine returning your name.",
+        "Schedule a task waiting on an asyncio.Event.",
+        "Signal the Event from main and await the result.",
+        "Explain the difference between await f() and create_task(f())."
+      ],
+      "assignment_answer": "Coroutine creation prints first; fetch starts and waits; main signals; fetch resumes; result is CRM data.",
+      "quiz": [
+        [
+          "Calling an async def returns what initially?",
+          [
+            "Final string",
+            "Coroutine object",
+            "Thread",
+            "HTTP response"
+          ],
+          1,
+          "Python creates a coroutine object."
+        ],
+        [
+          "Which operation schedules a coroutine as a task?",
+          [
+            "asyncio.create_task",
+            "time.sleep",
+            "str",
+            "print"
+          ],
+          0,
+          "create_task schedules on the running event loop."
+        ],
+        [
+          "What does an Event.wait() do before set()?",
+          [
+            "Busy-loops",
+            "Terminates Python",
+            "Suspends until signaled",
+            "Returns an API key"
+          ],
+          2,
+          "It waits cooperatively."
+        ],
+        [
+          "Where is asyncio.run appropriate?",
+          [
+            "Inside every route",
+            "Inside any coroutine",
+            "Nested event loop",
+            "Standalone script entry point"
+          ],
+          3,
+          "Use host-managed loop inside async frameworks."
+        ],
+        [
+          "What may await do if the result is not ready?",
+          [
+            "Yield control to event loop",
+            "Block all threads forever",
+            "Create a database",
+            "Start a new process"
+          ],
+          0,
+          "The task can suspend while others progress."
+        ]
+      ],
+      "lab": "async-loop",
+      "expected_code_output": "Coroutine created\n1. fetch started\n2. main can do work\n3. fetch resumed\nCRM data"
+    }
+  },
+  "1/5.12.3": {
+    "section": {
+      "id": "1/5.12.3",
+      "number": "5.12.3",
+      "title": "Tasks, gather and independent API fan-out",
+      "unit": "Async programming and concurrency",
+      "status": "upcoming",
+      "concepts": [
+        "A task wraps a coroutine and schedules it on the event loop. asyncio.gather accepts awaitables, executes them concurrently, and returns results in the argument order. Completion order may be different.",
+        "Independent calls can be started together; dependent calls require a previous result. asyncio.as_completed can be used when you prefer to process results as tasks finish. Every task's result or exception must be handled."
+      ],
+      "example": "CRM and inventory requests are started together. Inventory finishes first, but the results list is still CRM then inventory, which matches the arguments.",
+      "check": [
+        "Does gather preserve input order?",
+        "Yes, the returned results follow the supplied order."
+      ],
+      "interview": [
+        "How is create_task different from await?",
+        "It schedules a task that may run while the current coroutine continues; await waits for a result."
+      ],
+      "tasks": [
+        "Make two fake API functions complete in reverse input order."
+      ],
+      "detail": {
+        "diagram": [
+          "Identify independent services",
+          "Create awaitable for each service",
+          "Schedule with gather",
+          "Tasks finish in different order",
+          "Map gathered results to their source"
+        ],
+        "walkthrough": [
+          "The CRM coroutine waits for an Event. Inventory appends its completion label and signals the Event, ensuring Inventory completes first.",
+          "gather still returns CRM result first because CRM was supplied as its first argument. Never confuse completion order and return order.",
+          "For dependent work use explicit awaits: fetch customer ID, then fetch that customer's bookings. Group only independent calls.",
+          "Default gather raises the first propagated exception to its awaiter and does not by itself cancel the other submitted tasks. Use structured concurrency or explicit failure policies (next lesson)."
+        ],
+        "mistake": "Do not equate result order with completion order, call dependent operations concurrently, or leave task failures unobserved.",
+        "practice_check": "Inventory completes before CRM; gather returns ['CRM result', 'Inventory result'] in input order."
+      },
+      "code": "import asyncio\n\nasync def first(second_done, completed):\n    await second_done.wait()\n    completed.append(\"CRM\")\n    return \"CRM result\"\n\nasync def second(second_done, completed):\n    completed.append(\"Inventory\")\n    second_done.set()\n    return \"Inventory result\"\n\nasync def main():\n    completed = []\n    event = asyncio.Event()\n    result = await asyncio.gather(\n        first(event, completed),\n        second(event, completed)\n    )\n    print(\"Completion:\", completed)\n    print(\"Returned:\", result)\n\nasyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "A task wraps a coroutine and schedules it on the event loop. asyncio.gather accepts awaitables, executes them concurrently, and returns results in the argument order. Completion order may be different.",
+        "Independent calls can be started together; dependent calls require a previous result. asyncio.as_completed can be used when you prefer to process results as tasks finish. Every task's result or exception must be handled."
+      ],
+      "why": "FDE applications often fetch a support ticket, customer profile and product availability. Fan-out reduces waiting if the services are independent; use stable keys or preserve input order to associate responses with sources.",
+      "diagram": [
+        "Identify independent services",
+        "Create awaitable for each service",
+        "Schedule with gather",
+        "Tasks finish in different order",
+        "Map gathered results to their source"
+      ],
+      "comparison": {
+        "title": "Async orchestration",
+        "headers": [
+          "API",
+          "Result / behavior",
+          "Use when"
+        ],
+        "rows": [
+          [
+            "await f()",
+            "Single result",
+            "Dependencies"
+          ],
+          [
+            "create_task(f())",
+            "Task handle",
+            "Managed overlapping work"
+          ],
+          [
+            "gather(a(), b())",
+            "Results in input order",
+            "Independent batch"
+          ],
+          [
+            "as_completed(tasks)",
+            "Await results as completed",
+            "Progressive aggregation"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Avoid accidentally serial awaits",
+          "text": "Writing a = await fetch_a(); b = await fetch_b() is sequential. For independent calls choose a, b = await asyncio.gather(fetch_a(), fetch_b())."
+        },
+        {
+          "title": "Manage task lifetime",
+          "text": "Keep task handles and await their completion. A task is not a detached reliable background job. Durable work needs a queue/persistent job state."
+        },
+        {
+          "title": "Process results by source",
+          "text": "Use explicit named fields, zip known source names with returned results, or return a source identifier. Do not assume first completion is the first input."
+        },
+        {
+          "title": "Completion streaming",
+          "text": "asyncio.as_completed yields awaitables producing results in completion order. This is useful for showing progress but does not exempt you from timeout, failure and cancellation handling."
+        }
+      ],
+      "interviews": [
+        [
+          "Does gather preserve input order?",
+          "Yes, the returned results follow the supplied order."
+        ],
+        [
+          "How is create_task different from await?",
+          "It schedules a task that may run while the current coroutine continues; await waits for a result."
+        ],
+        [
+          "How can you process completions as they arrive?",
+          "Use asyncio.as_completed and await each yielded awaitable."
+        ],
+        [
+          "Does default gather cancel every sibling on failure?",
+          "No; a raised child exception does not automatically cancel other submitted tasks."
+        ],
+        [
+          "What must you do with background task errors?",
+          "Manage lifecycle and observe results or failures; use durable queues for durable jobs."
+        ]
+      ],
+      "assignment": [
+        "Make two fake API functions complete in reverse input order.",
+        "Use gather and print both completion and returned order.",
+        "Modify one call to depend on the other's result.",
+        "Explain when as_completed is appropriate."
+      ],
+      "assignment_answer": "Inventory completes before CRM; gather returns ['CRM result', 'Inventory result'] in input order.",
+      "quiz": [
+        [
+          "What order does gather return?",
+          [
+            "Completion order",
+            "Random order",
+            "Argument order",
+            "Alphabetical"
+          ],
+          2,
+          "gather returns results in argument order."
+        ],
+        [
+          "Which API yields awaitables in completion order?",
+          [
+            "as_completed",
+            "model_dump",
+            "time.sleep",
+            "json.loads"
+          ],
+          0,
+          "as_completed supports progressive consumption."
+        ],
+        [
+          "What happens to sequential await a(); await b()?",
+          [
+            "Both start together automatically",
+            "a completes before b starts",
+            "Both are processes",
+            "b always starts first"
+          ],
+          1,
+          "The second call happens after the first await returns."
+        ],
+        [
+          "Does a default gather child failure automatically cancel siblings?",
+          [
+            "Yes always",
+            "Only on Mac",
+            "Only with HTTP",
+            "No"
+          ],
+          3,
+          "Use TaskGroup if sibling cancellation is required."
+        ],
+        [
+          "What is a durable background job best supported by?",
+          [
+            "Discarded task",
+            "Persistent job queue/state",
+            "A random timer",
+            "Unawaited coroutine"
+          ],
+          1,
+          "Durable jobs need a lifecycle independent of a request."
+        ]
+      ],
+      "lab": "async-gather",
+      "expected_code_output": "Completion: ['Inventory', 'CRM']\nReturned: ['CRM result', 'Inventory result']"
+    }
+  },
+  "1/5.12.4": {
+    "section": {
+      "id": "1/5.12.4",
+      "number": "5.12.4",
+      "title": "Async HTTP APIs with HTTPX and offline mocks",
+      "unit": "Async programming and concurrency",
+      "status": "upcoming",
+      "concepts": [
+        "httpx.AsyncClient is an asynchronous HTTP client. Use async with to close connections correctly, await client.get/post for I/O, raise_for_status to detect non-success responses, and validate response JSON before trusting business data.",
+        "Reuse clients over an appropriate lifecycle to benefit from connection pooling; avoid creating a fresh client in each item of a hot loop. HTTPX allows connect, read, write and pool timeouts. Those phase limits are not necessarily one end-to-end deadline."
+      ],
+      "example": "Mock CRM returns customer 101 Parth for a 200 response; missing backend service returns 503. Only successful and schema-valid data continues.",
+      "check": [
+        "What is AsyncClient?",
+        "HTTPX asynchronous HTTP client for awaitable requests."
+      ],
+      "interview": [
+        "Why reuse a client?",
+        "Connection pooling and lifecycle management reduce repeated setup."
+      ],
+      "tasks": [
+        "Build mock GET customer API returning a 200 and 503."
+      ],
+      "detail": {
+        "diagram": [
+          "Create reusable AsyncClient",
+          "Await HTTP request",
+          "Check HTTP status",
+          "Parse response JSON",
+          "Validate schema and apply business rules"
+        ],
+        "walkthrough": [
+          "Use HTTPX MockTransport with a local async handler, so example.test never resolves or sends a real request.",
+          "Set a request timeout and use async with for cleanup. Send GET /customers/101 and test /customers/999.",
+          "raise_for_status catches 503 separately from a valid 200 response. JSON is then validated with Pydantic strict fields.",
+          "In real integrations handle RequestError/TimeoutException, HTTPStatusError, decoding failures and ValidationError distinctly; avoid logging credentials or entire customer payloads."
+        ],
+        "mistake": "Do not call a synchronous HTTP client on the event loop, create one client per hot-loop iteration, assume 200 means valid data, or confuse phase timeouts with an overall deadline.",
+        "practice_check": "Customer 101 prints Parth; the second request is reported as HTTP error 503. No network traffic occurs."
+      },
+      "code": "import asyncio\nimport httpx\nfrom pydantic import BaseModel, ConfigDict\n\nclass Customer(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n    id: int\n    name: str\n\nasync def mock(request):\n    if request.url.path == \"/customers/101\":\n        return httpx.Response(200, json={\"id\": 101, \"name\": \"Parth\"})\n    return httpx.Response(503, json={\"detail\": \"Unavailable\"})\n\nasync def main():\n    transport = httpx.MockTransport(mock)\n    async with httpx.AsyncClient(\n        transport=transport, base_url=\"https://example.test\", timeout=1.0\n    ) as client:\n        for path in (\"/customers/101\", \"/customers/999\"):\n            try:\n                response = await client.get(path)\n                response.raise_for_status()\n                customer = Customer.model_validate(response.json())\n                print(customer.id, customer.name)\n            except httpx.HTTPStatusError as exc:\n                print(\"HTTP error\", exc.response.status_code)\n\nasyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "httpx.AsyncClient is an asynchronous HTTP client. Use async with to close connections correctly, await client.get/post for I/O, raise_for_status to detect non-success responses, and validate response JSON before trusting business data.",
+        "Reuse clients over an appropriate lifecycle to benefit from connection pooling; avoid creating a fresh client in each item of a hot loop. HTTPX allows connect, read, write and pool timeouts. Those phase limits are not necessarily one end-to-end deadline."
+      ],
+      "why": "Your Node.js Axios/fetch experience transfers directly, except that Python uses an AsyncClient instance and awaits I/O. FDE customers may have CRM, payment and document APIs; offline MockTransport tests exercise the HTTP boundary without using customer data or paid endpoints.",
+      "diagram": [
+        "Create reusable AsyncClient",
+        "Await HTTP request",
+        "Check HTTP status",
+        "Parse response JSON",
+        "Validate schema and apply business rules"
+      ],
+      "comparison": {
+        "title": "HTTP boundary checks",
+        "headers": [
+          "Failure",
+          "Typical handling"
+        ],
+        "rows": [
+          [
+            "2xx + valid data",
+            "Continue with authorization/business checks"
+          ],
+          [
+            "Non-success status",
+            "raise_for_status; classify status"
+          ],
+          [
+            "Transport/timeout",
+            "Bounded retry only when safe"
+          ],
+          [
+            "Invalid JSON/schema",
+            "Reject or route to review"
+          ],
+          [
+            "Pool closed",
+            "Fix client lifecycle"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Client scope and connection pooling",
+          "text": "Use one client across related calls and close it at the end of its lifecycle. In a FastAPI service a lifespan-managed client is often suitable. A mock transport does not test real connections or network latency."
+        },
+        {
+          "title": "Query parameters and headers",
+          "text": "Pass params and headers as explicit values. Store real credentials outside source code; never expose tokens in logs. Use a configured trusted base URL rather than arbitrary user-supplied URLs."
+        },
+        {
+          "title": "Status versus data validation",
+          "text": "A response status 200 says the HTTP request succeeded, not that the data is valid. model_validate from Module 5.11 provides structural checks."
+        },
+        {
+          "title": "Handle transport and provider failures",
+          "text": "Catch httpx.TimeoutException and httpx.RequestError for transport-level failures, and HTTPStatusError for rejected statuses. Validate JSON and handle decoding errors. MockTransport validates client logic; it does not guarantee real network timeouts."
+        }
+      ],
+      "interviews": [
+        [
+          "What is AsyncClient?",
+          "HTTPX asynchronous HTTP client for awaitable requests."
+        ],
+        [
+          "Why reuse a client?",
+          "Connection pooling and lifecycle management reduce repeated setup."
+        ],
+        [
+          "Does 200 guarantee a valid payload?",
+          "No; parse and validate the data separately."
+        ],
+        [
+          "How do you test without network access?",
+          "Use MockTransport with deterministic responses."
+        ],
+        [
+          "Is an HTTPX read timeout an end-to-end SLA?",
+          "No; phase timeouts and an overall deadline are distinct."
+        ]
+      ],
+      "assignment": [
+        "Build mock GET customer API returning a 200 and 503.",
+        "Use one AsyncClient and raise_for_status.",
+        "Validate 200 JSON with a strict Pydantic model; add a bad schema case.",
+        "Explain transport failure versus HTTP status failure."
+      ],
+      "assignment_answer": "Customer 101 prints Parth; the second request is reported as HTTP error 503. No network traffic occurs.",
+      "quiz": [
+        [
+          "Which class sends awaitable HTTP requests?",
+          [
+            "httpx.AsyncClient",
+            "time.sleep",
+            "TypedDict",
+            "sqlite3"
+          ],
+          0,
+          "AsyncClient supports async requests."
+        ],
+        [
+          "Which method checks unacceptable HTTP status?",
+          [
+            "model_dump",
+            "raise_for_status",
+            "asyncio.run",
+            "dict.get"
+          ],
+          1,
+          "raise_for_status raises HTTPStatusError for unsuccessful responses."
+        ],
+        [
+          "A 200 response contains invalid data. What next?",
+          [
+            "Trust it",
+            "Save all fields",
+            "Reject via validation",
+            "Disable schema"
+          ],
+          2,
+          "Status does not verify schema."
+        ],
+        [
+          "What enables this exercise without real HTTP traffic?",
+          [
+            "DNS",
+            "A paid API",
+            "An API key",
+            "MockTransport"
+          ],
+          3,
+          "MockTransport returns local responses."
+        ],
+        [
+          "Why reuse clients?",
+          [
+            "Connection lifecycle/pooling",
+            "Avoid all errors",
+            "Guarantee factual correctness",
+            "Avoid awaits"
+          ],
+          0,
+          "Reuse is efficient and ensures managed closure."
+        ]
+      ],
+      "lab": "async-http",
+      "expected_code_output": "101 Parth\nHTTP error 503"
+    }
+  },
+  "1/5.12.5": {
+    "section": {
+      "id": "1/5.12.5",
+      "number": "5.12.5",
+      "title": "Structured concurrency, failures and partial results",
+      "unit": "Async programming and concurrency",
+      "status": "upcoming",
+      "concepts": [
+        "Python 3.11 TaskGroup groups related tasks in an async context. If a child raises an ordinary exception, the group cancels remaining children, waits for cleanup and raises grouped failures. This is useful when all sibling results are required.",
+        "asyncio.gather(..., return_exceptions=True) instead returns ordinary failures as list entries, allowing deliberate partial results. Never treat an exception entry as successful business data. Choose failure policy from the customer requirement."
+      ],
+      "example": "Required provider failure cancels another in-flight coroutine and reports the grouped failure. Optional provider failure can instead produce CRM OK plus a clearly identified ValueError.",
+      "check": [
+        "What does TaskGroup do on ordinary child failure?",
+        "Cancels remaining children, waits for cleanup and raises grouped failures."
+      ],
+      "interview": [
+        "What is except*?",
+        "Python 3.11 syntax for handling matching exceptions within an exception group."
+      ],
+      "tasks": [
+        "Implement a TaskGroup with a waiting sibling and a failing provider."
+      ],
+      "detail": {
+        "diagram": [
+          "Declare required versus optional services",
+          "Run related tasks",
+          "A service fails",
+          "Cancel siblings or collect explicit partial results",
+          "Report safe failure or qualified result"
+        ],
+        "walkthrough": [
+          "Start two tasks in a TaskGroup. peer signals an Event so fail knows peer is waiting; fail raises ValueError.",
+          "TaskGroup cancels peer. peer uses finally to report cleanup, and the enclosing except* ValueError receives the exception group.",
+          "Next gather deliberately allows partial outcomes: one success and one ValueError entry. Inspect the entry types before forming a response.",
+          "Classify services as required/optional and document the policy. Cancellation does not roll back an already committed side effect; use transactions and idempotency for business writes."
+        ],
+        "mistake": "Do not swallow cancellation or assume cancellation reverses external effects. Do not use return_exceptions=True and then treat every entry as successful.",
+        "practice_check": "peer cleaned, group errors: 1, partial: CRM OK ValueError. Mandatory failures prevent automatic success."
+      },
+      "code": "import asyncio\n\nasync def peer(started):\n    try:\n        started.set()\n        await asyncio.Event().wait()\n    finally:\n        print(\"peer cleaned\")\n\nasync def fail(started):\n    await started.wait()\n    raise ValueError(\"provider failed\")\n\nasync def good():\n    return \"CRM OK\"\n\nasync def bad():\n    raise ValueError(\"inventory failed\")\n\nasync def main():\n    started = asyncio.Event()\n    try:\n        async with asyncio.TaskGroup() as group:\n            group.create_task(peer(started))\n            group.create_task(fail(started))\n    except* ValueError as errors:\n        print(\"group errors:\", len(errors.exceptions))\n\n    results = await asyncio.gather(\n        good(), bad(), return_exceptions=True\n    )\n    print(\"partial:\", results[0], type(results[1]).__name__)\n\nasyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "Python 3.11 TaskGroup groups related tasks in an async context. If a child raises an ordinary exception, the group cancels remaining children, waits for cleanup and raises grouped failures. This is useful when all sibling results are required.",
+        "asyncio.gather(..., return_exceptions=True) instead returns ordinary failures as list entries, allowing deliberate partial results. Never treat an exception entry as successful business data. Choose failure policy from the customer requirement."
+      ],
+      "why": "If invoice tax and ledger lookups are both required, fail safely if either fails. If an optional recommendation service fails, still return verified inventory with a clearly labeled degraded response. Do not invent missing data.",
+      "diagram": [
+        "Declare required versus optional services",
+        "Run related tasks",
+        "A service fails",
+        "Cancel siblings or collect explicit partial results",
+        "Report safe failure or qualified result"
+      ],
+      "comparison": {
+        "title": "Failure policies",
+        "headers": [
+          "Mechanism",
+          "Failure handling",
+          "Example"
+        ],
+        "rows": [
+          [
+            "TaskGroup",
+            "Cancel siblings on ordinary failure; wait for cleanup",
+            "Both mandatory lookups"
+          ],
+          [
+            "gather default",
+            "Raises first propagated error; siblings may keep running",
+            "Explicit supervision needed"
+          ],
+          [
+            "gather return_exceptions=True",
+            "Return failures as entries",
+            "Optional enrichment"
+          ],
+          [
+            "Business transaction",
+            "Explicit atomicity/compensation",
+            "Reservation and payment state"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Structured concurrency",
+          "text": "TaskGroup owns child task lifetimes within the context; the caller does not continue past the group until children finish or cancellation cleanup completes."
+        },
+        {
+          "title": "ExceptionGroup and except*",
+          "text": "Python 3.11 supports exception groups. except* ValueError handles matching exceptions from a group, while unmatched exceptions propagate."
+        },
+        {
+          "title": "Partial results are a product decision",
+          "text": "Use typed outcomes or explicitly inspect exception entries. Mark incomplete results; never substitute a fabricated answer or mark an incomplete invoice verified."
+        },
+        {
+          "title": "Cancellation is not rollback",
+          "text": "A remote payment or database write might already have succeeded even if the local coroutine is cancelled. Reconcile ambiguous outcomes and use idempotency and explicit state transitions."
+        }
+      ],
+      "interviews": [
+        [
+          "What does TaskGroup do on ordinary child failure?",
+          "Cancels remaining children, waits for cleanup and raises grouped failures."
+        ],
+        [
+          "What is except*?",
+          "Python 3.11 syntax for handling matching exceptions within an exception group."
+        ],
+        [
+          "When use return_exceptions=True?",
+          "When partial results are permitted and each failure is explicitly handled."
+        ],
+        [
+          "Does cancelling an HTTP request undo a remote write?",
+          "No; remote side effects may already be committed."
+        ],
+        [
+          "What should an optional provider failure return?",
+          "A clearly qualified degraded result or review state, not invented success."
+        ]
+      ],
+      "assignment": [
+        "Implement a TaskGroup with a waiting sibling and a failing provider.",
+        "Use finally to verify cleanup.",
+        "Repeat with gather return_exceptions=True and inspect entries.",
+        "Decide the policy for mandatory ledger versus optional recommendation."
+      ],
+      "assignment_answer": "peer cleaned, group errors: 1, partial: CRM OK ValueError. Mandatory failures prevent automatic success.",
+      "quiz": [
+        [
+          "Which construct cancels sibling tasks on ordinary child failure?",
+          [
+            "TypedDict",
+            "TaskGroup",
+            "time.sleep",
+            "json.dump"
+          ],
+          1,
+          "TaskGroup supervises its children."
+        ],
+        [
+          "Which syntax handles grouped ValueErrors?",
+          [
+            "except* ValueError",
+            "except All",
+            "catch ValueError",
+            "assert ValueError"
+          ],
+          0,
+          "except* matches members of an exception group."
+        ],
+        [
+          "Where put cancellation cleanup?",
+          [
+            "No cleanup needed",
+            "Only a print",
+            "finally",
+            "In JSON"
+          ],
+          2,
+          "finally runs during normal or exceptional unwinding."
+        ],
+        [
+          "How handle partial gather results with exceptions?",
+          [
+            "Treat all as success",
+            "Save exceptions as invoices",
+            "Ignore all",
+            "Inspect and qualify each outcome"
+          ],
+          3,
+          "Partial outcomes must be explicitly handled."
+        ],
+        [
+          "Does cancelling local task undo a remote committed payment?",
+          [
+            "No",
+            "Yes always",
+            "Only on Mac",
+            "Only with gather"
+          ],
+          0,
+          "Remote side effects require reconciliation."
+        ]
+      ],
+      "lab": "async-failure",
+      "expected_code_output": "peer cleaned\ngroup errors: 1\npartial: CRM OK ValueError"
+    }
+  },
+  "1/5.12.6": {
+    "section": {
+      "id": "1/5.12.6",
+      "number": "5.12.6",
+      "title": "Timeouts, cancellation and safe retries",
+      "unit": "Async programming and concurrency",
+      "status": "upcoming",
+      "concepts": [
+        "A timeout limits how long a caller is prepared to wait for an operation. In Python 3.11, asyncio.timeout is an async context manager that supports a deadline for a sequence of awaited operations; catch TimeoutError outside its context. asyncio.wait_for applies a timeout to an awaitable.",
+        "Task.cancel requests cooperative cancellation. CancelledError is delivered at a suspension opportunity; clean up in finally and generally propagate cancellation. Cleanup can take time, and a blocked event loop cannot enforce a precise deadline."
+      ],
+      "example": "An illustrative ticket endpoint has 3 s total budget. Reserve time for validation and response; cap upstream work by remaining budget. A slow source becomes a timeout rather than indefinite waiting.",
+      "check": [
+        "Where catch TimeoutError for asyncio.timeout?",
+        "Outside the async with timeout context."
+      ],
+      "interview": [
+        "What does task.cancel do?",
+        "Requests cooperative cancellation of a task."
+      ],
+      "tasks": [
+        "Use asyncio.timeout around a never-completing coroutine."
+      ],
+      "detail": {
+        "diagram": [
+          "Establish overall latency budget",
+          "Await work with deadline",
+          "Detect timeout or cancellation",
+          "Clean up resources and propagate cancellation",
+          "Return safe failure or constrained retry"
+        ],
+        "walkthrough": [
+          "The never coroutine waits for an Event that is never set. asyncio.timeout interrupts the wait after its small demo budget and runs finally.",
+          "Catch TimeoutError outside the timeout context; the caller receives deadline exceeded after cleanup.",
+          "A separate task starts and signals readiness. Calling task.cancel requests cancellation; await the task to observe completion and CancelledError.",
+          "In real deployments distinguish a transient read failure from an ambiguous write. Bound retries and use backoff/jitter, idempotency and reconciliation where appropriate. Never retry blindly."
+        ],
+        "mistake": "Do not treat timeout as precise hard kill or proof that a remote operation stopped. Do not swallow CancelledError, ignore cleanup or retry non-idempotent operations blindly.",
+        "practice_check": "timeout cleanup, deadline exceeded, cancel cleanup, cancel acknowledged. Never use blind retries for ambiguous writes."
+      },
+      "code": "import asyncio\n\nasync def never():\n    try:\n        await asyncio.Event().wait()\n    finally:\n        print(\"timeout cleanup\")\n\nasync def worker(started):\n    try:\n        started.set()\n        await asyncio.Event().wait()\n    finally:\n        print(\"cancel cleanup\")\n\nasync def main():\n    try:\n        async with asyncio.timeout(0.02):\n            await never()\n    except TimeoutError:\n        print(\"deadline exceeded\")\n\n    started = asyncio.Event()\n    task = asyncio.create_task(worker(started))\n    await started.wait()\n    task.cancel()\n    try:\n        await task\n    except asyncio.CancelledError:\n        print(\"cancel acknowledged\")\n\nasyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "A timeout limits how long a caller is prepared to wait for an operation. In Python 3.11, asyncio.timeout is an async context manager that supports a deadline for a sequence of awaited operations; catch TimeoutError outside its context. asyncio.wait_for applies a timeout to an awaitable.",
+        "Task.cancel requests cooperative cancellation. CancelledError is delivered at a suspension opportunity; clean up in finally and generally propagate cancellation. Cleanup can take time, and a blocked event loop cannot enforce a precise deadline."
+      ],
+      "why": "Customer-facing AI services require explicit latency budgets. If an LLM/retriever stalls, return a safe failure or qualified partial result instead of blocking the UI indefinitely. Retries must fit the total budget and avoid duplicating side effects.",
+      "diagram": [
+        "Establish overall latency budget",
+        "Await work with deadline",
+        "Detect timeout or cancellation",
+        "Clean up resources and propagate cancellation",
+        "Return safe failure or constrained retry"
+      ],
+      "comparison": {
+        "title": "Lifetime controls",
+        "headers": [
+          "Tool",
+          "Purpose"
+        ],
+        "rows": [
+          [
+            "asyncio.timeout(seconds)",
+            "Deadline around a block of async operations"
+          ],
+          [
+            "asyncio.wait_for(aw, timeout)",
+            "Limit wait for an awaitable"
+          ],
+          [
+            "task.cancel()",
+            "Request cooperative cancellation"
+          ],
+          [
+            "try/finally",
+            "Release resources"
+          ],
+          [
+            "Backoff + idempotency",
+            "Safe bounded retry policy"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Overall versus per-operation budget",
+          "text": "Use an overall deadline across retrieval, model work and response. A per-call 3 s timeout on three sequential calls can exceed a 3 s service budget."
+        },
+        {
+          "title": "Cancellation is cooperative",
+          "text": "Cancellation is delivered when a task has an opportunity to yield. Cleanup is essential and can make elapsed wall time longer than the requested timeout."
+        },
+        {
+          "title": "Cleanup and propagation",
+          "text": "If catching CancelledError for logging, re-raise it after cleanup. In Python 3.11 it subclasses BaseException, not Exception. Avoid suppressing it inside TaskGroup/timeout."
+        },
+        {
+          "title": "Retry only with a safety policy",
+          "text": "Retry bounded transient failures with backoff and jitter; respect provider rate limits and remaining time. For writes with uncertain outcomes, reuse idempotency keys or reconcile state before retrying."
+        }
+      ],
+      "interviews": [
+        [
+          "Where catch TimeoutError for asyncio.timeout?",
+          "Outside the async with timeout context."
+        ],
+        [
+          "What does task.cancel do?",
+          "Requests cooperative cancellation of a task."
+        ],
+        [
+          "Why use finally?",
+          "To release resources during success, errors or cancellation."
+        ],
+        [
+          "Does a timeout guarantee a remote request stopped?",
+          "No; remote work may still be running or committed."
+        ],
+        [
+          "What makes retry safe?",
+          "Classified transient errors, bounded budgets and idempotency or reconciliation for writes."
+        ]
+      ],
+      "assignment": [
+        "Use asyncio.timeout around a never-completing coroutine.",
+        "Verify cleanup before the timeout is handled.",
+        "Cancel a separate task and await its cancellation.",
+        "Design a safe bounded retry policy for a read and a write."
+      ],
+      "assignment_answer": "timeout cleanup, deadline exceeded, cancel cleanup, cancel acknowledged. Never use blind retries for ambiguous writes.",
+      "quiz": [
+        [
+          "Which construct wraps a block in an async deadline?",
+          [
+            "asyncio.timeout",
+            "json.dumps",
+            "BaseModel",
+            "dataclass"
+          ],
+          0,
+          "timeout is an async context manager."
+        ],
+        [
+          "Where catch TimeoutError from asyncio.timeout?",
+          [
+            "Before entering only",
+            "Outside its context",
+            "In JSON",
+            "Never"
+          ],
+          1,
+          "The context translates cancellation into TimeoutError on exit."
+        ],
+        [
+          "What should happen to CancelledError after cleanup in a worker?",
+          [
+            "Always suppress",
+            "Convert to success",
+            "Generally propagate",
+            "Store in database"
+          ],
+          2,
+          "Structured concurrency relies on cancellation."
+        ],
+        [
+          "Can timeout strictly guarantee remote writes are undone?",
+          [
+            "Yes",
+            "Only with HTTPX",
+            "Only for 1 second",
+            "No"
+          ],
+          3,
+          "Remote state can be ambiguous."
+        ],
+        [
+          "Which retry policy is appropriate?",
+          [
+            "Bounded retries and idempotency where needed",
+            "Infinite retries",
+            "Retry every write immediately",
+            "Ignore overall deadline"
+          ],
+          0,
+          "Limit retries and avoid duplicate side effects."
+        ]
+      ],
+      "lab": "async-timeout",
+      "expected_code_output": "timeout cleanup\ndeadline exceeded\ncancel cleanup\ncancel acknowledged"
+    }
+  },
+  "1/5.12.7": {
+    "section": {
+      "id": "1/5.12.7",
+      "number": "5.12.7",
+      "title": "Bounded concurrency, semaphores and backpressure",
+      "unit": "Async programming and concurrency",
+      "status": "upcoming",
+      "concepts": [
+        "Unbounded concurrency can exhaust connections, RAM and provider capacity. asyncio.Semaphore(n) limits how many coroutines simultaneously enter a protected section. async with releases its permit on exit, including error paths.",
+        "Concurrency limits are not rate limits: a semaphore controls in-flight work, while a rate limiter controls requests per time interval. For large input streams use bounded queues or batches so tasks are not all allocated at once. Shared multi-process quotas need coordinated enforcement."
+      ],
+      "example": "Six equal 2 s jobs, concurrency cap two, ideal three waves = 6 s (ignoring overhead). A cap of six ideally needs 2 s but may overload a service. Tune using measured limits.",
+      "check": [
+        "What does a semaphore control?",
+        "The number of tasks in a protected concurrent section."
+      ],
+      "interview": [
+        "Why use async with?",
+        "To release permits on normal exit and exceptions."
+      ],
+      "tasks": [
+        "Run six fake jobs with Semaphore(2) and print peak."
+      ],
+      "detail": {
+        "diagram": [
+          "Receive a batch of document jobs",
+          "Reserve a limited semaphore slot",
+          "Process at most N active jobs",
+          "Release slot after success/failure",
+          "Drain queue and measure peak usage"
+        ],
+        "walkthrough": [
+          "Create Semaphore(2). Six local jobs contend for two slots; async with manages permit lifetime.",
+          "Increment active count when a task enters and update peak; asyncio.sleep(0) yields so two jobs overlap.",
+          "Finally decrements instrumentation even when a job fails. gather returns outputs in original order; peak is two.",
+          "For a large or unbounded dataset avoid constructing all coroutine/tasks at once; use a bounded asyncio.Queue with a fixed worker count and backpressure. Add rate limiting and per-tenant quotas separately."
+        ],
+        "mistake": "Do not equate a semaphore with a rate limiter or allocate all tasks up front for huge workloads. A process-local semaphore does not enforce a distributed provider quota.",
+        "practice_check": "Results [2,4,6,8,10,12], peak 2. Six equal-duration jobs at cap two execute in three ideal waves."
+      },
+      "code": "import asyncio\n\nasync def main():\n    limit = asyncio.Semaphore(2)\n    active = 0\n    peak = 0\n\n    async def process(number):\n        nonlocal active, peak\n        async with limit:\n            active += 1\n            peak = max(peak, active)\n            try:\n                await asyncio.sleep(0)\n                return number * 2\n            finally:\n                active -= 1\n\n    results = await asyncio.gather(\n        *(process(n) for n in range(1, 7))\n    )\n    print(\"Results:\", results)\n    print(\"Peak in flight:\", peak)\n\nasyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "Unbounded concurrency can exhaust connections, RAM and provider capacity. asyncio.Semaphore(n) limits how many coroutines simultaneously enter a protected section. async with releases its permit on exit, including error paths.",
+        "Concurrency limits are not rate limits: a semaphore controls in-flight work, while a rate limiter controls requests per time interval. For large input streams use bounded queues or batches so tasks are not all allocated at once. Shared multi-process quotas need coordinated enforcement."
+      ],
+      "why": "On an 8 GB MacBook, avoid launching hundreds of embedding or generation jobs at once. Choose a modest measured limit for model memory, connection pool size and downstream quotas. A local model might only handle one useful request at a time.",
+      "diagram": [
+        "Receive a batch of document jobs",
+        "Reserve a limited semaphore slot",
+        "Process at most N active jobs",
+        "Release slot after success/failure",
+        "Drain queue and measure peak usage"
+      ],
+      "comparison": {
+        "title": "Capacity controls",
+        "headers": [
+          "Control",
+          "What is limited",
+          "Not guaranteed"
+        ],
+        "rows": [
+          [
+            "Semaphore(2)",
+            "2 in-flight operations in protected region",
+            "Requests/minute"
+          ],
+          [
+            "Bounded Queue",
+            "Pending jobs retained in queue",
+            "Cross-process quota"
+          ],
+          [
+            "Rate limiter",
+            "Requests per time period",
+            "Low latency"
+          ],
+          [
+            "Connection pool",
+            "Open / usable connections",
+            "Model throughput"
+          ],
+          [
+            "Worker processes",
+            "Parallel compute workers",
+            "Unlimited RAM"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Semaphore with async with",
+          "text": "The context manager acquires and releases a permit. Put only the resource-intensive in-flight region inside it; avoid unnecessarily holding a permit for unrelated work."
+        },
+        {
+          "title": "Queue and backpressure",
+          "text": "asyncio.Queue(maxsize=N) makes await queue.put wait when the queue is full. A fixed set of workers consumes items and calls task_done in finally. This bounds queued jobs; gather on a million jobs does not."
+        },
+        {
+          "title": "Rate limit versus concurrency",
+          "text": "Two concurrent very fast requests can still exceed requests per minute. Add a rate limiter, respect Retry-After when appropriate, and coordinate quotas across workers."
+        },
+        {
+          "title": "Performance and memory budget",
+          "text": "Track peak in-flight, queue time, p95 latency, 429s, timeouts and memory. Choose a safe measured limit, not the maximum number of tasks possible."
+        }
+      ],
+      "interviews": [
+        [
+          "What does a semaphore control?",
+          "The number of tasks in a protected concurrent section."
+        ],
+        [
+          "Why use async with?",
+          "To release permits on normal exit and exceptions."
+        ],
+        [
+          "Is concurrency limit a rate limit?",
+          "No, they control different resources."
+        ],
+        [
+          "Why use a bounded queue?",
+          "It limits queued work and provides producer backpressure."
+        ],
+        [
+          "How tune on an 8 GB device?",
+          "Start conservatively; measure memory, latency and provider capacity."
+        ]
+      ],
+      "assignment": [
+        "Run six fake jobs with Semaphore(2) and print peak.",
+        "Try caps 1 and 3 and predict ideal waves.",
+        "Explain why a million gather tasks can allocate substantial memory.",
+        "Design a bounded queue and independent rate limit for API requests."
+      ],
+      "assignment_answer": "Results [2,4,6,8,10,12], peak 2. Six equal-duration jobs at cap two execute in three ideal waves.",
+      "quiz": [
+        [
+          "Semaphore(2) permits how many active holders?",
+          [
+            "1",
+            "2",
+            "6",
+            "Unlimited"
+          ],
+          1,
+          "Two permits are available."
+        ],
+        [
+          "Which construct helps release permits on errors?",
+          [
+            "async with",
+            "print",
+            "eval",
+            "No context manager"
+          ],
+          0,
+          "async with manages release."
+        ],
+        [
+          "Six tasks at cap two, equal duration: ideal number of waves?",
+          [
+            "2",
+            "6",
+            "3",
+            "1"
+          ],
+          2,
+          "ceil(6/2) = 3."
+        ],
+        [
+          "Does semaphore guarantee a requests-per-minute limit?",
+          [
+            "Yes",
+            "Only if 2",
+            "Only on Mac",
+            "No"
+          ],
+          3,
+          "Rate limiting is a separate policy."
+        ],
+        [
+          "How constrain pending jobs for a huge workload?",
+          [
+            "Bounded queue and fixed workers",
+            "Unbounded gather",
+            "Create all tasks",
+            "Unlimited retries"
+          ],
+          0,
+          "Backpressure bounds retained pending work."
+        ]
+      ],
+      "lab": "async-limit",
+      "expected_code_output": "Results: [2, 4, 6, 8, 10, 12]\nPeak in flight: 2"
+    }
+  },
+  "1/5.12.8": {
+    "section": {
+      "id": "1/5.12.8",
+      "number": "5.12.8",
+      "title": "Async FastAPI and reliable multi-provider AI orchestration",
+      "unit": "Async programming and concurrency",
+      "status": "upcoming",
+      "concepts": [
+        "FastAPI async endpoints are appropriate when the route awaits async-compatible I/O. A normal def handler is run in a thread pool by FastAPI; calling a blocking function directly inside async def can block the event loop. Keep long CPU-heavy or durable jobs outside the request path.",
+        "An FDE orchestrator validates incoming data, runs independent providers concurrently with deadlines and a known capacity policy, validates each output, and applies deterministic decision rules. In this demo both sources must agree for a suggestion; missing or disagreeing proposals require review. A suggestion is not authorization or guaranteed truth."
+      ],
+      "example": "Server down yields 200 suggested with two valid sources. Broken provider or slow provider yields 200 review_required with one valid source. Disagreement yields review with two. All unavailable yields 503; missing title content yields 422.",
+      "check": [
+        "When use async def in FastAPI?",
+        "For endpoints awaiting async-compatible I/O."
+      ],
+      "interview": [
+        "Why validate each provider independently?",
+        "A valid request does not ensure every external output is valid."
+      ],
+      "tasks": [
+        "Implement /triage using async FastAPI and strict allowed priorities."
+      ],
+      "detail": {
+        "diagram": [
+          "Validate ticket request",
+          "Run two independent mocked providers",
+          "Enforce timeout and schema per source",
+          "Compare valid proposals deterministically",
+          "Return suggestion, review-required or safe 503"
+        ],
+        "walkthrough": [
+          "Declare Pydantic Ticket, Proposal and Decision contracts. A too-short title receives 422 before normal route logic.",
+          "Use async route and TaskGroup to run two named fake providers. Each provider wrapper catches its anticipated timeout or validation failure and returns None; unexpected exceptions propagate instead of being mistaken for success.",
+          "If both schema-valid proposals agree, return a suggestion. If one is missing or sources disagree, return review_required and no selected priority. If neither is valid return 503.",
+          "Test six deterministic cases with FastAPI TestClient. No real network, model, database or automated actions are involved. Before production add trusted auth, tenant isolation, global concurrency/rate limits, overall deadline, audit and evaluation."
+        ],
+        "mistake": "Do not call blocking code inside async def, treat agreeing models as factual truth, conceal partial failure, or auto-execute a business action. This is a local educational endpoint, not production-ready.",
+        "practice_check": "Statuses: 200 suggested 2; 200 review_required 1 twice; 200 review_required 2; 503; 422. Never execute a business action solely from provider agreement."
+      },
+      "code": "import asyncio\nfrom typing import Literal\nfrom fastapi import FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel, ConfigDict, Field, ValidationError\n\nclass Ticket(BaseModel):\n    title: str = Field(min_length=3)\n\nclass Proposal(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    priority: Literal[\"low\", \"medium\", \"high\"]\n\nclass Decision(BaseModel):\n    status: Literal[\"suggested\", \"review_required\"]\n    priority: Literal[\"low\", \"medium\", \"high\"] | None\n    valid_sources: int\n\napp = FastAPI()\n\nasync def fake_provider(name, title):\n    if name == \"B\" and title == \"Slow provider\":\n        await asyncio.Event().wait()\n    await asyncio.sleep(0)\n    if title == \"All unavailable\" or (name == \"B\" and title == \"Broken provider\"):\n        return '{\"priority\":\"unknown\"}'\n    if name == \"B\" and title == \"Disagreement\":\n        return '{\"priority\":\"low\"}'\n    return '{\"priority\":\"high\"}'\n\nasync def safe_provider(name, title):\n    try:\n        async with asyncio.timeout(0.02):\n            raw = await fake_provider(name, title)\n            return Proposal.model_validate_json(raw)\n    except (TimeoutError, ValidationError):\n        return None\n\n@app.post(\"/triage\", response_model=Decision)\nasync def triage(ticket: Ticket):\n    async with asyncio.TaskGroup() as group:\n        a = group.create_task(safe_provider(\"A\", ticket.title))\n        b = group.create_task(safe_provider(\"B\", ticket.title))\n\n    valid = [p for p in (a.result(), b.result()) if p is not None]\n    if not valid:\n        raise HTTPException(503, \"No valid provider\")\n    if len(valid) == 2 and valid[0].priority == valid[1].priority:\n        return Decision(status=\"suggested\", priority=valid[0].priority, valid_sources=2)\n    return Decision(status=\"review_required\", priority=None, valid_sources=len(valid))\n\nwith TestClient(app) as client:\n    for title in (\"Server down\", \"Broken provider\", \"Slow provider\", \"Disagreement\", \"All unavailable\", \"\"):\n        response = client.post(\"/triage\", json={\"title\": title})\n        body = response.json()\n        print(response.status_code, body.get(\"status\", \"-\"), body.get(\"valid_sources\", \"-\"))\n"
+    },
+    "teaching": {
+      "intro": [
+        "FastAPI async endpoints are appropriate when the route awaits async-compatible I/O. A normal def handler is run in a thread pool by FastAPI; calling a blocking function directly inside async def can block the event loop. Keep long CPU-heavy or durable jobs outside the request path.",
+        "An FDE orchestrator validates incoming data, runs independent providers concurrently with deadlines and a known capacity policy, validates each output, and applies deterministic decision rules. In this demo both sources must agree for a suggestion; missing or disagreeing proposals require review. A suggestion is not authorization or guaranteed truth."
+      ],
+      "why": "Combine Module 1 deterministic rules, Module 4 grounding, Module 5.8 exception handling and Module 5.11 validation. Build predictable customer-facing behavior even when a provider returns malformed output, times out or disagrees.",
+      "diagram": [
+        "Validate ticket request",
+        "Run two independent mocked providers",
+        "Enforce timeout and schema per source",
+        "Compare valid proposals deterministically",
+        "Return suggestion, review-required or safe 503"
+      ],
+      "comparison": {
+        "title": "Outcome policy",
+        "headers": [
+          "Case",
+          "HTTP status",
+          "Response state"
+        ],
+        "rows": [
+          [
+            "Two valid + agree",
+            "200",
+            "suggested"
+          ],
+          [
+            "One valid source",
+            "200",
+            "review_required"
+          ],
+          [
+            "Two valid + disagree",
+            "200",
+            "review_required"
+          ],
+          [
+            "No valid sources",
+            "503",
+            "Safe service unavailable"
+          ],
+          [
+            "Invalid request",
+            "422",
+            "Request validation error"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Async route design",
+          "text": "Use async def and await only async-compatible I/O. For blocking libraries choose a normal def route or a carefully bounded offload. A globally shared limit and lifespan-managed HTTP client are production concerns, not demonstrated by this two-task local example."
+        },
+        {
+          "title": "Independent provider boundaries",
+          "text": "Each provider receives a deadline and schema validation. Catch anticipated exceptions narrowly; use typed outcome reasons in production so timeout, malformed response and unavailable provider are distinguishable."
+        },
+        {
+          "title": "Deterministic decision policy",
+          "text": "Agreement in this exercise allows a suggestion, not automatic execution. Two agreeing models can both be incorrect; ground in trusted customer facts and require authorization and appropriate human review."
+        },
+        {
+          "title": "Test without model APIs",
+          "text": "FastAPI TestClient calls the ASGI app in-process. Tests cover two valid, invalid output, timeout, disagreement, no valid and invalid input. The exercise uses short artificial waits; these are not real production latency measurements."
+        }
+      ],
+      "interviews": [
+        [
+          "When use async def in FastAPI?",
+          "For endpoints awaiting async-compatible I/O."
+        ],
+        [
+          "Why validate each provider independently?",
+          "A valid request does not ensure every external output is valid."
+        ],
+        [
+          "What should disagreement do in this demo?",
+          "Require review and return no selected priority."
+        ],
+        [
+          "Does model agreement guarantee truth?",
+          "No; verify against trusted facts and business rules."
+        ],
+        [
+          "How avoid unlimited fan-out?",
+          "Set measured concurrency/rate limits, budgets and bounded queues for larger workloads."
+        ],
+        [
+          "How test without an external provider?",
+          "Inject fakes and exercise the ASGI app with TestClient."
+        ]
+      ],
+      "assignment": [
+        "Implement /triage using async FastAPI and strict allowed priorities.",
+        "Run two mock provider tasks with independent deadlines.",
+        "Exercise valid agreement, invalid output, timeout, disagreement and all unavailable cases.",
+        "Assert that review_required never contains an automatically selected priority.",
+        "Explain the authentication, limits, audit and evaluation needed before production."
+      ],
+      "assignment_answer": "Statuses: 200 suggested 2; 200 review_required 1 twice; 200 review_required 2; 503; 422. Never execute a business action solely from provider agreement.",
+      "quiz": [
+        [
+          "Which endpoint type is appropriate for awaitable HTTP I/O?",
+          [
+            "async def",
+            "time.sleep",
+            "Literal",
+            "A synchronous loop only"
+          ],
+          0,
+          "Async endpoints can await compatible I/O."
+        ],
+        [
+          "One source valid; another fails. Demo policy?",
+          [
+            "Auto-approve",
+            "review_required",
+            "Invent missing output",
+            "Ignore validation"
+          ],
+          1,
+          "Only two agreeing proposals may suggest."
+        ],
+        [
+          "Both sources unavailable. Demo status?",
+          [
+            "201",
+            "404",
+            "503",
+            "200 suggested"
+          ],
+          2,
+          "No valid proposal is an upstream service failure."
+        ],
+        [
+          "Two valid providers disagree. What result?",
+          [
+            "Select random",
+            "Always high",
+            "Automatically execute",
+            "review_required"
+          ],
+          3,
+          "Disagreement triggers deterministic review."
+        ],
+        [
+          "Does agreement alone authorize an action?",
+          [
+            "No",
+            "Yes always",
+            "Only when both high",
+            "Yes if JSON"
+          ],
+          0,
+          "Authorization and correctness need separate checks."
+        ]
+      ],
+      "lab": "async-orchestrator",
+      "expected_code_output": "200 suggested 2\n200 review_required 1\n200 review_required 1\n200 review_required 2\n503 - -\n422 - -"
+    }
+  }
+}

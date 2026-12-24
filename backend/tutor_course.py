@@ -50,6 +50,7 @@ def expand_python_unit(filename, unit_number, count, unit_title):
 
 expanded_teaching = expand_python_unit("file_handling.json", 10, 8, "File handling and data processing")
 expanded_teaching.update(expand_python_unit("type_validation.json", 11, 7, "Type hints, Pydantic and runtime validation"))
+expanded_teaching.update(expand_python_unit("async_programming.json", 12, 8, "Async programming and concurrency"))
 SECTIONS = {s["id"]: s for d in COURSE["days"] for m in d["modules"] for s in m["sections"]}
 
 # Keep all previously published section IDs and add only meaningful learning
