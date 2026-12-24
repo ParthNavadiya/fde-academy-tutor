@@ -14,11 +14,11 @@ class SectionsTest(unittest.TestCase):
     def post(self,path,body): return self.client.post('/api/'+path,json=body)
     def test_curriculum(self):
         self.assertEqual(len(COURSE['days']),30)
-        self.assertEqual(len(SECTIONS),649)
+        self.assertEqual(len(SECTIONS),655)
         self.assertTrue(all(s['check'][0] and s['check'][1] and s['tasks'] for s in SECTIONS.values()))
         self.assertTrue(all(len(s['detail']['diagram'])>=3 and len(s['detail']['walkthrough'])>=3 and s['detail']['mistake'] and s['detail']['practice_check'] for s in SECTIONS.values()))
-        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),649)
-        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),95)
+        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),655)
+        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),101)
         for day in COURSE['days'][1:]:
             self.assertEqual(len(day['modules']),5)
             for module in day['modules']:
@@ -132,6 +132,52 @@ class SectionsTest(unittest.TestCase):
         self.assertEqual(state["lesson_work"][new], "Context manager solution")
         self.assertEqual(state["attempts"]["lesson:"+old][0]["score"],5)
         self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
+
+    def test_type_validation_unit_all_seven(self):
+        expected = [f"1/5.11.{n}" for n in range(1, 8)]
+        python_sections = COURSE["days"][0]["modules"][4]["sections"]
+        self.assertEqual([s["id"] for s in python_sections if s.get("unit") == "Type hints, Pydantic and runtime validation"], expected)
+        i = next(i for i, s in enumerate(python_sections) if s["id"] == expected[0])
+        self.assertEqual(python_sections[i-1]["id"], "1/5.10.8")
+        self.assertEqual(python_sections[i+7]["id"], "1/5.12.1")
+        labs = set()
+        for sid in expected:
+            with self.subTest(sid=sid):
+                content = self.client.get("/api/section-lesson/" + sid).json()
+                self.assertEqual(content["quiz_source"], "authored")
+                self.assertGreaterEqual(len(content["blocks"]), 4)
+                self.assertGreaterEqual(len(content["interviews"]), 5)
+                self.assertEqual(len(content["quiz"]), 5)
+                self.assertTrue(content["comparison"]["rows"] and content["assignment"])
+                labs.add(content["lab"])
+                result = self.post("run", {"language":"python","code":SECTIONS[sid]["code"],"trusted":True})
+                self.assertEqual(result.status_code, 200)
+                self.assertTrue(result.json()["ok"], result.json())
+                # Some FastAPI/Starlette versions print an import deprecation
+                # warning to stderr; the playground combines stdout and stderr.
+                self.assertTrue(result.json()["output"].strip().endswith(content["expected_code_output"]), result.json())
+                for b in content["blocks"]:
+                    for f in b.get("files", []):
+                        if f["name"].endswith(".py"):
+                            compile(f["code"], f["name"], "exec")
+        self.assertEqual(len(labs), 7)
+
+    def test_type_validation_progress(self):
+        self.post("availability", {"hours":4})
+        old, new = "1/5.11.1", "1/5.11.7"
+        self.post("section", {"id":old,"action":"complete"})
+        self.post("section", {"id":old,"action":"note","text":"Types need runtime validation"})
+        self.post("section", {"id":new,"action":"open"})
+        self.post("section", {"id":new,"action":"practice","text":"TestClient 201 422 502"})
+        self.assertEqual(self.post("section-quiz", {"id":"lesson:"+new,
+            "answers":[q[2] for q in TEACHING[new]["quiz"]]}).json(), {"score":5,"total":5})
+        state = TestClient(create_app(self.db)).get("/api/section-state").json()
+        self.assertIn(old,state["completed"])
+        self.assertNotIn(new,state["completed"])
+        self.assertEqual(state["notes"][old],"Types need runtime validation")
+        self.assertEqual(state["lesson_work"][new],"TestClient 201 422 502")
+        self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
+        self.assertEqual(state["cursor"],new)
 
     def test_future_code_examples(self):
         import subprocess,sys

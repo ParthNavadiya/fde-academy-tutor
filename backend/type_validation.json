@@ -1,0 +1,1576 @@
+{
+  "1/5.11.1": {
+    "section": {
+      "id": "1/5.11.1",
+      "number": "5.11.1",
+      "title": "Python type hints and function contracts",
+      "unit": "Type hints, Pydantic and runtime validation",
+      "status": "upcoming",
+      "concepts": [
+        "Python is dynamically typed: values carry types at runtime. Type annotations express the types developers expect, but Python normally does not enforce them when assigning variables or calling a function. A static checker can identify likely mismatches before running code.",
+        "Write quantity: int = 3 and def total(quantity: int, price_minor: int) -> int. The colon describes a parameter or variable; the arrow describes a return type. Use integer minor currency units, meaningful names and runtime guards for exact amounts."
+      ],
+      "example": "Three movie tickets at ₹500 each cost ₹1,500, or 150000 paise. An annotation alone does not stop a caller passing '3'.",
+      "check": [
+        "Do type hints enforce types at runtime?",
+        "No; normal Python calls do not enforce annotations. A validator or explicit check is needed."
+      ],
+      "interview": [
+        "Why annotate functions?",
+        "Make contracts visible, improve completion and static analysis, and communicate intended behavior."
+      ],
+      "tasks": [
+        "Write total_minor(quantity: int, unit_price_minor: int) -> int."
+      ],
+      "detail": {
+        "diagram": [
+          "Write an annotated function",
+          "Static checker/editor examines types",
+          "Python invokes function at runtime",
+          "Validate actual external values",
+          "Return deterministic result"
+        ],
+        "walkthrough": [
+          "Annotate the price and quantity as int, return type as int. Normal invocation total(3, 50000) returns 150000 paise.",
+          "Pass a string instead of an integer: Python can repeat a string during multiplication rather than enforce the annotation.",
+          "Type checking identifies misuse before execution; explicit runtime checks reject unsupported types and nonpositive values.",
+          "Use type(value) is int when bool must be rejected, because bool is a subclass of int. Compare accepted and rejected cases."
+        ],
+        "mistake": "Do not mistake type hints for validation. Do not accept floats for exact money amounts or let bool count as a ticket quantity. Avoid adding Any everywhere merely to hide type-checker errors.",
+        "practice_check": "Call total(3, 50000) and total('3', 50000). The first returns 150000, the checked implementation rejects the second."
+      },
+      "code": "def total_minor(quantity: int, unit_price_minor: int) -> int:\n    if type(quantity) is not int or type(unit_price_minor) is not int:\n        raise ValueError(\"Expected integer fields\")\n    if quantity <= 0 or unit_price_minor <= 0:\n        raise ValueError(\"Expected positive values\")\n    return quantity * unit_price_minor\n\nfor quantity in (3, \"3\", True, -1):\n    try:\n        print(repr(quantity), \"=>\", total_minor(quantity, 50000))\n    except ValueError:\n        print(repr(quantity), \"=> rejected\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Python is dynamically typed: values carry types at runtime. Type annotations express the types developers expect, but Python normally does not enforce them when assigning variables or calling a function. A static checker can identify likely mismatches before running code.",
+        "Write quantity: int = 3 and def total(quantity: int, price_minor: int) -> int. The colon describes a parameter or variable; the arrow describes a return type. Use integer minor currency units, meaningful names and runtime guards for exact amounts."
+      ],
+      "why": "As a React/TypeScript developer, you already use function contracts. An FDE uses Python annotations to communicate the expected inputs and outputs of model adapters, services and repositories. Customer JSON and model-generated inputs must still be checked at runtime.",
+      "diagram": [
+        "Write an annotated function",
+        "Static checker/editor examines types",
+        "Python invokes function at runtime",
+        "Validate actual external values",
+        "Return deterministic result"
+      ],
+      "comparison": {
+        "title": "TypeScript versus Python",
+        "headers": [
+          "TypeScript",
+          "Python",
+          "Meaning"
+        ],
+        "rows": [
+          [
+            "let qty: number = 3",
+            "qty: int = 3",
+            "Variable annotation"
+          ],
+          [
+            "function total(qty: number): number",
+            "def total(qty: int) -> int",
+            "Function contract"
+          ],
+          [
+            "string",
+            "str",
+            "Text"
+          ],
+          [
+            "boolean",
+            "bool",
+            "Boolean"
+          ],
+          [
+            "number",
+            "int / float",
+            "Numbers"
+          ],
+          [
+            "void",
+            "None return annotation",
+            "No meaningful return"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Annotations are not a runtime gate",
+          "text": "Compare the unguarded result with the intended contract. The following string repetition is valid Python, but violates the declared return type.",
+          "files": [
+            {
+              "name": "hints.py",
+              "code": "def total(quantity: int, price: int) -> int:\n    return quantity * price\n\nprint(total(3, 500))\nprint(total(\"3\", 2))\n"
+            }
+          ],
+          "output": "1500\n33"
+        },
+        {
+          "title": "Validate exact inputs at a service boundary",
+          "text": "Use explicit type and range checks for a small deterministic function. In later sections Pydantic will validate larger schemas.",
+          "files": [
+            {
+              "name": "checked.py",
+              "code": "def total_minor(quantity: int, unit_price_minor: int) -> int:\n    if type(quantity) is not int or type(unit_price_minor) is not int:\n        raise ValueError(\"Expected integer fields\")\n    if quantity <= 0 or unit_price_minor <= 0:\n        raise ValueError(\"Expected positive values\")\n    return quantity * unit_price_minor\n\nprint(total_minor(3, 50000))\n"
+            }
+          ],
+          "output": "150000"
+        },
+        {
+          "title": "Static checker versus runtime",
+          "text": "TypeScript's tsc --noEmit is analogous to optional Python tools such as mypy or Pyright. A checker can flag total('3', 2) before running it. Installing a checker is optional for the tutor; annotations alone do not create checks."
+        },
+        {
+          "title": "FDE boundary rule",
+          "text": "Expected types are documented at method boundaries. Validate unknown external inputs before exact calculations, persistence or tool execution. Check the business rule and authorization separately from type correctness."
+        }
+      ],
+      "interviews": [
+        [
+          "Do type hints enforce types at runtime?",
+          "No; normal Python calls do not enforce annotations. A validator or explicit check is needed."
+        ],
+        [
+          "Why annotate functions?",
+          "Make contracts visible, improve completion and static analysis, and communicate intended behavior."
+        ],
+        [
+          "What does -> int mean?",
+          "The declared return type is int."
+        ],
+        [
+          "How does Python typing compare to TypeScript?",
+          "Both allow static checking, but external data requires runtime validation in each ecosystem."
+        ],
+        [
+          "Why check bool separately from int?",
+          "bool subclasses int in Python; True behaves as 1 but is not a valid ticket count."
+        ],
+        [
+          "Why use integer paise?",
+          "Exact integer arithmetic avoids floating-point representation issues for stored currency amounts."
+        ]
+      ],
+      "assignment": [
+        "Write total_minor(quantity: int, unit_price_minor: int) -> int.",
+        "Reject strings, booleans, negative or zero inputs.",
+        "Test quantity 3 at 50000, quantity '3', True, and -1.",
+        "Explain why a type hint is a developer contract rather than a customer input validator."
+      ],
+      "assignment_answer": "150000 paise for valid data. Invalid type or nonpositive inputs raise ValueError. A static checker can help find invalid calls before runtime.",
+      "quiz": [
+        [
+          "Does Python enforce int annotations automatically?",
+          [
+            "Yes always",
+            "No",
+            "Only on Mac",
+            "Only during import"
+          ],
+          1,
+          "Annotations express intent, not an automatic runtime gate."
+        ],
+        [
+          "What does -> int describe?",
+          [
+            "Database column",
+            "Argument name",
+            "Expected return type",
+            "Package name"
+          ],
+          2,
+          "The arrow annotates the function return."
+        ],
+        [
+          "What does total('3', 2) do in the unguarded example?",
+          [
+            "Raises automatically",
+            "Returns 6",
+            "Returns '33'",
+            "Returns None"
+          ],
+          2,
+          "str * int repeats the string."
+        ],
+        [
+          "Which input should be rejected as a ticket quantity?",
+          [
+            "3",
+            "2",
+            "True",
+            "1"
+          ],
+          2,
+          "Boolean is not semantically a quantity."
+        ],
+        [
+          "Three tickets at 50000 paise cost?",
+          [
+            "150000 paise",
+            "1500 paise",
+            "50000 paise",
+            "150000 rupees"
+          ],
+          0,
+          "Integer multiplication preserves exact minor units."
+        ]
+      ],
+      "lab": "type-contract",
+      "expected_code_output": "3 => 150000\n'3' => rejected\nTrue => rejected\n-1 => rejected"
+    }
+  },
+  "1/5.11.2": {
+    "section": {
+      "id": "1/5.11.2",
+      "number": "5.11.2",
+      "title": "Collections, unions, Optional, Literal and TypedDict",
+      "unit": "Type hints, Pydantic and runtime validation",
+      "status": "upcoming",
+      "concepts": [
+        "Use list[str], dict[str, int], tuple[int, str], set[str] to describe container members. Python 3.11 supports union syntax T | U; str | None means a string or None. Optional[str] expresses the same type, not whether a field may be omitted.",
+        "Literal restricts an expected value to a finite set at static-check time. TypedDict documents expected dictionary keys and types, including NotRequired keys. These annotations are not runtime validation."
+      ],
+      "example": "A ticket can require cause even if its value is null; notes can be absent. Allowed statuses are open, in_progress or resolved.",
+      "check": [
+        "What is list[str]?",
+        "A type annotation for a list expected to contain strings."
+      ],
+      "interview": [
+        "What is str | None?",
+        "A nullable union: either str or None."
+      ],
+      "tasks": [
+        "Create TicketData TypedDict with id:int, status Literal, cause:str|None, notes:NotRequired[str]."
+      ],
+      "detail": {
+        "diagram": [
+          "Define collection member types",
+          "Declare required and nullable fields",
+          "Narrow union with a check",
+          "Use known keys safely",
+          "Validate actual external data"
+        ],
+        "walkthrough": [
+          "Choose list[str] for tags and dict[str, int] for counts. Type hints help detect accidental mixed values.",
+          "Declare cause: str | None for a required but nullable cause. A default such as cause: str | None = None permits omission in a function/model as applicable.",
+          "Use if cause is None to narrow the union before invoking string methods.",
+          "Use TypedDict with NotRequired for omittable keys; external dicts still need runtime validation."
+        ],
+        "mistake": "Do not equate Optional with omittable. A variable annotated list[int] may still contain strings at runtime. Do not call .upper() on a possibly None value without checking.",
+        "practice_check": "Define a TypedDict with ticket_id, status, cause (nullable required), and optional notes. Show a null cause is different from an omitted cause."
+      },
+      "code": "from typing import Literal, NotRequired, TypedDict\nclass TicketData(TypedDict):\n    id: int\n    status: Literal[\"open\", \"resolved\"]\n    cause: str | None\n    notes: NotRequired[str]\n\ndef description(ticket: TicketData) -> str:\n    cause = ticket[\"cause\"]\n    return \"Unknown\" if cause is None else cause.upper()\n\nticket: TicketData = {\"id\":101, \"status\":\"open\", \"cause\":None}\nprint(description(ticket))\nprint(\"Required nullable cause:\", \"cause\" in ticket)\nprint(\"Optional notes present:\", \"notes\" in ticket)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Use list[str], dict[str, int], tuple[int, str], set[str] to describe container members. Python 3.11 supports union syntax T | U; str | None means a string or None. Optional[str] expresses the same type, not whether a field may be omitted.",
+        "Literal restricts an expected value to a finite set at static-check time. TypedDict documents expected dictionary keys and types, including NotRequired keys. These annotations are not runtime validation."
+      ],
+      "why": "An FDE works with typed tickets, API responses, extracted invoice lines and model outputs. Precise optionality reduces missing-data bugs and communicates the difference between a missing field and an explicitly null value.",
+      "diagram": [
+        "Define collection member types",
+        "Declare required and nullable fields",
+        "Narrow union with a check",
+        "Use known keys safely",
+        "Validate actual external data"
+      ],
+      "comparison": {
+        "title": "Collection and optionality bridge",
+        "headers": [
+          "TypeScript",
+          "Python",
+          "Meaning"
+        ],
+        "rows": [
+          [
+            "string[]",
+            "list[str]",
+            "List"
+          ],
+          [
+            "Record<string, number>",
+            "dict[str, int]",
+            "Mapping"
+          ],
+          [
+            "[number, string]",
+            "tuple[int, str]",
+            "Fixed tuple"
+          ],
+          [
+            "string | null",
+            "str | None",
+            "Nullable value"
+          ],
+          [
+            "'open' | 'resolved'",
+            "Literal['open','resolved']",
+            "Finite choices"
+          ],
+          [
+            "notes?: string",
+            "NotRequired[str] in TypedDict",
+            "Omittable key"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Container annotations",
+          "text": "Use generics on built-in containers for Python 3.11+.",
+          "files": [
+            {
+              "name": "collections_demo.py",
+              "code": "tags: list[str] = [\"payment\", \"urgent\"]\ncounts: dict[str, int] = {\"high\": 2, \"low\": 5}\nticket: tuple[int, str] = (101, \"open\")\nprint(tags[0], counts[\"high\"], ticket)\n"
+            }
+          ],
+          "output": "payment 2 (101, 'open')"
+        },
+        {
+          "title": "Union type narrowing",
+          "text": "Check None before treating a nullable value as text.",
+          "files": [
+            {
+              "name": "nullable.py",
+              "code": "def describe_cause(cause: str | None) -> str:\n    return \"Unknown\" if cause is None else cause.upper()\n\nprint(describe_cause(None))\nprint(describe_cause(\"network\"))\n"
+            }
+          ],
+          "output": "Unknown\nNETWORK"
+        },
+        {
+          "title": "TypedDict and Literal",
+          "text": "NotRequired means the key can be absent. Cause is still required but may contain None. The TypedDict constructor returns an ordinary dict.",
+          "files": [
+            {
+              "name": "ticket_data.py",
+              "code": "from typing import Literal, NotRequired, TypedDict\n\nclass TicketData(TypedDict):\n    id: int\n    status: Literal[\"open\", \"resolved\"]\n    cause: str | None\n    notes: NotRequired[str]\n\nticket: TicketData = {\"id\": 101, \"status\": \"open\", \"cause\": None}\nprint(\"cause\" in ticket, \"notes\" in ticket)\n"
+            }
+          ],
+          "output": "True False"
+        },
+        {
+          "title": "The missing versus null dry run",
+          "text": "A missing customer cause can mean incomplete input; null can mean a known field has no identified cause. Keep the distinction when parsing, validating and serializing model results."
+        }
+      ],
+      "interviews": [
+        [
+          "What is list[str]?",
+          "A type annotation for a list expected to contain strings."
+        ],
+        [
+          "What is str | None?",
+          "A nullable union: either str or None."
+        ],
+        [
+          "Does Optional[str] imply a default?",
+          "No; it allows None as a value."
+        ],
+        [
+          "What is TypedDict?",
+          "A static dictionary shape contract with named keys and types."
+        ],
+        [
+          "What is Literal used for?",
+          "Finite sets of allowed values in a type contract."
+        ],
+        [
+          "How do you narrow a union?",
+          "Check a condition such as value is None or isinstance before type-specific operations."
+        ]
+      ],
+      "assignment": [
+        "Create TicketData TypedDict with id:int, status Literal, cause:str|None, notes:NotRequired[str].",
+        "Write describe_cause that safely handles None.",
+        "Create one record with null cause and one with missing cause; detect missing required key.",
+        "Explain why Pydantic can enforce this contract whereas TypedDict alone cannot."
+      ],
+      "assignment_answer": "Required cause with None is valid by the intended contract; missing cause is invalid. 'Unknown' printed for None. TypedDict itself does not reject wrong dictionaries.",
+      "quiz": [
+        [
+          "Which annotation describes a list of strings?",
+          [
+            "list[str]",
+            "dict[str,int]",
+            "tuple[int,str]",
+            "str | None"
+          ],
+          0,
+          "The inner type describes list elements."
+        ],
+        [
+          "Does str | None automatically make a field omittable?",
+          [
+            "Yes",
+            "No",
+            "Only for API keys",
+            "Only for dataclasses"
+          ],
+          1,
+          "Nullable and omittable are different."
+        ],
+        [
+          "What describes an optional TypedDict key?",
+          [
+            "Literal",
+            "NotRequired",
+            "int",
+            "Any only"
+          ],
+          1,
+          "NotRequired indicates key omission is allowed."
+        ],
+        [
+          "Which check safely narrows str | None?",
+          [
+            "cause.upper() immediately",
+            "cause is None",
+            "Delete cause",
+            "Use eval"
+          ],
+          1,
+          "Handle None before string methods."
+        ],
+        [
+          "Does TypedDict reject invalid shape at runtime?",
+          [
+            "Always",
+            "No, it is a static contract",
+            "Only with list",
+            "Only in JSON"
+          ],
+          1,
+          "Validate external records separately."
+        ]
+      ],
+      "lab": "type-nullable",
+      "expected_code_output": "Unknown\nRequired nullable cause: True\nOptional notes present: False"
+    }
+  },
+  "1/5.11.3": {
+    "section": {
+      "id": "1/5.11.3",
+      "number": "5.11.3",
+      "title": "Dataclasses, Protocols and static type checking",
+      "unit": "Type hints, Pydantic and runtime validation",
+      "status": "upcoming",
+      "concepts": [
+        "A dataclass generates useful methods such as __init__, __repr__ and equality from field annotations. It is a good lightweight domain record. It does not automatically validate annotated field types. default_factory creates a new mutable default for each instance.",
+        "A Protocol describes operations a collaborator should support. Structural typing means a class can satisfy a method contract without explicitly inheriting the Protocol. Static checkers can verify compatible signatures, but even runtime-checkable protocols do not fully validate method signatures."
+      ],
+      "example": "TicketService accepts any compatible classifier. A fake provider returns high for server down; changing one Ticket's tags does not affect another.",
+      "check": [
+        "What does @dataclass generate?",
+        "Constructor, representation, equality and other behavior depending on configuration."
+      ],
+      "interview": [
+        "Does dataclass validate the annotated types?",
+        "Not by default."
+      ],
+      "tasks": [
+        "Implement Ticket dataclass with id, title and tags list default_factory."
+      ],
+      "detail": {
+        "diagram": [
+          "Declare domain dataclass",
+          "Define provider Protocol",
+          "Inject compatible implementation",
+          "Use domain service",
+          "Run static checks and unit tests"
+        ],
+        "walkthrough": [
+          "Create Ticket with id, title, and tags using field(default_factory=list). Verify that tags are not shared.",
+          "Define Classifier Protocol with classify(text: str) -> str. A fake classifier implements that signature.",
+          "Inject the classifier into a service and assert the response without network calls.",
+          "Use static tools to catch a wrong method signature; use runtime validation for returned values."
+        ],
+        "mistake": "Do not assume dataclass annotations enforce types. Avoid shared mutable defaults. A Protocol is not a substitute for checking a model's actual output.",
+        "practice_check": "Create two Ticket objects, append urgent to the first only, then classify with the fake provider and check output."
+      },
+      "code": "from dataclasses import dataclass, field\nfrom typing import Protocol\n\n@dataclass\nclass Ticket:\n    id: int\n    title: str\n    tags: list[str] = field(default_factory=list)\n\nclass Classifier(Protocol):\n    def classify(self, text: str) -> str: ...\n\nclass FakeClassifier:\n    def classify(self, text: str) -> str:\n        return \"high\" if \"server down\" in text.lower() else \"low\"\n\ndef prioritize(ticket: Ticket, provider: Classifier) -> str:\n    return provider.classify(ticket.title)\n\na, b = Ticket(1, \"Server down\"), Ticket(2, \"Profile\")\na.tags.append(\"urgent\")\nprint(a.tags, b.tags)\nprint(prioritize(a, FakeClassifier()))\n"
+    },
+    "teaching": {
+      "intro": [
+        "A dataclass generates useful methods such as __init__, __repr__ and equality from field annotations. It is a good lightweight domain record. It does not automatically validate annotated field types. default_factory creates a new mutable default for each instance.",
+        "A Protocol describes operations a collaborator should support. Structural typing means a class can satisfy a method contract without explicitly inheriting the Protocol. Static checkers can verify compatible signatures, but even runtime-checkable protocols do not fully validate method signatures."
+      ],
+      "why": "An FDE can keep a Ticket domain object separate from a network or LLM adapter. Inject a fake classifier for tests and substitute an Ollama adapter later. Your 8 GB MacBook can run the fake version without an AI model.",
+      "diagram": [
+        "Declare domain dataclass",
+        "Define provider Protocol",
+        "Inject compatible implementation",
+        "Use domain service",
+        "Run static checks and unit tests"
+      ],
+      "comparison": {
+        "title": "TypeScript versus Python domain contracts",
+        "headers": [
+          "TypeScript",
+          "Python",
+          "Purpose"
+        ],
+        "rows": [
+          [
+            "interface Ticket",
+            "@dataclass class Ticket",
+            "Structured domain object (not identical runtime behavior)"
+          ],
+          [
+            "interface Classifier",
+            "Protocol",
+            "Behavior contract"
+          ],
+          [
+            "new Array() per instance",
+            "field(default_factory=list)",
+            "Independent defaults"
+          ],
+          [
+            "tsc --noEmit",
+            "mypy / Pyright (optional)",
+            "Static checking"
+          ],
+          [
+            "Zod",
+            "Pydantic",
+            "Runtime validation"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Represent domain data",
+          "text": "Dataclasses reduce repetitive class boilerplate. The annotation is not a validation rule.",
+          "files": [
+            {
+              "name": "domain.py",
+              "code": "from dataclasses import dataclass, field\n@dataclass\nclass Ticket:\n    id: int\n    title: str\n    tags: list[str] = field(default_factory=list)\n\na, b = Ticket(1, \"Server down\"), Ticket(2, \"Profile\")\na.tags.append(\"urgent\")\nprint(a.tags, b.tags)\n"
+            }
+          ],
+          "output": "['urgent'] []"
+        },
+        {
+          "title": "Describe the adapter's interface",
+          "text": "A structurally compatible class need not inherit the Protocol. Static checkers examine method contracts; actual labels still need validation.",
+          "files": [
+            {
+              "name": "adapter.py",
+              "code": "from typing import Protocol\n\nclass Classifier(Protocol):\n    def classify(self, text: str) -> str: ...\n\nclass FakeClassifier:\n    def classify(self, text: str) -> str:\n        return \"high\" if \"server down\" in text.lower() else \"low\"\n\ndef prioritize(text: str, provider: Classifier) -> str:\n    return provider.classify(text)\n\nprint(prioritize(\"Server down\", FakeClassifier()))\n"
+            }
+          ],
+          "output": "high"
+        },
+        {
+          "title": "Static checking workflow",
+          "text": "Optional local exercises: pip install mypy, then python -m mypy domain.py adapter.py in a separate practice environment. A type checker can reject a wrong method return annotation or incorrect call. No extra tool is mandatory for this lesson."
+        },
+        {
+          "title": "Design for independent tests",
+          "text": "Inject provider into service; treat its response as untrusted if it crosses a runtime boundary. A valid type str does not imply a valid priority label."
+        }
+      ],
+      "interviews": [
+        [
+          "What does @dataclass generate?",
+          "Constructor, representation, equality and other behavior depending on configuration."
+        ],
+        [
+          "Does dataclass validate the annotated types?",
+          "Not by default."
+        ],
+        [
+          "Why use default_factory?",
+          "Create independent mutable defaults for each new object."
+        ],
+        [
+          "What is Protocol?",
+          "A structural type contract describing expected operations."
+        ],
+        [
+          "How is Protocol useful for FDE integrations?",
+          "Inject compatible fake, local or enterprise providers without coupling business logic to one implementation."
+        ],
+        [
+          "What do mypy/Pyright do?",
+          "Analyze annotated source code statically; they do not validate external runtime data."
+        ]
+      ],
+      "assignment": [
+        "Implement Ticket dataclass with id, title and tags list default_factory.",
+        "Instantiate two tickets and prove their tags are independent.",
+        "Define Classifier Protocol and FakeClassifier.",
+        "Inject FakeClassifier into a TicketService and test high/low classifications.",
+        "Explain why a provider returning an unknown priority must still be checked."
+      ],
+      "assignment_answer": "First ticket tags ['urgent'], second []; fake classifier returns high for Server down. No LLM; contract documents the adapter interface.",
+      "quiz": [
+        [
+          "What does dataclass do?",
+          [
+            "Trains a model",
+            "Generates class boilerplate",
+            "Enforces all hints",
+            "Starts API"
+          ],
+          1,
+          "It generates methods like __init__."
+        ],
+        [
+          "Why use default_factory=list?",
+          [
+            "Shared list",
+            "Unique list per instance",
+            "Read JSON",
+            "Disable typing"
+          ],
+          1,
+          "Each new instance gets a fresh list."
+        ],
+        [
+          "What does a Protocol describe?",
+          [
+            "A network port",
+            "Expected operations/signatures",
+            "A database table",
+            "A PDF"
+          ],
+          1,
+          "Structural typing describes behavior."
+        ],
+        [
+          "Does a Protocol guarantee a real provider returns a valid business label?",
+          [
+            "Yes",
+            "No",
+            "Only for high",
+            "Always with AI"
+          ],
+          1,
+          "Actual runtime result must be validated."
+        ],
+        [
+          "Which is a static checker?",
+          [
+            "SQLite",
+            "Uvicorn",
+            "mypy",
+            "json"
+          ],
+          2,
+          "mypy analyzes type annotations."
+        ]
+      ],
+      "lab": "type-dataclass",
+      "expected_code_output": "['urgent'] []\nhigh"
+    }
+  },
+  "1/5.11.4": {
+    "section": {
+      "id": "1/5.11.4",
+      "number": "5.11.4",
+      "title": "Pydantic BaseModel and runtime validation",
+      "unit": "Type hints, Pydantic and runtime validation",
+      "status": "upcoming",
+      "concepts": [
+        "Pydantic v2 builds runtime data models from Python annotations. BaseModel checks input against declared fields, converts compatible inputs by default, raises ValidationError on invalid input and produces structured Python objects. This is analogous to validating unknown JavaScript data with Zod rather than trusting a TypeScript interface.",
+        "Construct TicketCreate(title=..., quantity=...) or call TicketCreate.model_validate(payload). model_validate_json parses JSON and validates in one operation. Field constraints and configuration determine which inputs are accepted. A type-valid model still requires authorization and business rules."
+      ],
+      "example": "An API accepts title='Server down', quantity='3'. Lax Pydantic turns quantity into 3. Invalid quantity 'abc' produces a validation error; no business operation occurs.",
+      "check": [
+        "What is BaseModel?",
+        "A Pydantic class for runtime parsing/validation and serialization of structured data."
+      ],
+      "interview": [
+        "What is ValidationError?",
+        "Structured error containing details of failed validation."
+      ],
+      "tasks": [
+        "Define TicketCreate with title:str and quantity:int."
+      ],
+      "detail": {
+        "diagram": [
+          "Receive untrusted payload",
+          "Parse keys and values",
+          "Apply model field types",
+          "Accept or raise ValidationError",
+          "Pass validated object to service"
+        ],
+        "walkthrough": [
+          "Define a BaseModel with title: str and quantity: int.",
+          "Pass quantity='3'; default Pydantic v2 validation can coerce the numeric string into int.",
+          "Pass 'abc' or omit quantity; ValidationError contains field location and error type.",
+          "Use model_validate_json for a JSON string and model_dump for a Python dictionary. Keep raw input out of unsafe logs."
+        ],
+        "mistake": "Do not assume validation is strict by default; coercion is often useful but undesirable for exact or security-sensitive fields. Do not return raw customer values in error messages or logs indiscriminately.",
+        "practice_check": "Validate quantity='3', quantity='abc', and missing quantity. Observe int, error integer parsing, and missing error."
+      },
+      "code": "from pydantic import BaseModel, ValidationError\nclass TicketCreate(BaseModel):\n    title: str\n    quantity: int\n\nfor payload in ({\"title\":\"Server down\",\"quantity\":\"3\"},\n                {\"title\":\"Server down\",\"quantity\":\"abc\"},\n                {\"title\":\"Server down\"}):\n    try:\n        ticket = TicketCreate.model_validate(payload)\n        print(ticket.quantity, type(ticket.quantity).__name__)\n    except ValidationError as error:\n        print(error.errors()[0][\"loc\"], error.errors()[0][\"type\"])\n"
+    },
+    "teaching": {
+      "intro": [
+        "Pydantic v2 builds runtime data models from Python annotations. BaseModel checks input against declared fields, converts compatible inputs by default, raises ValidationError on invalid input and produces structured Python objects. This is analogous to validating unknown JavaScript data with Zod rather than trusting a TypeScript interface.",
+        "Construct TicketCreate(title=..., quantity=...) or call TicketCreate.model_validate(payload). model_validate_json parses JSON and validates in one operation. Field constraints and configuration determine which inputs are accepted. A type-valid model still requires authorization and business rules."
+      ],
+      "why": "AI applications receive untrusted inputs from React, webhooks, CSV/JSON, LLM tool calls and external APIs. Pydantic provides predictable validation errors at service boundaries and stable contracts for customer integrations.",
+      "diagram": [
+        "Receive untrusted payload",
+        "Parse keys and values",
+        "Apply model field types",
+        "Accept or raise ValidationError",
+        "Pass validated object to service"
+      ],
+      "comparison": {
+        "title": "Static versus runtime schema",
+        "headers": [
+          "Concern",
+          "TypeScript + validation",
+          "Python + Pydantic"
+        ],
+        "rows": [
+          [
+            "Compile-time contract",
+            "interface / type",
+            "Type hints"
+          ],
+          [
+            "Runtime parsing",
+            "Zod schema.parse",
+            "BaseModel.model_validate"
+          ],
+          [
+            "Handle raw JSON",
+            "JSON.parse plus schema",
+            "model_validate_json"
+          ],
+          [
+            "Structured errors",
+            "ZodError",
+            "ValidationError"
+          ],
+          [
+            "Serialize",
+            "JSON.stringify / object",
+            "model_dump / model_dump_json"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Create the first Pydantic model",
+          "text": "The academy uses Pydantic v2. In a separate project install python -m pip install 'pydantic>=2,<3'. No paid API or model is needed.",
+          "files": [
+            {
+              "name": "model.py",
+              "code": "from pydantic import BaseModel\nclass TicketCreate(BaseModel):\n    title: str\n    quantity: int\n\nticket = TicketCreate.model_validate({\"title\":\"Server down\",\"quantity\":\"3\"})\nprint(ticket.quantity, type(ticket.quantity).__name__)\n"
+            }
+          ],
+          "output": "3 int"
+        },
+        {
+          "title": "Observe validation errors",
+          "text": "Catch ValidationError, and show only useful field location and machine-readable type in diagnostic output.",
+          "files": [
+            {
+              "name": "errors.py",
+              "code": "from pydantic import BaseModel, ValidationError\nclass TicketCreate(BaseModel):\n    title: str\n    quantity: int\n\nfor payload in ({\"title\":\"Server down\",\"quantity\":\"abc\"}, {\"title\":\"Server down\"}):\n    try:\n        TicketCreate.model_validate(payload)\n    except ValidationError as error:\n        print(error.errors()[0][\"loc\"], error.errors()[0][\"type\"])\n"
+            }
+          ],
+          "output": "('quantity',) int_parsing\n('quantity',) missing"
+        },
+        {
+          "title": "Parse JSON and serialize",
+          "text": "Use Pydantic's v2 methods, not legacy parse_obj or dict APIs in new code.",
+          "files": [
+            {
+              "name": "json_model.py",
+              "code": "from pydantic import BaseModel\nclass TicketCreate(BaseModel):\n    title: str\n    quantity: int\n\nmodel = TicketCreate.model_validate_json('{\"title\":\"Server down\",\"quantity\":3}')\nprint(model.model_dump())\n"
+            }
+          ],
+          "output": "{'title': 'Server down', 'quantity': 3}"
+        },
+        {
+          "title": "Runtime validation is one boundary",
+          "text": "A payload may be structurally valid but refer to another tenant's ticket or exceed a customer's permission. Validate input, authorize, apply business rules, and only then persist or call tools."
+        }
+      ],
+      "interviews": [
+        [
+          "What is BaseModel?",
+          "A Pydantic class for runtime parsing/validation and serialization of structured data."
+        ],
+        [
+          "What is ValidationError?",
+          "Structured error containing details of failed validation."
+        ],
+        [
+          "Does Pydantic convert strings to integers by default?",
+          "It can coerce compatible values, such as '3' to 3, according to validation rules."
+        ],
+        [
+          "What is model_validate?",
+          "Validate an object against a model and get a model instance."
+        ],
+        [
+          "What is model_validate_json?",
+          "Parse and validate JSON against a model."
+        ],
+        [
+          "Does validation authorize the customer?",
+          "No. Authorization and business rules are separate."
+        ]
+      ],
+      "assignment": [
+        "Define TicketCreate with title:str and quantity:int.",
+        "Validate a dict with quantity='3', then print its type.",
+        "Try quantity='abc' and missing quantity; report safe error locations/types.",
+        "Use model_validate_json, then model_dump to inspect the normalized object."
+      ],
+      "assignment_answer": "Valid input yields quantity 3 (int). Invalid string yields int_parsing, missing quantity yields missing. model_dump returns a dict.",
+      "quiz": [
+        [
+          "Which class implements runtime model validation?",
+          [
+            "TypedDict",
+            "BaseModel",
+            "Protocol",
+            "dataclass only"
+          ],
+          1,
+          "Pydantic BaseModel validates input."
+        ],
+        [
+          "In default lax Pydantic validation, quantity='3' usually becomes?",
+          [
+            "None",
+            "String only",
+            "Integer 3",
+            "Rejection always"
+          ],
+          2,
+          "Compatible numeric strings can be coerced."
+        ],
+        [
+          "Which exception indicates invalid model input?",
+          [
+            "RuntimeWarning",
+            "ValidationError",
+            "StopIteration",
+            "ImportError"
+          ],
+          1,
+          "It contains structured validation details."
+        ],
+        [
+          "Which v2 method parses and validates a JSON string?",
+          [
+            "model_dump",
+            "model_validate_json",
+            "eval",
+            "json.dump"
+          ],
+          1,
+          "model_validate_json handles JSON input."
+        ],
+        [
+          "Does BaseModel validate authorization?",
+          [
+            "Yes always",
+            "Only if field is int",
+            "No",
+            "Only FastAPI"
+          ],
+          2,
+          "Authorization must check the actor and resource separately."
+        ]
+      ],
+      "lab": "type-pydantic",
+      "expected_code_output": "3 int\n('quantity',) int_parsing\n('quantity',) missing"
+    }
+  },
+  "1/5.11.5": {
+    "section": {
+      "id": "1/5.11.5",
+      "number": "5.11.5",
+      "title": "Strict types, Field constraints and custom validators",
+      "unit": "Type hints, Pydantic and runtime validation",
+      "status": "upcoming",
+      "concepts": [
+        "Pydantic v2 distinguishes type coercion from strict validation. ConfigDict(strict=True, extra='forbid') makes a model less permissive and rejects unknown fields. Field describes constraints such as gt, ge, le, min_length and max_length.",
+        "@field_validator checks or normalizes one field; @model_validator(mode='after') checks relationships between fields. Raise ValueError on invalid input and return the validated/transformed value or model. Validation is not a database transaction or authorization."
+      ],
+      "example": "Three tickets at 50000 paise should have total_minor 150000. A valid integer amount of 149999 is structurally valid but violates the cross-field rule.",
+      "check": [
+        "What does strict=True do?",
+        "Reduces type coercion; for strict integer inputs, reject strings and booleans."
+      ],
+      "interview": [
+        "What is extra='forbid'?",
+        "Reject undeclared input fields rather than silently ignoring them."
+      ],
+      "tasks": [
+        "Create Booking model using ConfigDict(strict=True, extra='forbid'), quantity in 1..10 and positive unit price."
+      ],
+      "detail": {
+        "diagram": [
+          "Receive booking request",
+          "Validate strict types",
+          "Check field ranges",
+          "Apply field normalization",
+          "Validate cross-field rule",
+          "Accept or reject"
+        ],
+        "walkthrough": [
+          "Use quantity: int = Field(ge=1, le=10) and price_minor: int = Field(gt=0). Reject numeric strings and booleans for strict integer fields.",
+          "Use Literal and extra='forbid' to reject unsupported status or invented fields.",
+          "Normalize a ticket title using field_validator(mode='before') only for strings, then let constraints run.",
+          "Use model_validator(mode='after') to check quantity × price equals supplied_total_minor. Compute authoritative totals outside AI."
+        ],
+        "mistake": "Do not confuse coercion with strictness, apply normalization after a constraint when it must occur before, or trust a model's total just because it is an integer. Strict mode rules vary by input/type; this example uses Python objects and strict integers.",
+        "practice_check": "Validate a valid booking, string quantity, zero quantity and incorrect supplied amount. Only the valid case succeeds."
+      },
+      "code": "from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator\nclass Booking(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n    quantity: int = Field(ge=1, le=10)\n    unit_price_minor: int = Field(gt=0)\n    total_minor: int = Field(gt=0)\n    @model_validator(mode=\"after\")\n    def reconcile(self):\n        if self.total_minor != self.quantity * self.unit_price_minor:\n            raise ValueError(\"Total mismatch\")\n        return self\n\nfor q, total in [(3,150000), (\"3\",150000), (0,150000), (3,149999)]:\n    try:\n        Booking(quantity=q, unit_price_minor=50000, total_minor=total)\n        print(\"accepted\", repr(q), total)\n    except ValidationError as exc:\n        print(\"rejected\", repr(q), exc.errors()[0][\"type\"])\n"
+    },
+    "teaching": {
+      "intro": [
+        "Pydantic v2 distinguishes type coercion from strict validation. ConfigDict(strict=True, extra='forbid') makes a model less permissive and rejects unknown fields. Field describes constraints such as gt, ge, le, min_length and max_length.",
+        "@field_validator checks or normalizes one field; @model_validator(mode='after') checks relationships between fields. Raise ValueError on invalid input and return the validated/transformed value or model. Validation is not a database transaction or authorization."
+      ],
+      "why": "FDEs must prevent invalid quantities, unsupported statuses, unsafe amounts and inconsistent time windows. A model can suggest a value; the backend enforces type, range and cross-field invariants before calling a tool or changing the customer's records.",
+      "diagram": [
+        "Receive booking request",
+        "Validate strict types",
+        "Check field ranges",
+        "Apply field normalization",
+        "Validate cross-field rule",
+        "Accept or reject"
+      ],
+      "comparison": {
+        "title": "Constraint and validator mapping",
+        "headers": [
+          "Concept",
+          "Example",
+          "Purpose"
+        ],
+        "rows": [
+          [
+            "Strict type",
+            "ConfigDict(strict=True)",
+            "Reject incompatible Python input types"
+          ],
+          [
+            "Range",
+            "Field(ge=1, le=10)",
+            "Enforce numeric bounds"
+          ],
+          [
+            "Length",
+            "Field(min_length=3,max_length=100)",
+            "Enforce text length"
+          ],
+          [
+            "Unknown fields",
+            "extra='forbid'",
+            "Reject unexpected keys"
+          ],
+          [
+            "Field validator",
+            "@field_validator",
+            "Normalize/check a field"
+          ],
+          [
+            "Model validator",
+            "@model_validator",
+            "Check cross-field invariants"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Strict versus lax",
+          "text": "A strict model rejects a Python string for a strict int field instead of coercing it. Boolean is not a valid strict int.",
+          "files": [
+            {
+              "name": "strict.py",
+              "code": "from pydantic import BaseModel, ConfigDict, ValidationError\nclass Quantity(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n    quantity: int\nfor n in [3, \"3\", True]:\n    try:\n        print(Quantity(quantity=n).quantity)\n    except ValidationError:\n        print(\"rejected\", repr(n))\n"
+            }
+          ],
+          "output": "3\nrejected '3'\nrejected True"
+        },
+        {
+          "title": "Normalize title before validating length",
+          "text": "A before validator receives raw data. Return nonstrings unchanged so the declared type can reject them. Strip whitespace before the length constraint.",
+          "files": [
+            {
+              "name": "title.py",
+              "code": "from pydantic import BaseModel, Field, field_validator\nclass Ticket(BaseModel):\n    title: str = Field(min_length=3, max_length=80)\n    @field_validator(\"title\", mode=\"before\")\n    @classmethod\n    def clean_title(cls, value):\n        return value.strip() if isinstance(value, str) else value\nprint(Ticket(title=\"  Server down  \").title)\n"
+            }
+          ],
+          "output": "Server down"
+        },
+        {
+          "title": "Cross-field consistency",
+          "text": "Use model_validator after field validation. This example compares the claimed total to quantity × unit price; in real booking the server must fetch the authorized price.",
+          "files": [
+            {
+              "name": "booking.py",
+              "code": "from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator\nclass Booking(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n    quantity: int = Field(ge=1, le=10)\n    unit_price_minor: int = Field(gt=0)\n    total_minor: int = Field(gt=0)\n    @model_validator(mode=\"after\")\n    def reconcile(self):\n        if self.total_minor != self.quantity * self.unit_price_minor:\n            raise ValueError(\"Total mismatch\")\n        return self\n\nfor q, total in [(3,150000), (\"3\",150000), (0,150000), (3,149999)]:\n    try:\n        Booking(quantity=q, unit_price_minor=50000, total_minor=total)\n        print(\"accepted\", repr(q), total)\n    except ValidationError as exc:\n        print(\"rejected\", repr(q), exc.errors()[0][\"type\"])\n"
+            }
+          ],
+          "output": "accepted 3 150000\nrejected '3' int_type\nrejected 0 greater_than_equal\nrejected 3 value_error"
+        },
+        {
+          "title": "Failure policy",
+          "text": "Expose narrow error codes and field locations, not raw prompts or secrets. Reject unknown actions and validate authorization, inventory and payment state separately."
+        }
+      ],
+      "interviews": [
+        [
+          "What does strict=True do?",
+          "Reduces type coercion; for strict integer inputs, reject strings and booleans."
+        ],
+        [
+          "What is extra='forbid'?",
+          "Reject undeclared input fields rather than silently ignoring them."
+        ],
+        [
+          "What is Field(ge=1,le=10)?",
+          "A constraint requiring a value between 1 and 10 inclusive."
+        ],
+        [
+          "What is a field validator?",
+          "Custom check or normalization of a single field."
+        ],
+        [
+          "What is a model validator?",
+          "A check involving the complete model, such as consistency across fields."
+        ],
+        [
+          "Does validation prove price is authoritative?",
+          "No, read the actual price from trusted inventory and calculate independently."
+        ]
+      ],
+      "assignment": [
+        "Create Booking model using ConfigDict(strict=True, extra='forbid'), quantity in 1..10 and positive unit price.",
+        "Normalize title with field_validator before length checks.",
+        "Validate total consistency using model_validator(mode='after').",
+        "Test valid request, quantity '3', quantity True, quantity 0, incorrect total and extra field.",
+        "Explain why an authoritative price must come from the backend."
+      ],
+      "assignment_answer": "Only structurally valid and internally consistent requests pass. Quantity strings/booleans and zero are rejected; wrong total produces a model-level error.",
+      "quiz": [
+        [
+          "Which config rejects undeclared input fields?",
+          [
+            "extra='forbid'",
+            "extra='ignore'",
+            "strict=False",
+            "model_dump()"
+          ],
+          0,
+          "Forbid rejects extra keys."
+        ],
+        [
+          "What does Field(ge=1,le=10) allow?",
+          [
+            "1 through 10 inclusive",
+            "Any integer",
+            "Only 1",
+            "Only 10"
+          ],
+          0,
+          "ge/le are inclusive bounds."
+        ],
+        [
+          "How should a strict integer field treat '3' in a Python dict?",
+          [
+            "Always convert",
+            "Reject",
+            "Treat as 0",
+            "Use a float"
+          ],
+          1,
+          "Strict integer validation rejects the numeric string."
+        ],
+        [
+          "Which validator checks two related fields?",
+          [
+            "model_validator",
+            "json.dumps",
+            "Protocol",
+            "TypedDict"
+          ],
+          0,
+          "Validate relationships at the model level."
+        ],
+        [
+          "What should own exact ticket pricing?",
+          [
+            "LLM-generated total",
+            "Customer prompt",
+            "Authoritative backend rules and data",
+            "React display alone"
+          ],
+          2,
+          "Compute amounts using verified prices."
+        ]
+      ],
+      "lab": "type-strict",
+      "expected_code_output": "accepted 3 150000\nrejected '3' int_type\nrejected 0 greater_than_equal\nrejected 3 value_error"
+    }
+  },
+  "1/5.11.6": {
+    "section": {
+      "id": "1/5.11.6",
+      "number": "5.11.6",
+      "title": "Nested models, optional fields and serialization",
+      "unit": "Type hints, Pydantic and runtime validation",
+      "status": "upcoming",
+      "concepts": [
+        "Nested Pydantic models describe structured payloads such as an invoice with customer and line items. A collection of nested models ensures each child is validated. A missing field and a nullable field mean different things: in Pydantic v2 cause: str | None is required but accepts None, whereas notes: str | None = None can be omitted.",
+        "model_dump() creates a Python dictionary, model_dump(mode='json') returns JSON-compatible values, and model_dump_json() returns JSON text. Use explicit response schemas for sensitive objects. model_json_schema() generates a JSON Schema useful for API contracts and structured AI output."
+      ],
+      "example": "Invoice INV-101 has two items: 2 × 30000 and 3 × 50000 paise. Deterministic total = 210000 paise. A zero quantity in the second item is rejected at ('items', 1, 'quantity').",
+      "check": [
+        "What are nested models?",
+        "Pydantic models containing other typed models or collections of them."
+      ],
+      "interview": [
+        "What is required nullable?",
+        "A field with type T | None and no default; it must be supplied but can be None."
+      ],
+      "tasks": [
+        "Define InvoiceItem and Invoice schemas with a nonempty list of items."
+      ],
+      "detail": {
+        "diagram": [
+          "Receive nested JSON",
+          "Validate parent",
+          "Validate each child",
+          "Calculate trusted total",
+          "Serialize public fields",
+          "Return structured response"
+        ],
+        "walkthrough": [
+          "Define Item with positive quantity and unit_price_minor, then Invoice with invoice_id and list[Item].",
+          "Use cause: str | None and notes: str | None = None to distinguish required nullable from omittable fields; model_fields_set can track explicit fields.",
+          "Inspect error.errors()[0]['loc'] for nested positions. Calculate invoice total through validated item data.",
+          "Serialize only public fields via a response model and generate JSON Schema. Never rely on frontend filtering for secret protection."
+        ],
+        "mistake": "Never expose an entire private model through API responses. Do not assume nullable means optional; do not hide invalid nested values by dropping them silently. A response schema is not an authorization check.",
+        "practice_check": "Validate the two-item invoice; compute 210000 paise. Change second quantity to zero and report its nested location."
+      },
+      "code": "from pydantic import BaseModel, Field, ValidationError\nclass Item(BaseModel):\n    quantity: int = Field(gt=0, strict=True)\n    unit_price_minor: int = Field(gt=0, strict=True)\nclass Invoice(BaseModel):\n    invoice_id: str\n    items: list[Item] = Field(min_length=1)\npayload = {\"invoice_id\":\"INV-101\",\"items\":[\n    {\"quantity\":2,\"unit_price_minor\":30000},\n    {\"quantity\":3,\"unit_price_minor\":50000}]}\ninvoice = Invoice.model_validate(payload)\nprint(invoice.invoice_id, sum(x.quantity*x.unit_price_minor for x in invoice.items))\npayload[\"items\"][1][\"quantity\"] = 0\ntry:\n    Invoice.model_validate(payload)\nexcept ValidationError as e:\n    print(e.errors()[0][\"loc\"], e.errors()[0][\"type\"])\n"
+    },
+    "teaching": {
+      "intro": [
+        "Nested Pydantic models describe structured payloads such as an invoice with customer and line items. A collection of nested models ensures each child is validated. A missing field and a nullable field mean different things: in Pydantic v2 cause: str | None is required but accepts None, whereas notes: str | None = None can be omitted.",
+        "model_dump() creates a Python dictionary, model_dump(mode='json') returns JSON-compatible values, and model_dump_json() returns JSON text. Use explicit response schemas for sensitive objects. model_json_schema() generates a JSON Schema useful for API contracts and structured AI output."
+      ],
+      "why": "Customer APIs exchange nested booking requests and invoice line items. Validate each record, give precise error locations and avoid leaking internal fields. Keep the input model, domain model and public response intentionally separate.",
+      "diagram": [
+        "Receive nested JSON",
+        "Validate parent",
+        "Validate each child",
+        "Calculate trusted total",
+        "Serialize public fields",
+        "Return structured response"
+      ],
+      "comparison": {
+        "title": "Serialization and shape",
+        "headers": [
+          "Operation",
+          "Result",
+          "When"
+        ],
+        "rows": [
+          [
+            "model_validate",
+            "Model instance",
+            "Python dict input"
+          ],
+          [
+            "model_validate_json",
+            "Model instance",
+            "JSON text"
+          ],
+          [
+            "model_dump()",
+            "Python dict",
+            "Internal processing"
+          ],
+          [
+            "model_dump(mode='json')",
+            "JSON-compatible dict",
+            "HTTP JSON payload"
+          ],
+          [
+            "model_dump_json()",
+            "JSON string",
+            "File or message"
+          ],
+          [
+            "model_json_schema()",
+            "JSON Schema dict",
+            "Tool/API contract"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Nested invoice model",
+          "text": "Every list entry must match InvoiceItem. A nonempty list avoids invoices without lines.",
+          "files": [
+            {
+              "name": "invoice.py",
+              "code": "from pydantic import BaseModel, Field\nclass Item(BaseModel):\n    quantity: int = Field(gt=0, strict=True)\n    unit_price_minor: int = Field(gt=0, strict=True)\nclass Invoice(BaseModel):\n    invoice_id: str\n    items: list[Item] = Field(min_length=1)\ninvoice = Invoice.model_validate({\"invoice_id\":\"INV-101\",\"items\":[\n    {\"quantity\":2,\"unit_price_minor\":30000},\n    {\"quantity\":3,\"unit_price_minor\":50000}]})\nprint(invoice.invoice_id, sum(x.quantity*x.unit_price_minor for x in invoice.items))\n"
+            }
+          ],
+          "output": "INV-101 210000"
+        },
+        {
+          "title": "Missing versus nullable",
+          "text": "Pydantic v2 requires a field with no default, even if None is allowed.",
+          "files": [
+            {
+              "name": "nullable.py",
+              "code": "from pydantic import BaseModel, ValidationError\nclass Ticket(BaseModel):\n    cause: str | None\n    notes: str | None = None\nprint(Ticket(cause=None).model_dump())\ntry:\n    Ticket()\nexcept ValidationError as e:\n    print(e.errors()[0][\"loc\"], e.errors()[0][\"type\"])\n"
+            }
+          ],
+          "output": "{'cause': None, 'notes': None}\n('cause',) missing"
+        },
+        {
+          "title": "Public response and schema generation",
+          "text": "Construct a public-only response rather than exposing internal data or relying on the browser.",
+          "files": [
+            {
+              "name": "public.py",
+              "code": "from pydantic import BaseModel\nclass InvoiceResponse(BaseModel):\n    invoice_id: str\n    total_minor: int\n\nresponse = InvoiceResponse(invoice_id=\"INV-101\", total_minor=210000)\nprint(response.model_dump())\nprint(response.model_dump_json())\nprint(list(InvoiceResponse.model_json_schema()[\"properties\"]))\n"
+            }
+          ],
+          "output": "{'invoice_id': 'INV-101', 'total_minor': 210000}\n{\"invoice_id\":\"INV-101\",\"total_minor\":210000}\n['invoice_id', 'total_minor']"
+        },
+        {
+          "title": "Contract evolution",
+          "text": "Add defaults to genuinely optional fields when preserving compatibility. Required fields, renamed keys and changed semantics can break clients. Use versioned APIs and contract tests; schema output can be generated for TypeScript clients."
+        }
+      ],
+      "interviews": [
+        [
+          "What are nested models?",
+          "Pydantic models containing other typed models or collections of them."
+        ],
+        [
+          "What is required nullable?",
+          "A field with type T | None and no default; it must be supplied but can be None."
+        ],
+        [
+          "What is model_dump()?",
+          "Serialize a model to a Python dictionary."
+        ],
+        [
+          "How is model_dump_json different?",
+          "Return JSON text rather than a Python dictionary."
+        ],
+        [
+          "What is model_json_schema()?",
+          "A machine-readable schema of model fields and constraints."
+        ],
+        [
+          "Why define a separate response model?",
+          "Return only sanctioned public fields and keep internal values out of responses."
+        ]
+      ],
+      "assignment": [
+        "Define InvoiceItem and Invoice schemas with a nonempty list of items.",
+        "Validate two valid line items and compute total_minor using integer arithmetic.",
+        "Test zero quantity in the second item and inspect its nested location.",
+        "Add a required nullable cause and optional notes field in a small Ticket model.",
+        "Define a public InvoiceResponse containing invoice_id and total_minor only."
+      ],
+      "assignment_answer": "INV-101 total_minor 210000. Nested invalid input points to items[1].quantity; missing cause rejected, explicit null accepted. Public response does not contain internal fields.",
+      "quiz": [
+        [
+          "What does list[Item] validate in a BaseModel?",
+          [
+            "Only list length",
+            "Each item against Item model",
+            "Nothing",
+            "Only first item"
+          ],
+          1,
+          "Each child must satisfy its model."
+        ],
+        [
+          "What does cause: str | None with no default mean in Pydantic v2?",
+          [
+            "Optional and missing allowed",
+            "Required but nullable",
+            "Always str",
+            "Always None"
+          ],
+          1,
+          "Nullable does not imply omission."
+        ],
+        [
+          "Which method returns a JSON string?",
+          [
+            "model_dump_json()",
+            "model_dump()",
+            "model_validate()",
+            "model_json_schema()"
+          ],
+          0,
+          "It serializes the model as JSON text."
+        ],
+        [
+          "Which response fields are safe by design?",
+          [
+            "Entire internal settings model",
+            "Raw API keys",
+            "Explicit public response fields",
+            "All database columns"
+          ],
+          2,
+          "Use an explicit response schema."
+        ],
+        [
+          "What is the total of 2×30000 + 3×50000 paise?",
+          [
+            "210000 paise",
+            "2100 paise",
+            "80000 paise",
+            "200000 paise"
+          ],
+          0,
+          "60000 plus 150000 equals 210000."
+        ]
+      ],
+      "lab": "type-nested",
+      "expected_code_output": "INV-101 210000\n('items', 1, 'quantity') greater_than"
+    }
+  },
+  "1/5.11.7": {
+    "section": {
+      "id": "1/5.11.7",
+      "number": "5.11.7",
+      "title": "FastAPI contracts and validating AI outputs",
+      "unit": "Type hints, Pydantic and runtime validation",
+      "status": "upcoming",
+      "concepts": [
+        "FastAPI uses Pydantic models for request parsing and response serialization. If a request body fails validation, the normal FastAPI behavior is HTTP 422 before the route's normal business logic runs. response_model documents and constrains the public response. The service must separately authenticate, authorize and apply business logic.",
+        "LLM structured outputs are proposals, not trustworthy actions. Validate JSON syntax, schema (including enum values and unknown fields), evidence, permissions and authoritative data. If the output fails, reject or route to review rather than inventing a valid-looking result. The demo uses a fake classifier and TestClient, no network or model."
+      ],
+      "example": "Ticket POST receives title Server down. Simulator suggests high, API validates proposal, returns 201 with status open. Empty title yields 422; an unsupported fake model label yields safe 502.",
+      "check": [
+        "Why validate both request and AI output?",
+        "Each is an independent untrusted boundary. A valid request does not guarantee a valid model response."
+      ],
+      "interview": [
+        "What happens when FastAPI rejects a body schema?",
+        "Normally returns HTTP 422 with validation details."
+      ],
+      "tasks": [
+        "Create FastAPI ticket endpoint with request and public response models."
+      ],
+      "detail": {
+        "diagram": [
+          "User requests ticket",
+          "FastAPI validates request",
+          "Authorize actor and resource",
+          "Fake/model adapter proposes JSON",
+          "Validate model output",
+          "Apply deterministic rules / review",
+          "Return public response"
+        ],
+        "walkthrough": [
+          "Define separate TicketCreate and TicketResponse BaseModels. Validate input and use response_model for HTTP return.",
+          "Parse fake AI proposal with model_validate_json; limit priority to Literal['low','medium','high'] and forbid extra fields.",
+          "Reject malformed JSON or unsupported fields; surface a safe 502 for invalid upstream output or explicit review status according to policy.",
+          "Use TestClient to exercise valid 201, invalid 422 and upstream 502; ensure failed validation cannot create a record."
+        ],
+        "mistake": "Do not let schema validation stand in for authorization or model evaluation. Never execute arbitrary generated functions, trust a model-suggested amount, or expose the full raw provider response in an error.",
+        "practice_check": "Create in-memory TestClient checks for valid ticket, invalid input and unsupported AI priority. No actual HTTP listener or AI model needed."
+      },
+      "code": "from typing import Literal\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, ConfigDict, Field, ValidationError\nfrom fastapi.testclient import TestClient\n\nclass TicketCreate(BaseModel):\n    title: str = Field(min_length=3)\n\nclass Proposal(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    priority: Literal[\"low\", \"medium\", \"high\"]\n\nclass TicketResponse(BaseModel):\n    title: str\n    priority: Literal[\"low\", \"medium\", \"high\"]\n    status: Literal[\"open\"]\n\napp = FastAPI()\n@app.post(\"/tickets\", response_model=TicketResponse, status_code=201)\ndef create_ticket(data: TicketCreate):\n    raw = '{\"priority\":\"unknown\"}' if data.title == \"Broken provider\" else '{\"priority\":\"high\"}'\n    try:\n        proposal = Proposal.model_validate_json(raw)\n    except ValidationError:\n        raise HTTPException(502, \"Invalid model output\")\n    return {\"title\":data.title,\"priority\":proposal.priority,\"status\":\"open\"}\n\nwith TestClient(app) as client:\n    for body in [{\"title\":\"Server down\"},{\"title\":\"\"},{\"title\":\"Broken provider\"}]:\n        response = client.post(\"/tickets\", json=body)\n        print(response.status_code, response.json().get(\"priority\", \"-\"))\n"
+    },
+    "teaching": {
+      "intro": [
+        "FastAPI uses Pydantic models for request parsing and response serialization. If a request body fails validation, the normal FastAPI behavior is HTTP 422 before the route's normal business logic runs. response_model documents and constrains the public response. The service must separately authenticate, authorize and apply business logic.",
+        "LLM structured outputs are proposals, not trustworthy actions. Validate JSON syntax, schema (including enum values and unknown fields), evidence, permissions and authoritative data. If the output fails, reject or route to review rather than inventing a valid-looking result. The demo uses a fake classifier and TestClient, no network or model."
+      ],
+      "why": "FDEs ship customer AI workflows with reliable data contracts. A ticket classifier may recommend high priority, but a valid schema does not prove its assessment is correct. Never let model output grant permissions or trigger high-impact actions without policy validation.",
+      "diagram": [
+        "User requests ticket",
+        "FastAPI validates request",
+        "Authorize actor and resource",
+        "Fake/model adapter proposes JSON",
+        "Validate model output",
+        "Apply deterministic rules / review",
+        "Return public response"
+      ],
+      "comparison": {
+        "title": "End-to-end validation gates",
+        "headers": [
+          "Gate",
+          "Examples",
+          "Failure"
+        ],
+        "rows": [
+          [
+            "Request shape",
+            "Required title, length",
+            "422"
+          ],
+          [
+            "Authorization",
+            "Actor can access ticket",
+            "401/403"
+          ],
+          [
+            "Provider output",
+            "JSON, allow-listed priority",
+            "502 or review"
+          ],
+          [
+            "Business rule",
+            "Legal workflow, amount and evidence",
+            "409/422 or review"
+          ],
+          [
+            "Public response",
+            "Declared fields only",
+            "Safe server error if invalid"
+          ],
+          [
+            "Evaluation",
+            "Accuracy, recall, escalation",
+            "Investigate/review"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Build a local FastAPI contract",
+          "text": "This small teaching app is intentionally memory-only and omits real authentication and storage. It uses deterministic fake model outputs, never Ollama or cloud calls. Run the standalone example in your trusted code playground, or save it as main.py and run python -m uvicorn main:app --port 8002.",
+          "files": [
+            {
+              "name": "main.py",
+              "code": "from typing import Literal\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, ConfigDict, Field, ValidationError\nfrom fastapi.testclient import TestClient\n\nclass TicketCreate(BaseModel):\n    title: str = Field(min_length=3)\n\nclass Proposal(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    priority: Literal[\"low\", \"medium\", \"high\"]\n\nclass TicketResponse(BaseModel):\n    title: str\n    priority: Literal[\"low\", \"medium\", \"high\"]\n    status: Literal[\"open\"]\n\napp = FastAPI()\n\n@app.post(\"/tickets\", response_model=TicketResponse, status_code=201)\ndef create_ticket(data: TicketCreate):\n    raw = '{\"priority\":\"unknown\"}' if data.title == \"Broken provider\" else '{\"priority\":\"high\"}'\n    try:\n        proposal = Proposal.model_validate_json(raw)\n    except ValidationError:\n        raise HTTPException(502, \"Invalid model output\")\n    return {\"title\": data.title, \"priority\": proposal.priority, \"status\":\"open\"}\n\nif __name__ == \"__main__\":\n    with TestClient(app) as client:\n        for body in [{\"title\":\"Server down\"},{\"title\":\"\"},{\"title\":\"Broken provider\"}]:\n            response = client.post(\"/tickets\", json=body)\n            print(response.status_code, response.json().get(\"priority\", \"-\"))\n"
+            }
+          ],
+          "output": "201 high\n422 -\n502 -"
+        },
+        {
+          "title": "Schema alone is not truth",
+          "text": "A model could report high for a low-priority request while satisfying Literal. Compare predictions to labeled data, test rare critical cases and measure recall. For permissions and financial amounts use trusted backend rules."
+        },
+        {
+          "title": "Structured JSON output contracts",
+          "text": "Proposal.model_json_schema() can describe shape to a model integration. Even if a model provider supports constrained output, perform local validation and application-level checks; never rely on schema alone to establish correctness."
+        },
+        {
+          "title": "Production failure paths and evaluation",
+          "text": "Use bounded timeouts, validate provider results, avoid logging raw private data, test malicious or unexpected fields and review decisions. Persist only after authorization and validation; use stable request IDs and transactional writes. The sample 502 is an upstream integration failure, not a universal mapping for every business error."
+        }
+      ],
+      "interviews": [
+        [
+          "Why validate both request and AI output?",
+          "Each is an independent untrusted boundary. A valid request does not guarantee a valid model response."
+        ],
+        [
+          "What happens when FastAPI rejects a body schema?",
+          "Normally returns HTTP 422 with validation details."
+        ],
+        [
+          "Why use response_model?",
+          "Validate and serialize the declared output contract, excluding fields outside the public schema."
+        ],
+        [
+          "Which values may Literal allow?",
+          "Only declared choices when the model actually validates them."
+        ],
+        [
+          "What if model output is syntactically valid but false?",
+          "Verify evidence and business rules; human review or abstention may be required."
+        ],
+        [
+          "How do you test without paid APIs?",
+          "Inject fake outputs, use TestClient and assert valid/invalid/error paths."
+        ],
+        [
+          "Can schema validation authorize a user?",
+          "No, policy checks must use authenticated actor and resource."
+        ]
+      ],
+      "assignment": [
+        "Create FastAPI ticket endpoint with request and public response models.",
+        "Parse fake JSON classifier output using strict Pydantic model and Literal priority.",
+        "Return 201 valid, 422 invalid input, and safe 502 invalid upstream output.",
+        "Test malformed model JSON, unexpected keys and unknown priority; assert no records written on failure.",
+        "Add explicit authorization and human review design before considering real customer deployment."
+      ],
+      "assignment_answer": "Valid body returns 201/high/open; invalid request returns 422; invalid provider output returns 502. Failed input does not reach normal route logic, and invalid output does not authorize an action.",
+      "quiz": [
+        [
+          "What normally happens to invalid FastAPI request body?",
+          [
+            "200 OK",
+            "422 validation error",
+            "Always 500",
+            "Model automatically fixes it"
+          ],
+          1,
+          "Request validation precedes normal handler execution."
+        ],
+        [
+          "Which declaration constrains public HTTP response?",
+          [
+            "response_model",
+            "APP_PORT",
+            "__name__",
+            "pip list"
+          ],
+          0,
+          "FastAPI uses response_model for output."
+        ],
+        [
+          "What should happen to unsupported model priority?",
+          [
+            "Save it",
+            "Guess a replacement",
+            "Reject or route to review",
+            "Disable validator"
+          ],
+          2,
+          "Never trust invalid model proposals."
+        ],
+        [
+          "What is the appropriate offline fake provider test?",
+          [
+            "Use paid API",
+            "Test valid and invalid proposals with TestClient",
+            "Skip failures",
+            "Assert random values"
+          ],
+          1,
+          "Deterministic tests exercise boundary behavior."
+        ],
+        [
+          "A schema-valid model answer is definitely true?",
+          [
+            "Yes",
+            "No",
+            "Always if JSON",
+            "Only if high"
+          ],
+          1,
+          "Schema checks structure, not factual correctness."
+        ]
+      ],
+      "lab": "type-api",
+      "expected_code_output": "201 high\n422 -\n502 -"
+    }
+  }
+}

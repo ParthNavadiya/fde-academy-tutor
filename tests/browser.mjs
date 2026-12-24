@@ -114,7 +114,46 @@ try{
  await page.getByRole('heading',{name:'Document ingestion pipeline for RAG',exact:true}).waitFor();
  assert.equal(await page.locator('.section-reader').count(),1);
  await page.getByRole('button',{name:'Next section',exact:true}).click();
- await page.getByRole('heading',{name:'Type hints and runtime validation',exact:true}).waitFor();
+
+ await page.getByRole('heading',{name:'Python type hints and function contracts',exact:true}).waitFor();
+ await page.getByRole('button',{name:'Read all 7 lessons',exact:true}).click();
+ await page.getByRole('heading',{name:'API and AI output validation gate'}).waitFor();
+ assert.equal(await page.locator('.section-reader').count(),7);
+ assert.equal(await page.locator('.assessment-block').count(),7);
+ const typeScope=n=>page.locator('[id="lesson-1-5.11.'+n+'"]');
+ await typeScope(1).getByLabel('Quantity input').selectOption('"3"');
+ await typeScope(1).getByText('Rejected: expected positive integer',{exact:true}).waitFor();
+ await typeScope(1).getByLabel('Enable runtime checks').uncheck();
+ await typeScope(1).getByText('String repetition: 33',{exact:true}).waitFor();
+ await typeScope(2).getByLabel('Cause field').selectOption('missing');
+ await typeScope(2).getByText('Invalid: required cause missing',{exact:false}).waitFor();
+ await typeScope(3).getByRole('button',{name:'Append urgent to A'}).click();
+ await typeScope(3).getByText('["urgent"]',{exact:true}).waitFor();
+ await typeScope(4).getByRole('button',{name:'Invalid integer'}).click();
+ await typeScope(4).getByText('ValidationError: quantity int parsing',{exact:true}).waitFor();
+ await typeScope(5).getByLabel('Claimed total (paise)').fill('149999');
+ await typeScope(5).getByText('Rejected: Total mismatch',{exact:true}).waitFor();
+ await typeScope(6).getByLabel(/Second item's quantity/).press('Home');
+ await typeScope(6).getByText('ValidationError: items[1].quantity must be positive',{exact:true}).waitFor();
+ await typeScope(7).getByRole('button',{name:'Unknown priority'}).click();
+ await typeScope(7).locator('.file-lab').getByText('HTTP 502',{exact:false}).waitFor();
+ await typeScope(7).getByLabel('Ticket title').fill('');
+ await typeScope(7).locator('.file-lab').getByText('HTTP 422',{exact:false}).waitFor();
+ const typeLesson=await page.request.get(base+'/api/section-lesson/1/5.11.7').then(r=>r.json());
+ for(const [i,q] of typeLesson.quiz.entries()) await typeScope(7).locator('.lesson-question').nth(i).locator('input[type=radio]').nth(q[2]).check();
+ await typeScope(7).getByRole('button',{name:'Submit assessment'}).click();
+ await typeScope(7).locator('.lesson-score').getByText('100/100',{exact:true}).waitFor();
+ await typeScope(7).getByLabel('Your code, explanation or evidence').fill('Validate request and model output.');
+ await typeScope(7).getByRole('button',{name:'Save assignment'}).click();
+ await typeScope(7).getByText('Assignment saved locally.').waitFor();
+ await page.locator('.lesson-unit-toolbar').scrollIntoViewIfNeeded();
+ await page.screenshot({path:'/tmp/fde-types-unit.png'});
+ await page.getByRole('button',{name:'5.11.7 FastAPI contracts and validating AI outputs',exact:true}).click();
+ await page.locator('.section-item.selected').getByText('5.11.7 FastAPI contracts and validating AI outputs',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Single lesson',exact:true}).click();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'Async programming and concurrency',exact:true}).waitFor();
+
 
  await page.getByRole('button',{name:'Quizzes',exact:true}).click();
  const sections=await page.request.get(base+'/api/sections').then(r=>r.json());
@@ -207,5 +246,5 @@ try{
  await page.getByRole('button',{name:'30-day roadmap'}).click();
  await page.getByRole('heading',{name:'30-day roadmap'}).waitFor();
  assert.deepEqual(errors,[]);
- console.log('PASS browser: eight file-handling lessons, independent assessments, simulations, module reader, chat-style lesson, pricing simulator, scored assessment, saved assignment, detailed lessons, diagram, variable module depths, sequential Day 2/30 navigation, history import, KPI simulation, section completion, module quiz, approval, Python/JS/TS execution, quiz, completion, persistence, portfolio, light theme, mobile navigation.');
+ console.log('PASS browser: seven type-validation lessons, eight file-handling lessons, independent assessments, simulations, module reader, chat-style lesson, pricing simulator, scored assessment, saved assignment, detailed lessons, diagram, variable module depths, sequential Day 2/30 navigation, history import, KPI simulation, section completion, module quiz, approval, Python/JS/TS execution, quiz, completion, persistence, portfolio, light theme, mobile navigation.');
 }finally{await browser.close()}

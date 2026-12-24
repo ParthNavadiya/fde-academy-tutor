@@ -25,26 +25,31 @@ if details.keys() != SECTIONS.keys():
 for sid, section in SECTIONS.items():
     section["detail"] = details[sid]
 
-# Expand the original combined file-handling lesson in place. Retain its
-# published ID, so existing cursor/notes/attempts/completion records still work.
-# New sections begin incomplete; never migrate prior completion to new IDs.
-file_lessons = json.loads(Path(__file__).with_name("file_handling.json").read_text())
-expected_file_ids = [f"1/5.10.{n}" for n in range(1, 9)]
-if list(file_lessons) != expected_file_ids:
-    raise ValueError("File-handling lesson sequence must contain 5.10.1–5.10.8")
-python_sections = COURSE["days"][0]["modules"][4]["sections"]
-old_index = next(i for i, s in enumerate(python_sections) if s["id"] == "1/5.10.1")
-for sid, record in file_lessons.items():
-    section, teaching = record["section"], record["teaching"]
-    detail = section["detail"]
-    if (section["id"] != sid or section["number"] != sid.split("/")[1]
-            or (sid != expected_file_ids[0] and sid in SECTIONS)
-            or not section["code"].strip() or len(detail["diagram"]) < 3
-            or len(detail["walkthrough"]) < 3 or not detail["mistake"]
-            or not detail["practice_check"] or section["unit"] != "File handling and data processing"
-            or not teaching["blocks"] or not teaching["expected_code_output"]):
-        raise ValueError(f"Invalid file-handling lesson: {sid}")
-python_sections[old_index:old_index + 1] = [file_lessons[sid]["section"] for sid in expected_file_ids]
+# Expand combined units in place while preserving previously published IDs.
+# New sections start incomplete; stored completion/notes/attempts are not copied.
+def expand_python_unit(filename, unit_number, count, unit_title):
+    records = json.loads(Path(__file__).with_name(filename).read_text())
+    expected = [f"1/5.{unit_number}.{n}" for n in range(1, count + 1)]
+    if list(records) != expected:
+        raise ValueError(f"Invalid sequence in {filename}")
+    target = COURSE["days"][0]["modules"][4]["sections"]
+    index = next(i for i, s in enumerate(target) if s["id"] == expected[0])
+    existing_ids = {s["id"] for s in target}
+    for sid, record in records.items():
+        section, teaching = record["section"], record["teaching"]
+        detail = section["detail"]
+        if (section["id"] != sid or section["number"] != sid.split("/")[1]
+                or (sid != expected[0] and sid in existing_ids)
+                or not section["code"].strip() or len(detail["diagram"]) < 3
+                or len(detail["walkthrough"]) < 3 or not detail["mistake"]
+                or not detail["practice_check"] or section["unit"] != unit_title
+                or not teaching["blocks"] or not teaching["expected_code_output"]):
+            raise ValueError(f"Invalid expanded lesson: {sid}")
+    target[index:index + 1] = [records[sid]["section"] for sid in expected]
+    return {sid: record["teaching"] for sid, record in records.items()}
+
+expanded_teaching = expand_python_unit("file_handling.json", 10, 8, "File handling and data processing")
+expanded_teaching.update(expand_python_unit("type_validation.json", 11, 7, "Type hints, Pydantic and runtime validation"))
 SECTIONS = {s["id"]: s for d in COURSE["days"] for m in d["modules"] for s in m["sections"]}
 
 # Keep all previously published section IDs and add only meaningful learning
@@ -99,7 +104,7 @@ for sid, source in json.loads(Path(__file__).with_name("future_examples.json").r
     SECTIONS[sid]["code"] = source
 
 from .teaching import build_teaching
-TEACHING = build_teaching(COURSE, SECTIONS, {sid: record["teaching"] for sid, record in file_lessons.items()})
+TEACHING = build_teaching(COURSE, SECTIONS, expanded_teaching)
 QUIZZES = {q["id"]: q for q in COURSE["quizzes"]}
 LESSON_QUIZZES = {"lesson:" + sid: {"questions": content["quiz"]} for sid, content in TEACHING.items()}
 INTERVALS = [1, 3, 7, 14, 30]
