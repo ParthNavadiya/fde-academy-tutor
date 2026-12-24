@@ -9,8 +9,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent
 
-def build_teaching(course, sections):
+def build_teaching(course, sections, extensions=None):
     supplements = json.loads((ROOT / "teaching_content.json").read_text())
+    if extensions:
+        if supplements.keys() & extensions.keys():
+            raise ValueError("Duplicate detailed teaching section")
+        supplements.update(extensions)
     if not supplements.keys() <= sections.keys():
         raise ValueError("Unknown detailed teaching section")
     module_context = {}

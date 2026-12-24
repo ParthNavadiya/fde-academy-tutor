@@ -14,11 +14,11 @@ class SectionsTest(unittest.TestCase):
     def post(self,path,body): return self.client.post('/api/'+path,json=body)
     def test_curriculum(self):
         self.assertEqual(len(COURSE['days']),30)
-        self.assertEqual(len(SECTIONS),642)
+        self.assertEqual(len(SECTIONS),649)
         self.assertTrue(all(s['check'][0] and s['check'][1] and s['tasks'] for s in SECTIONS.values()))
         self.assertTrue(all(len(s['detail']['diagram'])>=3 and len(s['detail']['walkthrough'])>=3 and s['detail']['mistake'] and s['detail']['practice_check'] for s in SECTIONS.values()))
-        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),642)
-        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),88)
+        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),649)
+        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),95)
         for day in COURSE['days'][1:]:
             self.assertEqual(len(day['modules']),5)
             for module in day['modules']:
@@ -82,6 +82,57 @@ class SectionsTest(unittest.TestCase):
         self.assertEqual(s['notes'][id],'Check exceptions')
         self.assertEqual(s['reviews'][id]['stage'],0)
         self.assertEqual(self.post('section',{'id':id,'action':'review','remembered':True}).status_code,409)
+    def test_file_handling_unit_all_eight(self):
+        expected = [f"1/5.10.{n}" for n in range(1, 9)]
+        python_sections = COURSE["days"][0]["modules"][4]["sections"]
+        actual = [s["id"] for s in python_sections if s.get("unit") == "File handling and data processing"]
+        self.assertEqual(actual, expected)
+        i = next(i for i, s in enumerate(python_sections) if s["id"] == expected[0])
+        self.assertEqual(python_sections[i-1]["id"], "1/5.9.5")
+        self.assertEqual(python_sections[i+8]["id"], "1/5.11.1")
+        labs = set()
+        for sid in expected:
+            with self.subTest(sid=sid):
+                r = self.client.get("/api/section-lesson/" + sid)
+                self.assertEqual(r.status_code, 200)
+                content = r.json()
+                self.assertEqual(content["quiz_source"], "authored")
+                self.assertGreaterEqual(len(content["blocks"]), 4)
+                self.assertGreaterEqual(len(content["interviews"]), 5)
+                self.assertGreaterEqual(len(content["assignment"]), 4)
+                self.assertTrue(content["comparison"]["rows"] and content["expected_code_output"])
+                self.assertTrue(content["lab"].startswith("file-"))
+                labs.add(content["lab"])
+                code = SECTIONS[sid]["code"]
+                result = self.post("run", {"language":"python", "code":code, "trusted":True})
+                self.assertEqual(result.status_code, 200)
+                self.assertTrue(result.json()["ok"], result.json())
+                self.assertEqual(result.json()["output"].strip(), content["expected_code_output"])
+                for b in content["blocks"]:
+                    for f in b.get("files", []):
+                        if f["name"].endswith(".py"):
+                            compile(f["code"], f["name"], "exec")
+        self.assertEqual(len(labs), 8)
+
+    def test_file_handling_legacy_and_new_progress(self):
+        self.post("availability", {"hours":4})
+        old, new = "1/5.10.1", "1/5.10.2"
+        self.post("section", {"id":old,"action":"note","text":"Original note"})
+        self.post("section", {"id":old,"action":"complete"})
+        self.post("section", {"id":new,"action":"open"})
+        self.post("section", {"id":new,"action":"practice","text":"Context manager solution"})
+        for sid in (old,new):
+            self.assertEqual(self.post("section-quiz", {"id":"lesson:"+sid,
+                "answers":[q[2] for q in TEACHING[sid]["quiz"]]}).json(), {"score":5,"total":5})
+        state = TestClient(create_app(self.db)).get("/api/section-state").json()
+        self.assertIn(old, state["completed"])
+        self.assertNotIn(new, state["completed"])
+        self.assertEqual(state["cursor"], new)
+        self.assertEqual(state["notes"][old], "Original note")
+        self.assertEqual(state["lesson_work"][new], "Context manager solution")
+        self.assertEqual(state["attempts"]["lesson:"+old][0]["score"],5)
+        self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
+
     def test_future_code_examples(self):
         import subprocess,sys
         examples = [s['code'] for s in SECTIONS.values() if not s['id'].startswith('1/') and 'code' in s]

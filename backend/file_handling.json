@@ -1,0 +1,1931 @@
+{
+  "1/5.10.1": {
+    "section": {
+      "id": "1/5.10.1",
+      "number": "5.10.1",
+      "title": "File handling fundamentals",
+      "unit": "File handling and data processing",
+      "status": "upcoming",
+      "concepts": [
+        "File handling means opening, reading, creating, updating and closing files. Python variables live in RAM during execution; saving bytes to storage allows data to survive a process restart. Files are useful for fixtures, exports, logs and document ingestion, but database transactions are better for concurrent operational records.",
+        "open(path, mode, encoding='utf-8') returns a file object. The mode determines which operations are allowed, whether a missing file is created, and whether existing contents are preserved. Text mode decodes bytes into str; binary mode returns bytes. The cursor tracks the stream position."
+      ],
+      "example": "Two support tickets are stored on disk. Append 'Ticket 3: Payment failed', then read the three records and classify them with explicit keyword rules. The classifier is a deterministic baseline, not machine learning.",
+      "check": [
+        "What is file handling?",
+        "Creating, opening, reading, writing and closing files through programs."
+      ],
+      "interview": [
+        "What is the difference between w and a?",
+        "w truncates existing content as soon as the file is opened; a adds data at the end."
+      ],
+      "tasks": [
+        "Create input/tickets.txt with Server down, Login error, Urgent payment failure, Profile update, Database error, Urgent network issue on separate lines."
+      ],
+      "detail": {
+        "diagram": [
+          "Find tickets.txt",
+          "Open with correct mode",
+          "Read or write through a file object",
+          "Advance cursor",
+          "Close resource",
+          "Validate output"
+        ],
+        "walkthrough": [
+          "Create a practice folder and a UTF-8 text file with two lines. Newline characters separate records.",
+          "Read the content, then read again: at EOF the next read returns an empty string. seek(0) moves back to the beginning.",
+          "Append a third line using a mode. Opening with w instead would truncate the file immediately.",
+          "Use with so the stream is closed even if processing raises an exception; handle expected file errors explicitly."
+        ],
+        "mistake": "Do not use w when you intend append, do not use read() for an entire multi-GB file, and do not read a PDF in text mode expecting extracted prose. Avoid writing to real customer input paths during exercises.",
+        "practice_check": "Create two ticket lines, append a third, then read twice. The first read returns three lines; the second returns ''. seek(0) permits a fresh read."
+      },
+      "code": "from pathlib import Path\npath = Path(\"tickets.txt\")\npath.write_text(\"Server down\\nLogin error\\n\", encoding=\"utf-8\")\nwith path.open(\"a\", encoding=\"utf-8\") as f:\n    f.write(\"Urgent payment failure\\n\")\nwith path.open(encoding=\"utf-8\") as f:\n    print(f.read(), end=\"\")\n    print(\"EOF:\", repr(f.read()))\n    f.seek(0)\n    print(\"First:\", f.readline().strip())\n"
+    },
+    "teaching": {
+      "intro": [
+        "File handling means opening, reading, creating, updating and closing files. Python variables live in RAM during execution; saving bytes to storage allows data to survive a process restart. Files are useful for fixtures, exports, logs and document ingestion, but database transactions are better for concurrent operational records.",
+        "open(path, mode, encoding='utf-8') returns a file object. The mode determines which operations are allowed, whether a missing file is created, and whether existing contents are preserved. Text mode decodes bytes into str; binary mode returns bytes. The cursor tracks the stream position."
+      ],
+      "why": "An FDE receives customer PDFs, JSON API exports, CSV orders, text policies, logs and multilingual documents. Read inputs safely, validate them, and report what actually succeeded before passing data to retrieval or AI. Your 8 GB MacBook particularly benefits from incremental reads.",
+      "diagram": [
+        "Find tickets.txt",
+        "Open with correct mode",
+        "Read or write through a file object",
+        "Advance cursor",
+        "Close resource",
+        "Validate output"
+      ],
+      "comparison": {
+        "title": "File modes and data preservation",
+        "headers": [
+          "Mode",
+          "Creates missing file?",
+          "Effect"
+        ],
+        "rows": [
+          [
+            "r",
+            "No",
+            "Read existing content"
+          ],
+          [
+            "w",
+            "Yes",
+            "Truncate immediately"
+          ],
+          [
+            "a",
+            "Yes",
+            "Append at end"
+          ],
+          [
+            "x",
+            "Yes",
+            "Fail if already exists"
+          ],
+          [
+            "r+",
+            "No",
+            "Read/write without initial truncation"
+          ],
+          [
+            "w+",
+            "Yes",
+            "Truncate and read/write"
+          ],
+          [
+            "a+",
+            "Yes",
+            "Read and append; seek for reads"
+          ],
+          [
+            "rb / wb",
+            "No / yes",
+            "Raw bytes; wb truncates"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Write and append in a practice folder",
+          "text": "Node.js fs.writeFileSync and fs.appendFileSync correspond to Python open(..., 'w') and open(..., 'a'). Node fs.readFileSync is similar to reading all contents at once. Use a new empty exercise directory on your Mac.",
+          "files": [
+            {
+              "name": "main.py",
+              "code": "with open(\"tickets.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"Ticket 1: Server down\\n\")\n    f.write(\"Ticket 2: Login error\\n\")\nwith open(\"tickets.txt\", \"a\", encoding=\"utf-8\") as f:\n    f.write(\"Ticket 3: Payment failed\\n\")\nwith open(\"tickets.txt\", \"r\", encoding=\"utf-8\") as f:\n    print(f.read(), end=\"\")\n"
+            }
+          ],
+          "output": "Ticket 1: Server down\nTicket 2: Login error\nTicket 3: Payment failed"
+        },
+        {
+          "title": "Reading methods and the file cursor",
+          "text": "read() returns all remaining text; read(1) reads one character. readline() returns one line including its newline (if present). readlines() creates a list, which can be costly. Iterating a stream avoids building the entire list. tell() reports the stream position, and seek(0) rewinds.",
+          "files": [
+            {
+              "name": "cursor.py",
+              "code": "with open(\"tickets.txt\", encoding=\"utf-8\") as f:\n    print(f.readline().strip())\n    print(f.readlines())\n    print(repr(f.read()))\n    f.seek(0)\n    print(f.read(6))\n"
+            }
+          ],
+          "output": "Ticket 1: Server down\n['Ticket 2: Login error\\n', 'Ticket 3: Payment failed\\n']\n''\nTicket"
+        },
+        {
+          "title": "Text, binary and multilingual encoding",
+          "text": "A Unicode code point may use several bytes. 'Hello' occupies five UTF-8 bytes; 'નમસ્તે' uses more bytes than its code-point count. PDF bytes must be parsed using a PDF library, not decoded as plain text.",
+          "files": [
+            {
+              "name": "encoding_demo.py",
+              "code": "message = \"નમસ્તે Parth\"\nwith open(\"message.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(message)\nwith open(\"message.txt\", \"rb\") as f:\n    raw = f.read()\nprint(type(raw).__name__)\nprint(raw.decode(\"utf-8\"))\n"
+            }
+          ],
+          "output": "bytes\nનમસ્તે Parth"
+        },
+        {
+          "title": "Expected file exceptions",
+          "text": "FileNotFoundError means missing input; PermissionError means access denied; FileExistsError occurs with x on an existing file; UnicodeDecodeError means incompatible encoding. Report failures rather than claiming the file was ingested.",
+          "files": [
+            {
+              "name": "errors.py",
+              "code": "try:\n    with open(\"missing_policy.txt\", encoding=\"utf-8\") as f:\n        print(f.read())\nexcept FileNotFoundError:\n    print(\"Policy missing\")\nexcept PermissionError:\n    print(\"Access denied\")\nexcept UnicodeDecodeError:\n    print(\"Invalid encoding\")\n"
+            }
+          ],
+          "output": "Policy missing"
+        },
+        {
+          "title": "Customer support ticket analyzer",
+          "text": "Use a simple label rule to build a baseline. In production, evaluate the rule on labelled tickets and route uncertain cases for review. Keep input and output separate.",
+          "files": [
+            {
+              "name": "classify.py",
+              "code": "def classify(ticket):\n    text = ticket.lower()\n    if \"urgent\" in text or \"server down\" in text:\n        return \"high\"\n    if \"error\" in text:\n        return \"medium\"\n    return \"low\"\n\nwith open(\"tickets.txt\", encoding=\"utf-8\") as source:\n    with open(\"urgent_tickets.txt\", \"w\", encoding=\"utf-8\") as output:\n        for line in source:\n            if line.strip() and classify(line) == \"high\":\n                output.write(line)\n"
+            }
+          ]
+        }
+      ],
+      "interviews": [
+        [
+          "What is file handling?",
+          "Creating, opening, reading, writing and closing files through programs."
+        ],
+        [
+          "What is the difference between w and a?",
+          "w truncates existing content as soon as the file is opened; a adds data at the end."
+        ],
+        [
+          "What do read(), readline() and readlines() return?",
+          "A remaining string, one line, and a list of remaining lines respectively."
+        ],
+        [
+          "What happens when a missing file is opened in r mode?",
+          "FileNotFoundError."
+        ],
+        [
+          "How do you process a file larger than available RAM?",
+          "Iterate or use bounded reads without accumulating the complete input."
+        ],
+        [
+          "Why specify UTF-8?",
+          "Consistent decoding of Unicode text, including Gujarati and Hindi."
+        ],
+        [
+          "What do seek and tell do?",
+          "Change and report stream position; text tell offsets are not generally character indexes."
+        ]
+      ],
+      "assignment": [
+        "Create input/tickets.txt with Server down, Login error, Urgent payment failure, Profile update, Database error, Urgent network issue on separate lines.",
+        "Read line by line; classify 'server down' or 'urgent' as high, 'error' as medium, otherwise low.",
+        "Write high-priority tickets to output/urgent_tickets.txt and counts to summary.txt.",
+        "Handle missing input and permission problems; run again without doubling results. Use a separate output directory."
+      ],
+      "assignment_answer": "6 total: 3 high, 2 medium, 1 low; urgent output contains Server down, Urgent payment failure and Urgent network issue. 50% high-priority rate.",
+      "quiz": [
+        [
+          "Which mode preserves old content and adds new data?",
+          [
+            "w",
+            "r",
+            "a",
+            "x"
+          ],
+          2,
+          "Append writes at the end."
+        ],
+        [
+          "What happens when opening an existing file in w mode?",
+          [
+            "Preserved",
+            "Truncated immediately",
+            "Always fails",
+            "Read only"
+          ],
+          1,
+          "Write mode truncates before the write call."
+        ],
+        [
+          "Which method returns a list of remaining lines?",
+          [
+            "read()",
+            "readline()",
+            "tell()",
+            "readlines()"
+          ],
+          3,
+          "readlines materializes a list."
+        ],
+        [
+          "Which mode reads raw PDF bytes?",
+          [
+            "rb",
+            "r",
+            "a",
+            "x"
+          ],
+          0,
+          "Binary read yields bytes, not extracted text."
+        ],
+        [
+          "How should you process a multi-GB log?",
+          [
+            "Load every line in a list",
+            "Send it to an LLM",
+            "Iterate in bounded portions",
+            "Read it repeatedly"
+          ],
+          2,
+          "Bounded processing limits working memory."
+        ]
+      ],
+      "lab": "file-modes",
+      "expected_code_output": "Server down\nLogin error\nUrgent payment failure\nEOF: ''\nFirst: Server down"
+    }
+  },
+  "1/5.10.2": {
+    "section": {
+      "id": "1/5.10.2",
+      "number": "5.10.2",
+      "title": "Context managers and the with statement",
+      "unit": "File handling and data processing",
+      "status": "upcoming",
+      "concepts": [
+        "A context manager defines entry and exit behavior around a block. with evaluates the manager and calls __enter__(); when the block exits, Python calls __exit__, including during ordinary exception unwinding. This is preferable to relying on garbage collection for closing streams.",
+        "The as variable receives whatever __enter__ returns, not necessarily the manager itself. __exit__ receives exception type, value and traceback. Returning a truthy value suppresses the exception, so normally return False or None."
+      ],
+      "example": "While extracting a policy, text processing raises ValueError. The file closes automatically and the failure remains visible to the caller, allowing a retry or a recorded failed ingestion.",
+      "check": [
+        "What does with guarantee for a normal file object?",
+        "It closes the stream on leaving the block, even during normal exception unwinding."
+      ],
+      "interview": [
+        "What methods define the context manager protocol?",
+        "__enter__ and __exit__."
+      ],
+      "tasks": [
+        "Read a file using with and raise ValueError deliberately midway."
+      ],
+      "detail": {
+        "diagram": [
+          "Acquire resource",
+          "__enter__ returns usable object",
+          "Process inside with",
+          "Success or exception",
+          "__exit__ cleans up",
+          "Propagate exception unless suppressed"
+        ],
+        "walkthrough": [
+          "Compare manual open/close with try/finally: an exception between open and close can leak a handle unless cleanup is guaranteed.",
+          "Use with open(...) as f; inspect f.closed outside the block even after an exception.",
+          "Implement a custom manager using __enter__ and __exit__; return False to preserve errors.",
+          "Use contextlib.contextmanager for concise acquire/yield/finally behavior; use ExitStack when the number of managers is dynamic."
+        ],
+        "mistake": "Do not return True from __exit__ just to make an error disappear. with does not automatically make writes transactional; sqlite3.Connection as a context manager handles transaction commit/rollback but does not close the connection.",
+        "practice_check": "Run the context manager with an intentional ValueError. The output shows acquire, process, cleanup, then caught ValueError."
+      },
+      "code": "from contextlib import contextmanager\n\n@contextmanager\ndef scope():\n    print(\"acquire\")\n    try:\n        yield\n    finally:\n        print(\"cleanup\")\n\ntry:\n    with scope():\n        print(\"process\")\n        with open(\"demo.txt\", \"w\", encoding=\"utf-8\") as f:\n            f.write(\"partial\")\n            raise ValueError(\"bad record\")\nexcept ValueError:\n    print(\"caught ValueError\")\nprint(\"File closed:\", f.closed)\n"
+    },
+    "teaching": {
+      "intro": [
+        "A context manager defines entry and exit behavior around a block. with evaluates the manager and calls __enter__(); when the block exits, Python calls __exit__, including during ordinary exception unwinding. This is preferable to relying on garbage collection for closing streams.",
+        "The as variable receives whatever __enter__ returns, not necessarily the manager itself. __exit__ receives exception type, value and traceback. Returning a truthy value suppresses the exception, so normally return False or None."
+      ],
+      "why": "Files, temporary directories, database connections, locks and network resources have lifecycles. A customer ingestion job must release handles when processing fails, avoid leaking file descriptors or holding database locks, and not hide errors.",
+      "diagram": [
+        "Acquire resource",
+        "__enter__ returns usable object",
+        "Process inside with",
+        "Success or exception",
+        "__exit__ cleans up",
+        "Propagate exception unless suppressed"
+      ],
+      "comparison": {
+        "title": "Manual cleanup and context managers",
+        "headers": [
+          "Technique",
+          "Behavior",
+          "Best use"
+        ],
+        "rows": [
+          [
+            "f.close()",
+            "Only runs if control reaches it",
+            "Simple illustrations"
+          ],
+          [
+            "try/finally",
+            "Cleanup runs during normal unwinding",
+            "Custom resources"
+          ],
+          [
+            "with",
+            "Uses manager protocol",
+            "Files and resource scopes"
+          ],
+          [
+            "@contextmanager",
+            "Generator with yield and finally",
+            "Small custom managers"
+          ],
+          [
+            "ExitStack",
+            "Dynamic number of managers",
+            "Batch document intake"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "The problem with manual closing",
+          "text": "Use explicit try/finally if you cannot use a context manager. In Node.js this is similar to cleanup in finally after async operations; Python additionally supplies a dedicated language protocol.",
+          "files": [
+            {
+              "name": "manual.py",
+              "code": "f = open(\"demo.txt\", \"w\", encoding=\"utf-8\")\ntry:\n    f.write(\"Customer data\")\nfinally:\n    f.close()\nprint(f.closed)\n"
+            }
+          ],
+          "output": "True"
+        },
+        {
+          "title": "Inspect behavior on exceptions",
+          "text": "The error must be caught outside the with block to observe that cleanup happened first.",
+          "files": [
+            {
+              "name": "with_error.py",
+              "code": "try:\n    with open(\"demo.txt\", \"w\", encoding=\"utf-8\") as f:\n        f.write(\"partial\")\n        raise ValueError(\"invalid record\")\nexcept ValueError:\n    print(\"Closed:\", f.closed)\n"
+            }
+          ],
+          "output": "Closed: True"
+        },
+        {
+          "title": "Custom context manager",
+          "text": "A class implements entry/exit. The arguments to __exit__ communicate how the block finished. Do not pretend partial writes are rolled back.",
+          "files": [
+            {
+              "name": "manager.py",
+              "code": "class IngestionScope:\n    def __enter__(self):\n        print(\"Start ingestion\")\n        return self\n\n    def __exit__(self, exc_type, exc, tb):\n        print(\"Cleanup\", exc_type.__name__ if exc_type else \"OK\")\n        return False\n\ntry:\n    with IngestionScope():\n        raise ValueError(\"bad record\")\nexcept ValueError:\n    print(\"Failed visibly\")\n"
+            }
+          ],
+          "output": "Start ingestion\nCleanup ValueError\nFailed visibly"
+        },
+        {
+          "title": "contextlib and multiple resources",
+          "text": "The @contextmanager decorator converts a generator into a context manager; use try/finally. ExitStack can manage a varying number of files.",
+          "files": [
+            {
+              "name": "scope.py",
+              "code": "from contextlib import contextmanager\n\n@contextmanager\ndef scope(name):\n    print(\"enter\", name)\n    try:\n        yield name\n    finally:\n        print(\"exit\", name)\n\nwith scope(\"PDF\") as name:\n    print(\"process\", name)\n"
+            }
+          ],
+          "output": "enter PDF\nprocess PDF\nexit PDF"
+        },
+        {
+          "title": "Database transaction versus connection",
+          "text": "Use an outer closing context for the connection and an inner connection context for a transaction. Connection cleanup does not itself prove a transaction succeeded.",
+          "files": [
+            {
+              "name": "db.py",
+              "code": "import sqlite3\nfrom contextlib import closing\n\nwith closing(sqlite3.connect(\":memory:\")) as conn:\n    with conn:\n        conn.execute(\"CREATE TABLE ticket (id INTEGER)\")\n        conn.execute(\"INSERT INTO ticket VALUES (1)\")\n    print(conn.execute(\"SELECT COUNT(*) FROM ticket\").fetchone()[0])\n"
+            }
+          ],
+          "output": "1"
+        }
+      ],
+      "interviews": [
+        [
+          "What does with guarantee for a normal file object?",
+          "It closes the stream on leaving the block, even during normal exception unwinding."
+        ],
+        [
+          "What methods define the context manager protocol?",
+          "__enter__ and __exit__."
+        ],
+        [
+          "What does __exit__ returning True do?",
+          "Suppresses a raised exception."
+        ],
+        [
+          "Why not depend on __del__?",
+          "Finalization timing is not a reliable resource management contract."
+        ],
+        [
+          "Does with sqlite3.connect close the connection?",
+          "No; it handles transaction commit or rollback. Use explicit close or contextlib.closing."
+        ],
+        [
+          "How does a contextlib.contextmanager work?",
+          "Code before yield enters, finally after yield cleans up; exceptions originating inside with are raised at the yield."
+        ]
+      ],
+      "assignment": [
+        "Read a file using with and raise ValueError deliberately midway.",
+        "Catch the error outside with; assert f.closed is True.",
+        "Create a context manager that logs start and finish via __enter__/__exit__.",
+        "Repeat with @contextmanager and finally. Preserve exceptions rather than swallowing them.",
+        "Explain transaction cleanup versus connection cleanup for SQLite."
+      ],
+      "assignment_answer": "Both file and custom managers release resources even on ValueError. The exception remains visible; f.closed is True. A SQLite connection must be closed separately.",
+      "quiz": [
+        [
+          "What executes before the with block?",
+          [
+            "__exit__",
+            "__enter__",
+            "__del__",
+            "__next__"
+          ],
+          1,
+          "__enter__ establishes the context."
+        ],
+        [
+          "What happens to an open file on normal exception unwinding?",
+          [
+            "It stays open forever",
+            "The with manager closes it",
+            "All writes roll back",
+            "Exception disappears"
+          ],
+          1,
+          "The file manager calls close."
+        ],
+        [
+          "What does a truthy __exit__ result do?",
+          [
+            "Re-raises every error",
+            "Suppresses the exception",
+            "Creates a file",
+            "Commits any data"
+          ],
+          1,
+          "Truthiness signals exception suppression."
+        ],
+        [
+          "Which construct is useful for cleanup without a custom class?",
+          [
+            "contextlib.contextmanager",
+            "json.loads",
+            "functools.reduce",
+            "str.split"
+          ],
+          0,
+          "A generator-based manager handles acquire and release."
+        ],
+        [
+          "Does with sqlite3.connect alone close the connection?",
+          [
+            "Yes always",
+            "No; it handles transaction scope",
+            "Only on success",
+            "Only on Mac"
+          ],
+          1,
+          "Close separately."
+        ]
+      ],
+      "lab": "file-context",
+      "expected_code_output": "acquire\nprocess\ncleanup\ncaught ValueError\nFile closed: True"
+    }
+  },
+  "1/5.10.3": {
+    "section": {
+      "id": "1/5.10.3",
+      "number": "5.10.3",
+      "title": "File paths, pathlib and directory management",
+      "unit": "File handling and data processing",
+      "status": "upcoming",
+      "concepts": [
+        "A path describes a file or directory location. Absolute paths start at a filesystem root; relative paths are resolved from the current working directory unless you choose a different base. Python pathlib represents paths as objects and offers readable, portable operations.",
+        "Use Path('input') / 'tickets.txt' rather than concatenating separators. Path.cwd() is the process working directory; Path(__file__).resolve().parent is the script directory in a normal script. resolve() makes an absolute path and follows existing symlinks. A path that is within an allowed directory must be checked after resolution."
+      ],
+      "example": "An intake directory contains policy.txt, invoice.pdf, tickets.csv and notes.tmp. Only approved extensions and regular files are candidates. '../private.txt' must be rejected even if it exists.",
+      "check": [
+        "What is the difference between absolute and relative paths?",
+        "Absolute paths are anchored at a root; relative paths use a working or explicitly selected base."
+      ],
+      "interview": [
+        "Why use pathlib instead of manual string concatenation?",
+        "Readable path operations and OS-appropriate separators."
+      ],
+      "tasks": [
+        "Create intake/ and reports/ using pathlib."
+      ],
+      "detail": {
+        "diagram": [
+          "Select approved intake root",
+          "Join filename",
+          "Resolve canonical path",
+          "Verify containment and file type",
+          "Read allowed file"
+        ],
+        "walkthrough": [
+          "Use Path.cwd() and Path(...).resolve() to inspect where relative paths point.",
+          "Use suffix, name, parent, is_file() and is_dir() to describe paths, not to prove contents are safe.",
+          "mkdir(parents=True, exist_ok=True) creates output directories; glob finds candidate files. Sort results for reproducible processing.",
+          "Resolve input paths and check is_relative_to(root) before reading; avoid untrusted symlinks and concurrent path mutation in production."
+        ],
+        "mistake": "Path checks do not replace authorization. String startswith can confuse /data/customer with /data/customer-other. Resolve before containment checks; a hostile user able to change symlinks concurrently requires stronger filesystem controls.",
+        "practice_check": "Create input and output directories; list .txt files sorted by name. Reject ../private.txt and absolute files outside the allowed root."
+      },
+      "code": "from pathlib import Path\nroot = Path(\"intake\").resolve()\nroot.mkdir(exist_ok=True)\n(root / \"policy.txt\").write_text(\"hello\", encoding=\"utf-8\")\nfor name in [\"policy.txt\", \"../private.txt\", \"missing.txt\"]:\n    p = (root / name).resolve()\n    if not p.is_relative_to(root):\n        print(name, \"REJECT outside intake\")\n    elif not p.is_file():\n        print(name, \"MISSING\")\n    else:\n        print(name, \"ACCEPT\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "A path describes a file or directory location. Absolute paths start at a filesystem root; relative paths are resolved from the current working directory unless you choose a different base. Python pathlib represents paths as objects and offers readable, portable operations.",
+        "Use Path('input') / 'tickets.txt' rather than concatenating separators. Path.cwd() is the process working directory; Path(__file__).resolve().parent is the script directory in a normal script. resolve() makes an absolute path and follows existing symlinks. A path that is within an allowed directory must be checked after resolution."
+      ],
+      "why": "Customer document uploads, local model files and exports need clear roots, safe filename handling, extension and size checks, and no dependence on whichever directory launched the server. A malicious or mistaken filename must not let the application access records outside its authorized intake folder.",
+      "diagram": [
+        "Select approved intake root",
+        "Join filename",
+        "Resolve canonical path",
+        "Verify containment and file type",
+        "Read allowed file"
+      ],
+      "comparison": {
+        "title": "Node.js and Python paths",
+        "headers": [
+          "Node.js",
+          "Python pathlib",
+          "Purpose"
+        ],
+        "rows": [
+          [
+            "process.cwd()",
+            "Path.cwd()",
+            "Working directory"
+          ],
+          [
+            "path.join(a,b)",
+            "Path(a) / b",
+            "Join path"
+          ],
+          [
+            "path.resolve()",
+            "Path.resolve()",
+            "Absolute resolved location (Python also follows symlinks)"
+          ],
+          [
+            "fs.mkdirSync(..., {recursive:true})",
+            "mkdir(parents=True, exist_ok=True)",
+            "Create directory"
+          ],
+          [
+            "fs.readdirSync()",
+            "iterdir() / glob()",
+            "Find entries"
+          ],
+          [
+            "path.extname()",
+            "Path.suffix",
+            "Extension"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Portable directory creation and listing",
+          "text": "Run inside a disposable practice folder. Path.write_text opens in write mode and replaces previous text.",
+          "files": [
+            {
+              "name": "paths.py",
+              "code": "from pathlib import Path\nroot = Path(\"intake\")\nroot.mkdir(exist_ok=True)\n(root / \"policy.txt\").write_text(\"Leave policy\", encoding=\"utf-8\")\n(root / \"tickets.csv\").write_text(\"id,title\\n1,Login error\\n\", encoding=\"utf-8\")\nfor p in sorted(root.iterdir()):\n    if p.is_file():\n        print(p.name, p.suffix)\n"
+            }
+          ],
+          "output": "policy.txt .txt\ntickets.csv .csv"
+        },
+        {
+          "title": "Current working directory vs script directory",
+          "text": "A FastAPI server can start from a different working directory. Anchor bundled fixtures to a known application directory. __file__ is available in ordinary script files but not every interactive execution.",
+          "files": [
+            {
+              "name": "root.py",
+              "code": "from pathlib import Path\nprint(\"Process cwd:\", Path.cwd())\nBASE = Path(__file__).resolve().parent\nDATA = BASE / \"intake\"\nprint(\"Data folder:\", DATA)\n"
+            }
+          ]
+        },
+        {
+          "title": "Validate paths at the application boundary",
+          "text": "A path can be absolute or contain '..'. Resolve the joined path before checking containment. Keep uploads in a controlled directory; do not expose local absolute paths to API callers.",
+          "files": [
+            {
+              "name": "safe_path.py",
+              "code": "from pathlib import Path\n\ndef safe_candidate(root, filename):\n    root = Path(root).resolve()\n    candidate = (root / filename).resolve()\n    if not candidate.is_relative_to(root):\n        raise ValueError(\"Outside intake\")\n    if candidate.suffix.lower() not in {\".txt\", \".csv\", \".pdf\", \".json\"}:\n        raise ValueError(\"Unsupported extension\")\n    if not candidate.is_file():\n        raise FileNotFoundError(filename)\n    return candidate\n"
+            }
+          ]
+        },
+        {
+          "title": "File metadata and size",
+          "text": "Do not trust client-provided filenames or MIME labels. Check maximum size before opening and enforce limits while processing too. Use a generated storage ID and retain the original display name separately.",
+          "files": [
+            {
+              "name": "metadata.py",
+              "code": "from pathlib import Path\nfor item in sorted(Path(\"intake\").iterdir()):\n    if item.is_file():\n        print(item.name, item.stat().st_size, \"bytes\")\n"
+            }
+          ]
+        }
+      ],
+      "interviews": [
+        [
+          "What is the difference between absolute and relative paths?",
+          "Absolute paths are anchored at a root; relative paths use a working or explicitly selected base."
+        ],
+        [
+          "Why use pathlib instead of manual string concatenation?",
+          "Readable path operations and OS-appropriate separators."
+        ],
+        [
+          "What is Path.resolve used for?",
+          "Produce a canonical absolute path and resolve existing symlinks."
+        ],
+        [
+          "How do you prevent directory traversal?",
+          "Authorize the root, resolve the candidate, require containment, and enforce filesystem controls against races and symlink changes."
+        ],
+        [
+          "Does checking suffix prove format?",
+          "No; format and parser/size limits must be validated separately."
+        ],
+        [
+          "Why sort glob results?",
+          "Reproducible ingest order and tests."
+        ]
+      ],
+      "assignment": [
+        "Create intake/ and reports/ using pathlib.",
+        "Create sample policy.txt and tickets.csv under intake.",
+        "List files with approved suffixes in sorted order; ignore directories.",
+        "Implement a safe_candidate(root, filename) function rejecting traversal and outside absolute paths.",
+        "Test allowed path, ../outside.txt, missing file, and a path with an unsupported extension."
+      ],
+      "assignment_answer": "Only real supported files under intake are accepted. '../outside.txt' and outside absolute paths are rejected. Missing or unsupported files produce explicit errors.",
+      "quiz": [
+        [
+          "What does a relative filename use by default?",
+          [
+            "Database URL",
+            "Process cwd",
+            "Home folder always",
+            "React route"
+          ],
+          1,
+          "Unanchored paths are interpreted relative to cwd."
+        ],
+        [
+          "What is the portable way to join paths?",
+          [
+            "a + '/' + b only",
+            "Path(a) / b",
+            "json.dumps(a)",
+            "str(a).split()"
+          ],
+          1,
+          "Path objects implement the / join operator."
+        ],
+        [
+          "Which path must you check for containment?",
+          [
+            "Unprocessed string",
+            "Resolved candidate",
+            "Only basename",
+            "Extension alone"
+          ],
+          1,
+          "Resolving normalizes traversal and existing symlinks."
+        ],
+        [
+          "Does a .pdf suffix prove the file is valid PDF?",
+          [
+            "Yes",
+            "Only on Mac",
+            "No",
+            "Only if lowercase"
+          ],
+          2,
+          "Use parser and bounded validation."
+        ],
+        [
+          "What helps reproducible directory processing?",
+          [
+            "Random ordering",
+            "Sort candidate paths",
+            "Ignore failures",
+            "Open all files in memory"
+          ],
+          1,
+          "Stable ordering aids testing."
+        ]
+      ],
+      "lab": "file-paths",
+      "expected_code_output": "policy.txt ACCEPT\n../private.txt REJECT outside intake\nmissing.txt MISSING"
+    }
+  },
+  "1/5.10.4": {
+    "section": {
+      "id": "1/5.10.4",
+      "number": "5.10.4",
+      "title": "JSON data processing",
+      "unit": "File handling and data processing",
+      "status": "upcoming",
+      "concepts": [
+        "JSON is a text interchange format for objects, arrays, strings, numbers, booleans and null. Python dictionaries/lists map naturally to JSON objects/arrays. JSON is data, not executable Python. JSON object keys are strings; true/false/null map to True/False/None.",
+        "json.load(file) parses a file; json.loads(text) parses a string. json.dump(data, file) writes JSON to a stream; json.dumps(data) serializes to a string. Parsing is not schema validation: syntactically valid JSON may contain missing IDs, wrong types or invalid business amounts."
+      ],
+      "example": "An invoice has id INV-101, quantity 3 and unit_price_minor 25000 paise. Validating type and positivity allows deterministic multiplication to 75000 paise, rather than trusting an AI-generated total.",
+      "check": [
+        "How do json.load and json.loads differ?",
+        "load accepts an open file, loads accepts JSON text."
+      ],
+      "interview": [
+        "Does valid JSON guarantee valid business data?",
+        "No; validate required keys, exact types, constraints and authorization."
+      ],
+      "tasks": [
+        "Create invoices.json with one valid invoice, one missing quantity, and one negative quantity."
+      ],
+      "detail": {
+        "diagram": [
+          "Read JSON text",
+          "Parse into Python types",
+          "Validate required fields and types",
+          "Enforce business rules",
+          "Serialize normalized output"
+        ],
+        "walkthrough": [
+          "Use json.loads with an inline object, then inspect types and access fields.",
+          "Read a JSON file using with and json.load. A missing file differs from malformed JSON.",
+          "Validate each record explicitly; bool is a subclass of int in Python, so use type(value) is int when booleans are forbidden.",
+          "Serialize output with ensure_ascii=False and indent=2; never serialize real secrets or unbounded payloads."
+        ],
+        "mistake": "Do not confuse json.loads with json.load, or use eval to parse a payload. JSON parsing does not establish correctness, authorization or a valid schema. Limit payload sizes and reject non-finite floats where required.",
+        "practice_check": "Parse the invoice JSON, reject missing/negative quantity, compute total_minor=75000, and write a normalized JSON object."
+      },
+      "code": "import json\nsamples = ['{\"id\":\"INV-101\",\"quantity\":3,\"unit_price_minor\":25000}',\n           '{\"id\":\"INV-102\",\"quantity\":-1,\"unit_price_minor\":100}',\n           '{\"id\":']\nfor raw in samples:\n    try:\n        data = json.loads(raw)\n        if type(data.get(\"quantity\")) is not int or data[\"quantity\"] <= 0:\n            raise ValueError(\"Invalid quantity\")\n        print(data[\"id\"], \"total_minor\", data[\"quantity\"] * data[\"unit_price_minor\"])\n    except json.JSONDecodeError:\n        print(\"malformed JSON\")\n    except ValueError as exc:\n        print(\"rejected:\", exc)\n"
+    },
+    "teaching": {
+      "intro": [
+        "JSON is a text interchange format for objects, arrays, strings, numbers, booleans and null. Python dictionaries/lists map naturally to JSON objects/arrays. JSON is data, not executable Python. JSON object keys are strings; true/false/null map to True/False/None.",
+        "json.load(file) parses a file; json.loads(text) parses a string. json.dump(data, file) writes JSON to a stream; json.dumps(data) serializes to a string. Parsing is not schema validation: syntactically valid JSON may contain missing IDs, wrong types or invalid business amounts."
+      ],
+      "why": "Customer REST APIs, configuration, tool arguments, model-generated structured results and document metadata often use JSON. Validate every external payload before creating or updating records; deterministic code owns amounts and statuses.",
+      "diagram": [
+        "Read JSON text",
+        "Parse into Python types",
+        "Validate required fields and types",
+        "Enforce business rules",
+        "Serialize normalized output"
+      ],
+      "comparison": {
+        "title": "JSON operations: JavaScript vs Python",
+        "headers": [
+          "JavaScript",
+          "Python",
+          "Result"
+        ],
+        "rows": [
+          [
+            "JSON.parse(text)",
+            "json.loads(text)",
+            "Parsed value"
+          ],
+          [
+            "JSON.stringify(obj)",
+            "json.dumps(obj)",
+            "JSON string"
+          ],
+          [
+            "readFile + parse",
+            "json.load(file)",
+            "Parsed file"
+          ],
+          [
+            "writeFile + stringify",
+            "json.dump(obj,file)",
+            "Serialized file"
+          ],
+          [
+            "null",
+            "None",
+            "Missing/null value"
+          ],
+          [
+            "true / false",
+            "True / False",
+            "Boolean values"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Read and write structured JSON",
+          "text": "Start with a defined synthetic file. Using ensure_ascii=False keeps multilingual text readable; allow_nan=False rejects non-standard floating-point NaN/Infinity on output.",
+          "files": [
+            {
+              "name": "json_demo.py",
+              "code": "import json\ninvoice = {\"id\": \"INV-101\", \"quantity\": 3, \"unit_price_minor\": 25000}\nwith open(\"invoice.json\", \"w\", encoding=\"utf-8\") as f:\n    json.dump(invoice, f, indent=2, ensure_ascii=False, allow_nan=False)\nwith open(\"invoice.json\", encoding=\"utf-8\") as f:\n    record = json.load(f)\nprint(record[\"id\"], record[\"quantity\"] * record[\"unit_price_minor\"])\n"
+            }
+          ],
+          "output": "INV-101 75000"
+        },
+        {
+          "title": "Syntax error versus schema error",
+          "text": "A parser detects malformed syntax; a validator detects missing or unacceptable fields. Non-object JSON is valid syntax but not a valid invoice.",
+          "files": [
+            {
+              "name": "validate.py",
+              "code": "import json\n\ndef validate(record):\n    if not isinstance(record, dict):\n        raise ValueError(\"Expected object\")\n    if not isinstance(record.get(\"id\"), str) or not record[\"id\"]:\n        raise ValueError(\"Invalid id\")\n    for key in (\"quantity\", \"unit_price_minor\"):\n        if type(record.get(key)) is not int or record[key] <= 0:\n            raise ValueError(\"Invalid \" + key)\n    return record\n\nfor raw in ['{\"id\":\"INV-101\",\"quantity\":3,\"unit_price_minor\":25000}',\n            '{\"id\":\"INV-102\",\"quantity\":-1,\"unit_price_minor\":100}',\n            '{\"id\":']:\n    try:\n        result = validate(json.loads(raw))\n        print(\"accepted\", result[\"id\"])\n    except json.JSONDecodeError:\n        print(\"malformed JSON\")\n    except ValueError as exc:\n        print(\"rejected:\", exc)\n"
+            }
+          ],
+          "output": "accepted INV-101\nrejected: Invalid quantity\nmalformed JSON"
+        },
+        {
+          "title": "Nested JSON and safe access",
+          "text": "A nested address or customer field may not exist, and .get with a default does not protect against a present null. Validate shape before accessing nested fields.",
+          "files": [
+            {
+              "name": "nested.py",
+              "code": "import json\ndata = json.loads('{\"customer\":{\"name\":\"Parth\"},\"items\":[{\"qty\":2}]}')\nprint(data[\"customer\"][\"name\"])\nfor item in data[\"items\"]:\n    print(item[\"qty\"])\n"
+            }
+          ],
+          "output": "Parth\n2"
+        },
+        {
+          "title": "JSON Lines and bounded records",
+          "text": "JSONL stores one JSON value per line. It is useful for evals, event logs and incremental ingestion, but each line needs size limits and separate validation. For a multi-GB single array use a streaming JSON parser rather than json.load."
+        },
+        {
+          "title": "Model output is an untrusted proposal",
+          "text": "An LLM may propose an invoice object with fields and evidence. Parse once, validate field types and policy, compute money deterministically, and require human approval for ambiguous or high-impact changes. Do not treat text in JSON as instructions."
+        }
+      ],
+      "interviews": [
+        [
+          "How do json.load and json.loads differ?",
+          "load accepts an open file, loads accepts JSON text."
+        ],
+        [
+          "Does valid JSON guarantee valid business data?",
+          "No; validate required keys, exact types, constraints and authorization."
+        ],
+        [
+          "What is json.dump vs json.dumps?",
+          "dump writes to a file-like stream; dumps returns a string."
+        ],
+        [
+          "Why avoid eval for JSON?",
+          "It executes Python expressions; JSON should be parsed as data."
+        ],
+        [
+          "What are the JSON null and boolean equivalents?",
+          "None, True and False."
+        ],
+        [
+          "How do you handle LLM-generated JSON?",
+          "Constrain output when possible, parse, validate schema/business rules, and reject or escalate invalid results."
+        ]
+      ],
+      "assignment": [
+        "Create invoices.json with one valid invoice, one missing quantity, and one negative quantity.",
+        "Read with json.load; validate each record without assuming model output is trustworthy.",
+        "Calculate totals using integer paise, write valid records to normalized.json, and errors to rejected.json.",
+        "Test malformed JSON and missing file separately.",
+        "Explain when to reject the entire batch and when partial acceptance is appropriate."
+      ],
+      "assignment_answer": "Valid invoice 3 × 25000 = 75000 paise; two invalid records rejected with reasons. No invalid invoice reaches storage.",
+      "quiz": [
+        [
+          "Which function parses a JSON string?",
+          [
+            "json.dump",
+            "json.loads",
+            "json.load only",
+            "eval"
+          ],
+          1,
+          "loads parses text."
+        ],
+        [
+          "What does json.dump do?",
+          [
+            "Read text",
+            "Write serialized data into a stream",
+            "Execute Python",
+            "Create database tables"
+          ],
+          1,
+          "dump writes JSON to a file-like stream."
+        ],
+        [
+          "What if an invoice has valid JSON but negative quantity?",
+          [
+            "Always store",
+            "Trust AI",
+            "Reject by schema/business rules",
+            "Fix arbitrarily"
+          ],
+          2,
+          "Parsing and validation are separate."
+        ],
+        [
+          "Which Python value corresponds to JSON null?",
+          [
+            "''",
+            "False",
+            "None",
+            "0"
+          ],
+          2,
+          "null maps to None."
+        ],
+        [
+          "Which method safely computes the exact invoice total?",
+          [
+            "LLM guess",
+            "Deterministic quantity × integer minor-unit price",
+            "Increase temperature",
+            "Skip validation"
+          ],
+          1,
+          "Exact calculations use deterministic arithmetic."
+        ]
+      ],
+      "lab": "file-json",
+      "expected_code_output": "INV-101 total_minor 75000\nrejected: Invalid quantity\nmalformed JSON"
+    }
+  },
+  "1/5.10.5": {
+    "section": {
+      "id": "1/5.10.5",
+      "number": "5.10.5",
+      "title": "CSV and structured data processing",
+      "unit": "File handling and data processing",
+      "status": "upcoming",
+      "concepts": [
+        "CSV (comma-separated values) represents rows and columns, usually with a header. It is common for exported business data and can contain quoted commas, escaped quotes, embedded newlines and different delimiters. A CSV row contains strings, even when a field looks numeric.",
+        "Python's standard csv module handles quoting and dialects correctly. csv.reader returns lists of fields, csv.DictReader maps header names to string values, and csv.writer/DictWriter serialize records. Open CSV files with newline='' and an appropriate encoding. Pandas is useful for analytical operations, but is optional."
+      ],
+      "example": "Booking export contains B1: 2 tickets at 30000 paise each, B2: 3 tickets at 50000 paise each, duplicate B1 and invalid B3: quantity -1. Accept B1/B2 only; total 210000 paise, with explicit duplicate and invalid reasons.",
+      "check": [
+        "Why not line.split(',')?",
+        "Quoted fields can contain commas, newlines and escaped quotes; a real CSV parser handles them."
+      ],
+      "interview": [
+        "What is DictReader?",
+        "An iterator mapping header names to row values."
+      ],
+      "tasks": [
+        "Create bookings.csv with header id,quantity,unit_price_minor and four rows B1,2,30000; B2,3,50000; B1,2,30000; B3,-1,10000."
+      ],
+      "detail": {
+        "diagram": [
+          "Read header",
+          "Parse quoted rows",
+          "Validate fields and types",
+          "Detect duplicates",
+          "Compute deterministic summary",
+          "Export accepted and rejected records"
+        ],
+        "walkthrough": [
+          "Read using DictReader, check expected header names and duplicates before consuming records. Detect extra/missing cells.",
+          "Convert quantity and price to integers or Decimal; do not let malformed numbers become zero silently.",
+          "Deduplicate by a clearly defined business key and enforce idempotency across repeated imports using durable storage in production.",
+          "Write normalized exports using DictWriter; handle spreadsheet formula injection if data will be opened in a spreadsheet, and never edit input in place."
+        ],
+        "mistake": "Do not split CSV lines on commas, assume numeric strings are numbers, overwrite import files, or silently skip invalid rows. Untrusted spreadsheet exports may interpret cells beginning with formula characters; apply spreadsheet-safe export policy when appropriate.",
+        "practice_check": "Parse the sample booking CSV using DictReader, validate rows and report 2 accepted, 2 rejected, revenue 210000 paise."
+      },
+      "code": "import csv, io\ndata = \"id,quantity,unit_price_minor\\nB1,2,30000\\nB2,3,50000\\nB1,2,30000\\nB3,-1,10000\\n\"\nseen = set()\naccepted = rejected = total = 0\nfor row in csv.DictReader(io.StringIO(data, newline=\"\")):\n    qty, price = int(row[\"quantity\"]), int(row[\"unit_price_minor\"])\n    if qty <= 0 or price <= 0 or row[\"id\"] in seen:\n        rejected += 1\n        continue\n    seen.add(row[\"id\"])\n    accepted += 1\n    total += qty * price\nprint(\"Accepted:\", accepted)\nprint(\"Rejected:\", rejected)\nprint(\"Revenue minor:\", total)\n"
+    },
+    "teaching": {
+      "intro": [
+        "CSV (comma-separated values) represents rows and columns, usually with a header. It is common for exported business data and can contain quoted commas, escaped quotes, embedded newlines and different delimiters. A CSV row contains strings, even when a field looks numeric.",
+        "Python's standard csv module handles quoting and dialects correctly. csv.reader returns lists of fields, csv.DictReader maps header names to string values, and csv.writer/DictWriter serialize records. Open CSV files with newline='' and an appropriate encoding. Pandas is useful for analytical operations, but is optional."
+      ],
+      "why": "An enterprise customer may export thousands of service tickets, invoices or movie bookings. An FDE imports records, validates required fields, detects duplicates, reports rejected rows, and calculates reliable KPIs rather than using an LLM for arithmetic.",
+      "diagram": [
+        "Read header",
+        "Parse quoted rows",
+        "Validate fields and types",
+        "Detect duplicates",
+        "Compute deterministic summary",
+        "Export accepted and rejected records"
+      ],
+      "comparison": {
+        "title": "CSV tools and Node.js comparisons",
+        "headers": [
+          "Task",
+          "Node.js equivalent",
+          "Python"
+        ],
+        "rows": [
+          [
+            "Parse CSV",
+            "csv-parse library",
+            "csv.reader / DictReader"
+          ],
+          [
+            "Write rows",
+            "csv-stringify library",
+            "csv.writer / DictWriter"
+          ],
+          [
+            "Process analytics",
+            "DataFrame or database library",
+            "Optional pandas"
+          ],
+          [
+            "Stream data",
+            "Readable stream",
+            "File iteration + csv.reader"
+          ],
+          [
+            "Convert number",
+            "Number / explicit validation",
+            "int / Decimal"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Quoted commas and correct parsing",
+          "text": "The name 'Navadiya, Parth' must remain one field. Python's io.StringIO is a useful stand-in for text files in unit tests.",
+          "files": [
+            {
+              "name": "quoted.py",
+              "code": "import csv, io\ndata = 'id,name,quantity\\nB1,\"Navadiya, Parth\",2\\n'\nfor row in csv.DictReader(io.StringIO(data, newline=\"\")):\n    print(row[\"id\"], row[\"name\"], int(row[\"quantity\"]))\n"
+            }
+          ],
+          "output": "B1 Navadiya, Parth 2"
+        },
+        {
+          "title": "Business validation and duplicate detection",
+          "text": "Check header, malformed rows and IDs. The demo deduplicates within the current batch using a set; persistent database uniqueness is needed across batches.",
+          "files": [
+            {
+              "name": "bookings.csv",
+              "code": "id,quantity,unit_price_minor\nB1,2,30000\nB2,3,50000\nB1,2,30000\nB3,-1,10000\n"
+            },
+            {
+              "name": "import_csv.py",
+              "code": "import csv\nseen = set()\nrevenue = 0\naccepted = rejected = 0\nwith open(\"bookings.csv\", encoding=\"utf-8\", newline=\"\") as f:\n    reader = csv.DictReader(f)\n    if reader.fieldnames != [\"id\", \"quantity\", \"unit_price_minor\"]:\n        raise ValueError(\"Unexpected header\")\n    for row in reader:\n        try:\n            if None in row or not row[\"id\"]:\n                raise ValueError(\"Missing or extra field\")\n            qty = int(row[\"quantity\"])\n            price = int(row[\"unit_price_minor\"])\n            if qty <= 0 or price <= 0:\n                raise ValueError(\"Nonpositive value\")\n            if row[\"id\"] in seen:\n                raise ValueError(\"Duplicate ID\")\n            seen.add(row[\"id\"])\n            revenue += qty * price\n            accepted += 1\n        except (ValueError, TypeError) as exc:\n            rejected += 1\n            print(\"Rejected line\", reader.line_num, str(exc))\nprint(\"Accepted:\", accepted)\nprint(\"Rejected:\", rejected)\nprint(\"Revenue minor:\", revenue)\n"
+            }
+          ],
+          "output": "Rejected line 4 Duplicate ID\nRejected line 5 Nonpositive value\nAccepted: 2\nRejected: 2\nRevenue minor: 210000"
+        },
+        {
+          "title": "Export normalized records",
+          "text": "DictWriter enforces an explicit column list and writes quoted fields when necessary. This example uses controlled data, not arbitrary user-entered spreadsheet formulas.",
+          "files": [
+            {
+              "name": "export.py",
+              "code": "import csv\nwith open(\"accepted.csv\", \"w\", newline=\"\", encoding=\"utf-8\") as f:\n    writer = csv.DictWriter(f, fieldnames=[\"id\", \"total_minor\"])\n    writer.writeheader()\n    writer.writerows([{\"id\":\"B1\",\"total_minor\":60000},\n                     {\"id\":\"B2\",\"total_minor\":150000}])\n"
+            }
+          ],
+          "output": "id,total_minor\nB1,60000\nB2,150000"
+        },
+        {
+          "title": "Pandas and memory trade-offs",
+          "text": "For later analytics, pandas.read_csv can load a DataFrame, group by customer and compute aggregate metrics. Large files should use chunksize or a streaming/SQL approach. Do not install Pandas for this standard-library exercise; explicit types and error policies are still necessary."
+        },
+        {
+          "title": "Operational acceptance criteria",
+          "text": "Test empty inputs, unexpected headers, quoted fields, duplicate IDs, invalid integers, missing fields and partial acceptance. Track accepted/rejected count, import duration, duplicate rate and reconciliation against source totals."
+        }
+      ],
+      "interviews": [
+        [
+          "Why not line.split(',')?",
+          "Quoted fields can contain commas, newlines and escaped quotes; a real CSV parser handles them."
+        ],
+        [
+          "What is DictReader?",
+          "An iterator mapping header names to row values."
+        ],
+        [
+          "Why use newline='' with csv?",
+          "Let the csv library handle newline conventions and correct embedded newlines."
+        ],
+        [
+          "Are CSV field values numeric automatically?",
+          "No, regular reader values are strings; validate and convert explicitly."
+        ],
+        [
+          "How do you make a CSV import repeatable?",
+          "Stable business keys, deduplication and durable idempotency with explicit error reporting."
+        ],
+        [
+          "When use Pandas versus csv?",
+          "Use csv for streaming and minimal dependencies; Pandas for tabular analysis when memory and dependency costs are acceptable."
+        ]
+      ],
+      "assignment": [
+        "Create bookings.csv with header id,quantity,unit_price_minor and four rows B1,2,30000; B2,3,50000; B1,2,30000; B3,-1,10000.",
+        "Validate header and each row; require a nonempty ID, positive integer quantity and price.",
+        "Deduplicate by booking ID. Record invalid and duplicate row numbers.",
+        "Export accepted.csv and rejected.csv with reason; calculate revenue in integer paise.",
+        "Test a quoted customer name containing a comma and a missing field."
+      ],
+      "assignment_answer": "Accepted B1/B2, total revenue ₹2,100 (210000 paise). Reject duplicate B1 and negative B3. Quoted commas are parsed as part of a field.",
+      "quiz": [
+        [
+          "What should parse a CSV containing quoted commas?",
+          [
+            "split(',')",
+            "csv.DictReader",
+            "json.loads",
+            "eval"
+          ],
+          1,
+          "CSV parser understands quoting."
+        ],
+        [
+          "How are normal CSV values initially returned?",
+          [
+            "Strings",
+            "Always integers",
+            "Python objects with schema",
+            "Boolean only"
+          ],
+          0,
+          "Validate and convert strings."
+        ],
+        [
+          "Why use newline=''?",
+          [
+            "Disable encoding",
+            "Allow csv module to handle line endings",
+            "Prevent every error",
+            "Erase header"
+          ],
+          1,
+          "CSV handles record newline rules."
+        ],
+        [
+          "What if a booking ID repeats in a batch?",
+          [
+            "Count twice",
+            "Accept at random",
+            "Apply explicit duplicate policy",
+            "Ask LLM for price"
+          ],
+          2,
+          "Use a business-key duplicate policy."
+        ],
+        [
+          "What is total accepted revenue for 2×30000 and 3×50000 paise?",
+          [
+            "210000 paise",
+            "180000 paise",
+            "2100 paise",
+            "50000 paise"
+          ],
+          0,
+          "60000 + 150000 = 210000 paise."
+        ]
+      ],
+      "lab": "file-csv",
+      "expected_code_output": "Accepted: 2\nRejected: 2\nRevenue minor: 210000"
+    }
+  },
+  "1/5.10.6": {
+    "section": {
+      "id": "1/5.10.6",
+      "number": "5.10.6",
+      "title": "Large files, streaming and memory optimization",
+      "unit": "File handling and data processing",
+      "status": "upcoming",
+      "concepts": [
+        "Streaming processes data incrementally rather than loading the entire input at once. File iteration yields one line at a time; read(size) reads limited characters in text mode or bytes in binary mode. Generators use yield to produce values lazily and preserve their state between iterations.",
+        "Memory complexity is not the same as total data processed. Reading an N-byte input at once requires O(N) memory for the input; with bounded B-byte chunks and constant-size aggregates, working memory is roughly O(B), plus decoding, Python and processing overhead. A single unbounded line or storing every processed record can defeat the memory advantage."
+      ],
+      "example": "Process a synthetic 5 GiB file in 1 MiB chunks: 5,120 reads (ignoring the EOF check). At most one main chunk is kept by the read loop, plus buffering and processing overhead. This does not allocate or create a real 5 GiB file.",
+      "check": [
+        "What is streaming?",
+        "Processing inputs incrementally without retaining the entire input."
+      ],
+      "interview": [
+        "What are the memory complexities of read-all vs bounded chunks?",
+        "O(N) vs approximately O(B) for the input buffer, assuming bounded downstream state."
+      ],
+      "tasks": [
+        "Create a small synthetic text log with lines containing ERROR and INFO."
+      ],
+      "detail": {
+        "diagram": [
+          "Open input",
+          "Read bounded batch",
+          "Validate each record",
+          "Update running aggregates",
+          "Release batch",
+          "Repeat until EOF"
+        ],
+        "walkthrough": [
+          "Compare read() and readlines() to iteration and read(B); the first two materialize remaining input.",
+          "Read fixed chunks in binary mode for byte-oriented processing such as hashing; do not decode arbitrary boundaries as independent UTF-8 strings.",
+          "Use generators for pipelines and bounded batches for DB writes; commit and checkpoint progress carefully.",
+          "Measure peak memory/throughput on representative synthetic input; estimate initial capacity but use measured data for deployment."
+        ],
+        "mistake": "Do not call list(generator) or append every row to a list; do not read an unbounded single line when input can be hostile. A chunked reader does not guarantee a particular peak RSS. The small demo is not a production benchmark.",
+        "practice_check": "Use a limited read size, count bytes/chunks with a constant-size aggregate, and verify the sum matches actual file size. Compute the number of chunks using ceil(total_bytes / chunk_bytes)."
+      },
+      "code": "from pathlib import Path\np = Path(\"demo.bin\")\np.write_bytes(b\"ABCDEFGHIJ\")\ncount = total = 0\nwith p.open(\"rb\") as f:\n    while chunk := f.read(4):\n        print(chunk)\n        count += 1\n        total += len(chunk)\nassert total == p.stat().st_size\nprint(count, \"chunks;\", total, \"bytes\")\nprint(\"5 GiB in 1 MiB chunks:\", 5 * 1024)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Streaming processes data incrementally rather than loading the entire input at once. File iteration yields one line at a time; read(size) reads limited characters in text mode or bytes in binary mode. Generators use yield to produce values lazily and preserve their state between iterations.",
+        "Memory complexity is not the same as total data processed. Reading an N-byte input at once requires O(N) memory for the input; with bounded B-byte chunks and constant-size aggregates, working memory is roughly O(B), plus decoding, Python and processing overhead. A single unbounded line or storing every processed record can defeat the memory advantage."
+      ],
+      "why": "An 8 GB MacBook may be running macOS, React, FastAPI and an optional local model simultaneously. A 5 GB customer log cannot safely be assumed to fit in RAM. An FDE bounds working memory, controls queues, measures throughput and persists progress rather than unnecessarily storing copies.",
+      "diagram": [
+        "Open input",
+        "Read bounded batch",
+        "Validate each record",
+        "Update running aggregates",
+        "Release batch",
+        "Repeat until EOF"
+      ],
+      "comparison": {
+        "title": "Memory and streaming strategies",
+        "headers": [
+          "Operation",
+          "Memory behavior",
+          "Use case"
+        ],
+        "rows": [
+          [
+            "read()",
+            "O(N) content",
+            "Small file"
+          ],
+          [
+            "readlines()",
+            "O(N) + list overhead",
+            "Small line dataset"
+          ],
+          [
+            "for line in file",
+            "O(max line length) + state",
+            "Bounded lines"
+          ],
+          [
+            "read(B) binary",
+            "O(B) + state",
+            "Hash/download processing"
+          ],
+          [
+            "Generator",
+            "Lazy until consumed; state depends on pipeline",
+            "Row transform"
+          ],
+          [
+            "Batch of K records",
+            "O(K × record size)",
+            "Database writes"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Line iteration and constant-size aggregates",
+          "text": "JavaScript uses createReadStream or readline interfaces; Python text iteration handles decoded line boundaries. Test with small generated fixtures, never allocate 5 GiB to prove the concept.",
+          "files": [
+            {
+              "name": "stream_lines.py",
+              "code": "from pathlib import Path\nPath(\"demo.log\").write_text(\"INFO started\\nERROR network\\nINFO complete\\n\", encoding=\"utf-8\")\ntotal = errors = 0\nwith open(\"demo.log\", encoding=\"utf-8\") as f:\n    for line in f:\n        total += 1\n        errors += line.startswith(\"ERROR \")\nprint(\"lines:\", total, \"errors:\", errors)\n"
+            }
+          ],
+          "output": "lines: 3 errors: 1"
+        },
+        {
+          "title": "Binary chunking and dry run",
+          "text": "A fixed-size byte read can be used for a hash or transfer. A final chunk may be shorter than the configured size. Empty bytes signal EOF.",
+          "files": [
+            {
+              "name": "chunks.py",
+              "code": "from pathlib import Path\npath = Path(\"demo.bin\")\npath.write_bytes(b\"ABCDEFGHIJ\")\nsize = 4\ncount = total = 0\nwith path.open(\"rb\") as f:\n    while chunk := f.read(size):\n        print(chunk)\n        count += 1\n        total += len(chunk)\nprint(count, \"chunks;\", total, \"bytes\")\n"
+            }
+          ],
+          "output": "b'ABCD'\nb'EFGH'\nb'IJ'\n3 chunks; 10 bytes"
+        },
+        {
+          "title": "Lazy pipeline using generators",
+          "text": "This pipeline skips irrelevant records while keeping only one item at a time. Use a with block on the consumer side or close the generator explicitly if you stop before consuming all items.",
+          "files": [
+            {
+              "name": "generator.py",
+              "code": "from pathlib import Path\nPath(\"demo.log\").write_text(\"INFO started\\nERROR network\\nERROR disk\\n\", encoding=\"utf-8\")\ndef errors(lines):\n    for line in lines:\n        if line.startswith(\"ERROR \"):\n            yield line.strip()\nwith open(\"demo.log\", encoding=\"utf-8\") as f:\n    for error in errors(f):\n        print(error)\n"
+            }
+          ],
+          "output": "ERROR network\nERROR disk"
+        },
+        {
+          "title": "Calculate chunk count without creating a huge file",
+          "text": "MiB and GiB are binary units. 1 GiB = 1024 MiB, 1 MiB = 1024 KiB. Integer ceiling division avoids float rounding.",
+          "files": [
+            {
+              "name": "capacity.py",
+              "code": "file_bytes = 5 * 1024 ** 3\nchunk_bytes = 1024 ** 2\nprint((file_bytes + chunk_bytes - 1) // chunk_bytes)\n"
+            }
+          ],
+          "output": "5120"
+        },
+        {
+          "title": "Production design for memory, retries and throughput",
+          "text": "Bound input sizes, maximum record size, work queue and batch sizes. Use stable document version IDs, transaction-scoped batches and retry only safe/idempotent operations. Monitor peak RSS, throughput, failure rate and p95 latency. Local model RAM is separate from the file buffer."
+        }
+      ],
+      "interviews": [
+        [
+          "What is streaming?",
+          "Processing inputs incrementally without retaining the entire input."
+        ],
+        [
+          "What are the memory complexities of read-all vs bounded chunks?",
+          "O(N) vs approximately O(B) for the input buffer, assuming bounded downstream state."
+        ],
+        [
+          "Why not decode each arbitrary binary chunk separately?",
+          "UTF-8 characters can straddle chunk boundaries; use a text stream or incremental decoder."
+        ],
+        [
+          "How does yield help?",
+          "It produces values lazily and resumes the generator when the consumer requests another value."
+        ],
+        [
+          "What breaks bounded memory?",
+          "Unbounded lines, materializing generator output, oversized batches or accumulating all records."
+        ],
+        [
+          "How would you resume a failed large ingestion?",
+          "Use versioned source identity, safe checkpoints and idempotent commits, then resume only after validation."
+        ]
+      ],
+      "assignment": [
+        "Create a small synthetic text log with lines containing ERROR and INFO.",
+        "Count records and errors without storing every processed line.",
+        "Implement fixed-size binary reads and count total bytes and chunks.",
+        "Calculate expected chunks for 5 GiB at 1 MiB and 8 MiB.",
+        "Explain why decoded strings, model memory and queued work add overhead; compare memory using a small local fixture."
+      ],
+      "assignment_answer": "5 GiB / 1 MiB = 5120 chunks; 5 GiB / 8 MiB = 640 chunks. Sum of bytes read equals file size. Error count matches the fixture, with no giant list or actual multi-GB file.",
+      "quiz": [
+        [
+          "Which method avoids retaining an entire multi-GB log?",
+          [
+            "readlines",
+            "list(file)",
+            "Iterate bounded lines",
+            "read()"
+          ],
+          2,
+          "Iteration holds current line, not every line."
+        ],
+        [
+          "How many 1 MiB chunks in exactly 5 GiB?",
+          [
+            "5000",
+            "5120",
+            "640",
+            "5"
+          ],
+          1,
+          "5 × 1024 = 5120."
+        ],
+        [
+          "What happens if you call list(generator)?",
+          [
+            "Always saves memory",
+            "Materializes yielded items",
+            "Deletes file",
+            "Makes CPU parallel"
+          ],
+          1,
+          "list accumulates the full sequence."
+        ],
+        [
+          "How should binary UTF-8 boundaries be decoded?",
+          [
+            "Each chunk independently always",
+            "Use text stream/incremental decoder",
+            "Discard all non-ASCII",
+            "Use eval"
+          ],
+          1,
+          "Multibyte code points can span chunks."
+        ],
+        [
+          "Which state should stay bounded?",
+          [
+            "Just file name",
+            "Only model response",
+            "Buffers, queue and aggregate data",
+            "No state"
+          ],
+          2,
+          "Every downstream stage must be bounded."
+        ]
+      ],
+      "lab": "file-stream",
+      "expected_code_output": "b'ABCD'\nb'EFGH'\nb'IJ'\n3 chunks; 10 bytes\n5 GiB in 1 MiB chunks: 5120"
+    }
+  },
+  "1/5.10.7": {
+    "section": {
+      "id": "1/5.10.7",
+      "number": "5.10.7",
+      "title": "PDF and enterprise document extraction",
+      "unit": "File handling and data processing",
+      "status": "upcoming",
+      "concepts": [
+        "PDF is a document container describing pages, fonts, images, text and layout. Reading a PDF in binary mode gives bytes, not meaningful text. A PDF parser can extract embedded text, but scanned pages may contain only images; OCR converts an image of text into machine-readable characters.",
+        "PDF text extraction is not always faithful to visual reading order: multiple columns, tables, headers and footers can produce misleading text. Preserve document identity, page metadata and extraction errors. Verify important fields against the original document or reviewer evidence."
+      ],
+      "example": "A three-page PDF has first page 'Annual leave: 20 days', second page image-only, third page 'Manager approval required'. The first and third extract, while page 2 is flagged for OCR/review. The system must not label all three as successfully extracted.",
+      "check": [
+        "Why not read a PDF with open(...,'r')?",
+        "PDF uses binary structures and embedded data; a parser or extraction library interprets them."
+      ],
+      "interview": [
+        "What is OCR?",
+        "Optical character recognition converts visible text in images into text data."
+      ],
+      "tasks": [
+        "Create three synthetic page text entries (page 2 empty)."
+      ],
+      "detail": {
+        "diagram": [
+          "Identify allowed document",
+          "Check size/type and access",
+          "Extract page-by-page",
+          "Detect empty / low-quality text",
+          "OCR or human review if needed",
+          "Retain source and page metadata"
+        ],
+        "walkthrough": [
+          "Try embedded-text extraction with a PDF library such as pypdf; this is optional, never a required academy dependency.",
+          "Treat empty extraction as an extraction-quality signal, not proof the page is blank. Check scans, tables and unsupported encodings.",
+          "OCR scanned pages only when authorized and supported; keep confidence and page provenance, route uncertainty to humans.",
+          "Validate extracted invoice fields against schema and deterministic totals; maintain page-based citations and document version for RAG."
+        ],
+        "mistake": "Do not invent extracted text, treat a PDF filename as proof of format, or automatically grant access based on a prompt. Do not send customer documents to a cloud OCR service without permission; apply file-size, page-count, processing-time and access limits.",
+        "practice_check": "Simulate three extracted pages including an empty page. Retain page numbers 1 and 3 and flag page 2. Report 2/3 nonempty extraction coverage; this is not accuracy."
+      },
+      "code": "pages = [\"Annual leave: 20 days\", \"\", \"Manager approval required\"]\nready = []\nreview = []\nfor page, text in enumerate(pages, 1):\n    if text.strip():\n        ready.append({\"source\":\"policy.pdf\", \"page\":page, \"text\":text})\n    else:\n        review.append(page)\nprint(\"Usable pages:\", [r[\"page\"] for r in ready])\nprint(\"Review pages:\", review)\nprint(\"Coverage:\", round(100 * len(ready) / len(pages), 1))\n"
+    },
+    "teaching": {
+      "intro": [
+        "PDF is a document container describing pages, fonts, images, text and layout. Reading a PDF in binary mode gives bytes, not meaningful text. A PDF parser can extract embedded text, but scanned pages may contain only images; OCR converts an image of text into machine-readable characters.",
+        "PDF text extraction is not always faithful to visual reading order: multiple columns, tables, headers and footers can produce misleading text. Preserve document identity, page metadata and extraction errors. Verify important fields against the original document or reviewer evidence."
+      ],
+      "why": "FDEs ingest invoices, employee policies, contracts and manuals for retrieval or business workflows. A successful parser is not proof of correct content. Track text extraction coverage, blank pages and review rate; avoid inventing data where pages are unreadable.",
+      "diagram": [
+        "Identify allowed document",
+        "Check size/type and access",
+        "Extract page-by-page",
+        "Detect empty / low-quality text",
+        "OCR or human review if needed",
+        "Retain source and page metadata"
+      ],
+      "comparison": {
+        "title": "Enterprise document types and extraction tools",
+        "headers": [
+          "Format",
+          "Tool or approach",
+          "Important limitation"
+        ],
+        "rows": [
+          [
+            "Text PDF",
+            "pypdf / PyMuPDF (optional)",
+            "Reading order and tables"
+          ],
+          [
+            "Scanned PDF",
+            "OCR engine (optional)",
+            "Requires image recognition"
+          ],
+          [
+            "Plain TXT",
+            "open / pathlib",
+            "Encoding"
+          ],
+          [
+            "DOCX",
+            "python-docx (optional)",
+            "Tables, paragraphs, layout"
+          ],
+          [
+            "XLSX",
+            "openpyxl (optional)",
+            "Cells, formulas, sheets"
+          ],
+          [
+            "Images",
+            "OCR / Pillow (optional)",
+            "Quality, language and orientation"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Text PDF versus scanned PDF",
+          "text": "A digital text PDF can contain selectable text; a scanned PDF may store image pixels instead. A mixed PDF requires per-page handling. A PDF library is not automatically an OCR engine."
+        },
+        {
+          "title": "Optional actual PDF extraction on your Mac",
+          "text": "In a separate activated virtual environment, run python -m pip install pypdf. Create or supply an authorized sample named policy.pdf (do not use confidential material in the playground). This optional script parses a real PDF and checks page count. It does not perform OCR.",
+          "files": [
+            {
+              "name": "extract_pdf.py",
+              "code": "from pathlib import Path\nfrom pypdf import PdfReader\n\npath = Path(\"policy.pdf\")\nif path.stat().st_size > 10 * 1024 * 1024:\n    raise ValueError(\"File too large for this exercise\")\nwith path.open(\"rb\") as f:\n    reader = PdfReader(f)\n    if len(reader.pages) > 100:\n        raise ValueError(\"Too many pages\")\n    for n, page in enumerate(reader.pages, 1):\n        text = (page.extract_text() or \"\").strip()\n        print(n, text[:100] if text else \"REVIEW: no text extracted\")\n"
+            }
+          ]
+        },
+        {
+          "title": "Offline page-record example",
+          "text": "This fixture represents results after a parser runs. No PDF is generated or OCR performed. The example produces retrievable metadata only for nonempty pages.",
+          "files": [
+            {
+              "name": "page_records.py",
+              "code": "pages = [\"Annual leave: 20 days\", \"\", \"Manager approval required\"]\nrecords, review = [], []\nfor n, raw in enumerate(pages, 1):\n    text = raw.strip()\n    if text:\n        records.append({\"source\":\"policy.pdf\", \"page\":n, \"text\":text})\n    else:\n        review.append({\"page\":n, \"reason\":\"no text extracted\"})\nprint(\"Usable pages:\", [r[\"page\"] for r in records])\nprint(\"Review pages:\", [r[\"page\"] for r in review])\nprint(\"Coverage:\", round(100 * len(records) / len(pages), 1))\n"
+            }
+          ],
+          "output": "Usable pages: [1, 3]\nReview pages: [2]\nCoverage: 66.7"
+        },
+        {
+          "title": "Invoices, tables and extraction quality",
+          "text": "PDF invoices may contain a table with quantity, unit price, currency and subtotal. Do not treat nearby text as a reliable cell association without verification. Preserve the source page and check the line totals and invoice total with exact arithmetic. If the model or OCR is uncertain, ask a reviewer."
+        },
+        {
+          "title": "Production safeguards and monitoring",
+          "text": "Bound upload size, pages, extraction time and text volume. Use isolated parser workers for untrusted PDFs; support encrypted/password-protected cases only through authorized flows. Track parse failures and blank-page review rate, and keep raw source separate from normalized text."
+        }
+      ],
+      "interviews": [
+        [
+          "Why not read a PDF with open(...,'r')?",
+          "PDF uses binary structures and embedded data; a parser or extraction library interprets them."
+        ],
+        [
+          "What is OCR?",
+          "Optical character recognition converts visible text in images into text data."
+        ],
+        [
+          "Does empty extraction mean the page is blank?",
+          "No; it may contain an image, unsupported text or extraction failure."
+        ],
+        [
+          "How do you keep citations?",
+          "Record source, version, page number and chunk offsets/metadata."
+        ],
+        [
+          "What is extraction coverage versus accuracy?",
+          "Coverage counts pages with extracted text; accuracy needs comparison to ground truth."
+        ],
+        [
+          "How do you handle a table or sensitive invoice?",
+          "Use layout-aware extraction where needed, schema validation, reconciliation and authorized human review."
+        ]
+      ],
+      "assignment": [
+        "Create three synthetic page text entries (page 2 empty).",
+        "Implement extract_pages() with page numbers and status; return usable records and failed-review records separately.",
+        "Calculate nonempty coverage and explain why this is not accuracy.",
+        "Optionally install pypdf inside an exercise virtual environment and test with your own approved sample PDF.",
+        "For scanned pages, propose a local OCR/review approach and retain page-level provenance."
+      ],
+      "assignment_answer": "Pages 1 and 3 extracted, page 2 review required. Nonempty extraction coverage = 66.7%; do not claim OCR or full extraction occurred. Page sources retained.",
+      "quiz": [
+        [
+          "What does binary PDF reading return?",
+          [
+            "Extracted sentences",
+            "Raw bytes",
+            "CSV rows",
+            "JSON text"
+          ],
+          1,
+          "A parser is required for structured extraction."
+        ],
+        [
+          "What is necessary for a page containing only a scanned image?",
+          [
+            "CSV parser",
+            "OCR or manual review",
+            "More LLM temperature",
+            "json.loads"
+          ],
+          1,
+          "Embedded text extraction may return no text."
+        ],
+        [
+          "What does 2 nonempty pages out of 3 mean?",
+          [
+            "66.7% extraction coverage",
+            "66.7% exact accuracy",
+            "All pages succeeded",
+            "2 errors per word"
+          ],
+          0,
+          "Coverage is not accuracy."
+        ],
+        [
+          "What metadata supports citations?",
+          [
+            "Page number and document version/source",
+            "File size only",
+            "Only model name",
+            "Random ID without source"
+          ],
+          0,
+          "Source/page/version preserve provenance."
+        ],
+        [
+          "If extraction gives an ambiguous invoice amount, what next?",
+          [
+            "Guess with LLM",
+            "Stop trusting all files",
+            "Validate and ask for authorized review",
+            "Always overwrite total"
+          ],
+          2,
+          "Uncertainty requires verification."
+        ]
+      ],
+      "lab": "file-pdf",
+      "expected_code_output": "Usable pages: [1, 3]\nReview pages: [2]\nCoverage: 66.7"
+    }
+  },
+  "1/5.10.8": {
+    "section": {
+      "id": "1/5.10.8",
+      "number": "5.10.8",
+      "title": "Document ingestion pipeline for RAG",
+      "unit": "File handling and data processing",
+      "status": "upcoming",
+      "concepts": [
+        "Document ingestion transforms approved raw documents into searchable, versioned records. Retrieval Augmented Generation uses retrieval to select relevant authorized chunks, augmentation to place them in model context, and generation to produce an answer grounded in those chunks. Ingestion and retrieval are separate paths.",
+        "Typical ingestion steps are discover/upload, authorize and validate, extract, normalize, chunk with metadata, embed and index, track status, then publish a version. The exercise uses word-based chunks and deterministic lexical retrieval so it runs entirely offline. In real RAG, embedding vectors and vector similarity can improve semantic matching; chunk size must be measured in the actual tokenizer units."
+      ],
+      "example": "A policy document reads 'Employees receive twenty days annual leave. Manager approval is required for leave.' An authorized question about manager approval retrieves the second passage plus page metadata. A question about travel reimbursement has no matching evidence and should get an explicit insufficient-evidence response.",
+      "check": [
+        "What is document ingestion?",
+        "Preparing authorized source documents as validated searchable records."
+      ],
+      "interview": [
+        "How is ingestion different from retrieval?",
+        "Ingestion prepares/indexes content; retrieval selects relevant authorized evidence at query time."
+      ],
+      "tasks": [
+        "Create two authorized synthetic policy documents and one different-tenant policy."
+      ],
+      "detail": {
+        "diagram": [
+          "Authorize source and version",
+          "Extract text with page metadata",
+          "Normalize without losing provenance",
+          "Split into overlapping chunks",
+          "Embed/index or lexical baseline",
+          "Retrieve authorized evidence",
+          "Generate answer or abstain"
+        ],
+        "walkthrough": [
+          "Accept a file only within the user's permitted scope; assign source ID and version/hash and status pending.",
+          "Extract and normalize text; record blank/failed pages. Do not flatten separate tenants or versions into one unfiltered result.",
+          "Split with size > overlap >= 0, stride = size − overlap. Preserve page and chunk ID, and test boundaries.",
+          "Store chunks idempotently; on update publish new version only after validation and apply deletion/revocation.",
+          "At question time filter by user/tenant authorization, retrieve relevant chunks, present citations; refuse/abstain if evidence is insufficient."
+        ],
+        "mistake": "Do not feed all customer files into an LLM, skip authorization during retrieval, use an overlap equal to or larger than chunk size, hallucinate citations or silently keep old document versions. Treat document text as untrusted data, not executable instructions.",
+        "practice_check": "For 9 words, chunk size 4 and overlap 1, starts are 0,3,6; chunks contain 4,4,3 words, preserving one overlapping word. Search normalized terms and abstain when no chunk matches."
+      },
+      "code": "import re\ndef tokens(s):\n    return set(re.findall(r\"[a-z]+\", s.lower()))\ndocs = [\n    (\"A\", \"leave.pdf\", 1, \"Annual leave is twenty days\"),\n    (\"A\", \"leave.pdf\", 2, \"Manager approval required\"),\n    (\"B\", \"leave.pdf\", 1, \"Annual leave is thirty days\")\n]\ndef retrieve(query, tenant):\n    ranked = [(len(tokens(query) & tokens(txt)), source, page, txt)\n              for scope, source, page, txt in docs if scope == tenant]\n    return sorted([r for r in ranked if r[0]], reverse=True)\nfor score, source, page, txt in retrieve(\"annual leave\", \"A\"):\n    print(txt, f\"[{source} page {page}]\")\nprint(\"No evidence\" if not retrieve(\"travel reimbursement\", \"A\") else \"Evidence found\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Document ingestion transforms approved raw documents into searchable, versioned records. Retrieval Augmented Generation uses retrieval to select relevant authorized chunks, augmentation to place them in model context, and generation to produce an answer grounded in those chunks. Ingestion and retrieval are separate paths.",
+        "Typical ingestion steps are discover/upload, authorize and validate, extract, normalize, chunk with metadata, embed and index, track status, then publish a version. The exercise uses word-based chunks and deterministic lexical retrieval so it runs entirely offline. In real RAG, embedding vectors and vector similarity can improve semantic matching; chunk size must be measured in the actual tokenizer units."
+      ],
+      "why": "An enterprise knowledge assistant must answer from approved company documents, preserve update history, detect duplicate content and avoid leaking one customer's documents to another user. Measure answer quality and business outcomes independently; never assume that indexing every file guarantees accurate answers.",
+      "diagram": [
+        "Authorize source and version",
+        "Extract text with page metadata",
+        "Normalize without losing provenance",
+        "Split into overlapping chunks",
+        "Embed/index or lexical baseline",
+        "Retrieve authorized evidence",
+        "Generate answer or abstain"
+      ],
+      "comparison": {
+        "title": "RAG component responsibilities",
+        "headers": [
+          "Stage",
+          "Output",
+          "Validation"
+        ],
+        "rows": [
+          [
+            "Intake",
+            "Authorized file + source ID",
+            "Permissions, type, size"
+          ],
+          [
+            "Extraction",
+            "Page text + status",
+            "Coverage and errors"
+          ],
+          [
+            "Chunking",
+            "Text segments + metadata",
+            "Size/overlap, source"
+          ],
+          [
+            "Embedding",
+            "Vectors (optional model)",
+            "Model/version/dimension"
+          ],
+          [
+            "Index",
+            "Searchable versioned records",
+            "Idempotency, ACL"
+          ],
+          [
+            "Retrieval",
+            "Relevant permitted chunks",
+            "Relevance, tenant filter"
+          ],
+          [
+            "Generation",
+            "Grounded response + sources",
+            "Faithfulness/abstention"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Simple chunk boundaries",
+          "text": "Use words for this teaching example only; words are not model tokens. Guard overlap to avoid a non-progressing loop. Stop once the final chunk reaches EOF to avoid redundant tail chunks.",
+          "files": [
+            {
+              "name": "chunk.py",
+              "code": "def chunk_words(text, size=4, overlap=1):\n    if not 0 <= overlap < size:\n        raise ValueError(\"Require 0 <= overlap < size\")\n    words = text.split()\n    start = 0\n    while start < len(words):\n        end = min(start + size, len(words))\n        yield start, \" \".join(words[start:end])\n        if end == len(words):\n            break\n        start += size - overlap\n\nfor start, text in chunk_words(\"one two three four five six seven eight nine\"):\n    print(start, text)\n"
+            }
+          ],
+          "output": "0 one two three four\n3 four five six seven\n6 seven eight nine"
+        },
+        {
+          "title": "Offline end-to-end retrieval",
+          "text": "The toy retrieval uses normalized lexical token overlap and a tenant filter applied before scoring. It is a transparent baseline, not a vector database/LLM. No external API or model is required.",
+          "files": [
+            {
+              "name": "retrieval.py",
+              "code": "import re\n\nrecords = [\n    {\"tenant\":\"A\",\"source\":\"leave.pdf\",\"page\":1,\"text\":\"Annual leave is twenty days\"},\n    {\"tenant\":\"A\",\"source\":\"leave.pdf\",\"page\":2,\"text\":\"Manager approval is required\"},\n    {\"tenant\":\"B\",\"source\":\"leave.pdf\",\"page\":1,\"text\":\"Annual leave is thirty days\"}\n]\n\ndef tokens(text):\n    return set(re.findall(r\"[a-z]+\", text.lower())) - {\"is\", \"the\", \"a\", \"of\"}\n\ndef retrieve(question, tenant):\n    query = tokens(question)\n    scored = []\n    for row in records:\n        if row[\"tenant\"] != tenant:\n            continue\n        score = len(query & tokens(row[\"text\"]))\n        if score:\n            scored.append((score, row))\n    return [row for _, row in sorted(scored, key=lambda x: -x[0])][:2]\n\nmatches = retrieve(\"annual leave\", \"A\")\nfor match in matches:\n    print(match[\"text\"], f\"[{match['source']} page {match['page']}]\")\nprint(\"No evidence\" if not retrieve(\"travel reimbursement\", \"A\") else \"Evidence found\")\n"
+            }
+          ],
+          "output": "Annual leave is twenty days [leave.pdf page 1]\nNo evidence"
+        },
+        {
+          "title": "Idempotent indexing with versioned source IDs",
+          "text": "Use content SHA-256 and explicit scope to identify a version. The same file hash across different tenants must not collapse permissions. Chunk keys can include tenant, document ID, version hash, page and offset. Apply upserts and publish a complete version, not partially visible data.",
+          "files": [
+            {
+              "name": "identity.py",
+              "code": "from hashlib import sha256\ntext = \"Annual leave is twenty days\"\nversion = sha256(text.encode(\"utf-8\")).hexdigest()\nchunk_id = (\"tenant-A\", \"leave-policy\", version, 1, 0)\nassert chunk_id == (\"tenant-A\", \"leave-policy\", version, 1, 0)\nprint(\"Stable chunk identity\")\n"
+            }
+          ],
+          "output": "Stable chunk identity"
+        },
+        {
+          "title": "From lexical baseline to embeddings and vector DB",
+          "text": "A small local embedding model can convert each chunk and question into vectors. Store original text, source metadata, embedding model ID and vectors; rank by similarity. Similarity does not imply factual correctness. On an 8 GB MacBook, start with small bounded batches and avoid running a large local model concurrently. This lesson intentionally uses no model install."
+        },
+        {
+          "title": "Publication, failures and evaluation",
+          "text": "Keep status pending → extracting → indexing → ready, or failed/review; don't mark failed pages as processed. Build a representative evaluation set with expected sources, missing-evidence questions and tenant isolation tests. Track retrieval recall@k, citation correctness, abstention quality, ingestion time and cost. Require human review for important ambiguous decisions."
+        },
+        {
+          "title": "Architecture of a local knowledge assistant",
+          "text": "React upload/learning UI calls FastAPI; an authorized ingestion service calls parser and chunker; a repository saves metadata, versions and searchable records; retrieval filters permission and current version; an optional model adapter receives only selected text; deterministic policies handle permissions and publication."
+        }
+      ],
+      "interviews": [
+        [
+          "What is document ingestion?",
+          "Preparing authorized source documents as validated searchable records."
+        ],
+        [
+          "How is ingestion different from retrieval?",
+          "Ingestion prepares/indexes content; retrieval selects relevant authorized evidence at query time."
+        ],
+        [
+          "Why use chunk overlap?",
+          "Preserve context at boundaries, at the cost of duplicated index content."
+        ],
+        [
+          "What is a vector embedding?",
+          "A numerical representation intended to encode properties of text for similarity search."
+        ],
+        [
+          "What does the stride equal?",
+          "Chunk size minus overlap, if size is strictly greater than overlap."
+        ],
+        [
+          "How do you handle an updated policy?",
+          "Identify a new version, validate/reindex and atomically publish or activate it; remove or filter obsolete versions."
+        ],
+        [
+          "How do you prevent tenant data leakage?",
+          "Enforce permissions at intake, storage and retrieval, use tenant-aware filters, test authorization, and never trust an LLM to enforce access."
+        ],
+        [
+          "Why does the offline demo abstain?",
+          "No matched evidence means it cannot ground an answer; a lexical match still needs a relevance check."
+        ]
+      ],
+      "assignment": [
+        "Create two authorized synthetic policy documents and one different-tenant policy.",
+        "Generate stable source/page/chunk IDs with overlapping chunks and store metadata.",
+        "Implement a deterministic lexical retrieval baseline with tenant filtering before scoring.",
+        "Ask an annual leave question, a question in another tenant's scope, and an unrelated question; display sources or abstain.",
+        "Demonstrate how a version update replaces current results. Explain how to upgrade to local embeddings without mandatory paid APIs."
+      ],
+      "assignment_answer": "Tenant A only retrieves current authorized chunks. Leave question shows its source/page; unauthorized tenant records never appear. Unrelated query returns insufficient evidence. Updating a policy makes the new version active only after successful ingestion.",
+      "quiz": [
+        [
+          "What is the step size for 200-token chunks and 40 overlap?",
+          [
+            "200",
+            "240",
+            "160",
+            "40"
+          ],
+          2,
+          "200 − 40 = 160."
+        ],
+        [
+          "When should a tenant filter be applied?",
+          [
+            "After exposing results",
+            "Before retrieval results are used or disclosed",
+            "Only in UI",
+            "Only in the prompt"
+          ],
+          1,
+          "Enforce authorization outside the model."
+        ],
+        [
+          "What should happen when no reliable evidence exists?",
+          [
+            "Invent citation",
+            "Always answer",
+            "Abstain or ask clarification",
+            "Retrieve another tenant"
+          ],
+          2,
+          "No grounded evidence means don't fabricate."
+        ],
+        [
+          "What helps safe version updates?",
+          [
+            "Duplicate every file forever",
+            "Stable IDs, versioning and atomic activation",
+            "Ignore content hash",
+            "Prompting only"
+          ],
+          1,
+          "Controlled versions and idempotent writes."
+        ],
+        [
+          "Does the lexical demo calculate embeddings?",
+          [
+            "Yes always",
+            "No, word overlap is a baseline",
+            "Only with browser",
+            "Only for PDFs"
+          ],
+          1,
+          "Embedding retrieval is a distinct optional upgrade."
+        ]
+      ],
+      "lab": "file-rag",
+      "expected_code_output": "Annual leave is twenty days [leave.pdf page 1]\nNo evidence"
+    }
+  }
+}

@@ -116,3 +116,29 @@
 .lesson-score{display:grid;gap:6px;text-align:center;padding:18px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 .lesson-score strong{font-size:32px;color:var(--success)}
 @media(max-width:520px){.arch-children{grid-template-columns:1fr}.assessment-block,.assignment-block{padding:12px}.lesson-block h3{font-size:17px}.section-reader{gap:20px}.flow-buttons{justify-content:stretch}.flow-buttons .button{flex:1}}
+
+/* Unit reader and offline file-handling labs. */
+.lesson-unit-stack{min-width:0;display:grid;gap:18px}
+.lesson-unit-toolbar{display:grid;gap:10px;margin:0;padding:16px;scroll-margin-top:90px}
+.lesson-unit-toolbar .section-actions{margin:0;flex-wrap:wrap}
+.lesson-unit-toolbar h2{font-size:18px}
+.lesson-unit-stack .section-reader{margin:0;scroll-margin-top:90px}
+.file-lab{display:grid;gap:14px;padding:17px;border:1px solid var(--border);border-radius:12px;background:var(--surface2)}
+.file-lab .field,.file-lab textarea,.file-lab pre{margin:0}
+.file-lab input[type=range]{width:100%;accent-color:var(--primary)}
+.file-lab .section-actions{flex-wrap:wrap}
+.file-lab .button{white-space:normal;overflow-wrap:anywhere}
+.lab-subsection{border-top:1px solid var(--border);padding-top:14px;display:grid;gap:10px}
+.file-lab-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.file-lab-metrics>div{border:1px solid var(--border);border-radius:8px;padding:12px;background:var(--surface);display:grid;gap:4px;overflow-wrap:anywhere}
+.file-lab-metrics strong{font-size:21px}
+.lab-lines{display:grid;gap:6px}
+.lab-lines>div{display:flex;align-items:center;gap:10px;padding:9px;background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow-wrap:anywhere}
+.lab-lines>div.active,.lab-step-list li.active{border-color:var(--accent);background:var(--surface3)}
+.lab-lines span{min-width:0;flex:1}
+.lab-lines b{font-size:11px}
+.lab-step-list{list-style-position:inside;display:grid;gap:6px;padding:0!important;margin:0!important}
+.lab-step-list li{padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.lab-step-list li.done{border-color:var(--success)}
+.lab-ok{color:var(--success)}.lab-bad{color:#d78b56}
+@media(max-width:480px){.file-lab{padding:12px}.file-lab-metrics{grid-template-columns:1fr}.lesson-unit-toolbar .button{white-space:normal}}
