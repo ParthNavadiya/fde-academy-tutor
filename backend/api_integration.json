@@ -1,0 +1,1800 @@
+{
+  "1/5.14.1": {
+    "section": {
+      "id": "1/5.14.1",
+      "number": "5.14.1",
+      "title": "REST API fundamentals and request anatomy",
+      "unit": "API integration and adapters",
+      "status": "upcoming",
+      "concepts": [
+        "An API is a contract for communication between software systems. HTTP provides a request/response protocol; REST is an architectural style centered on resources, representations, stateless interactions and a uniform interface. JSON is a common representation, not a requirement of REST.",
+        "An HTTP request contains a method, target URL, headers and optionally a body. Path parameters identify resources, query parameters filter or paginate, headers carry metadata or credentials, and the body carries submitted data."
+      ],
+      "example": "Retrieve an open-ticket page from a mocked CRM with id 101. Distinguish URL resource path, query filters and response data.",
+      "check": [
+        "What is an API?",
+        "A defined interface allowing software components to interact."
+      ],
+      "interview": [
+        "What is REST?",
+        "An architectural style for resource-oriented stateless interactions with a uniform interface."
+      ],
+      "tasks": [
+        "Build a mock GET /tickets using HTTPX."
+      ],
+      "detail": {
+        "diagram": [
+          "Define resource and API contract",
+          "Build method, URL and query parameters",
+          "Send request using HTTP client",
+          "Inspect HTTP status and response body",
+          "Validate payload before business logic"
+        ],
+        "walkthrough": [
+          "GET /tickets?status=open&page=1 requests a filtered page of ticket resources. The client encodes query parameters instead of concatenating user strings.",
+          "The MockTransport handler receives a request and returns a synthetic response. No real CRM or DNS connection occurs.",
+          "raise_for_status rejects non-success HTTP statuses. response.json parses the body; schema validation is a separate requirement.",
+          "The response shows path /tickets, status 200, filter open, page 1, ticket 101 Server down."
+        ],
+        "mistake": "Do not equate all HTTP JSON endpoints with REST, hand-build unsafe query strings, accept arbitrary service URLs, or assume a 200 response is trusted customer data.",
+        "practice_check": "/tickets; 200 open 1; 101 Server down. No live request."
+      },
+      "code": "import httpx\n\ndef mock(request):\n    if request.method == \"GET\" and request.url.path == \"/tickets\":\n        return httpx.Response(200, json={\n            \"status\": request.url.params[\"status\"],\n            \"page\": int(request.url.params[\"page\"]),\n            \"tickets\": [{\"id\": 101, \"title\": \"Server down\"}]\n        })\n    return httpx.Response(404, json={\"detail\": \"Not found\"})\n\nwith httpx.Client(\n    base_url=\"https://crm.example.test\",\n    transport=httpx.MockTransport(mock),\n    timeout=2.0\n) as client:\n    response = client.get(\"/tickets\", params={\"status\": \"open\", \"page\": 1})\n    response.raise_for_status()\n    data = response.json()\n    print(response.request.url.path)\n    print(response.status_code, data[\"status\"], data[\"page\"])\n    print(data[\"tickets\"][0][\"id\"], data[\"tickets\"][0][\"title\"])\n"
+    },
+    "teaching": {
+      "intro": [
+        "An API is a contract for communication between software systems. HTTP provides a request/response protocol; REST is an architectural style centered on resources, representations, stateless interactions and a uniform interface. JSON is a common representation, not a requirement of REST.",
+        "An HTTP request contains a method, target URL, headers and optionally a body. Path parameters identify resources, query parameters filter or paginate, headers carry metadata or credentials, and the body carries submitted data."
+      ],
+      "why": "As a React/Node.js engineer, you already call APIs. FDEs integrate CRM, ERP, vector databases and local model services through stable contracts. Before integration, learn the resource schema, authentication, error behavior, quotas and ownership.",
+      "diagram": [
+        "Define resource and API contract",
+        "Build method, URL and query parameters",
+        "Send request using HTTP client",
+        "Inspect HTTP status and response body",
+        "Validate payload before business logic"
+      ],
+      "comparison": {
+        "title": "HTTP request components",
+        "headers": [
+          "Part",
+          "Example",
+          "Purpose"
+        ],
+        "rows": [
+          [
+            "Method",
+            "GET",
+            "Operation semantics"
+          ],
+          [
+            "Base URL",
+            "https://crm.example.test",
+            "Trusted service origin"
+          ],
+          [
+            "Path",
+            "/tickets/101",
+            "Resource"
+          ],
+          [
+            "Query",
+            "?status=open&page=1",
+            "Filter / page"
+          ],
+          [
+            "Header",
+            "Accept: application/json",
+            "Metadata"
+          ],
+          [
+            "Body",
+            "JSON ticket fields",
+            "Submitted representation"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Client versus server",
+          "text": "React or a Python service acts as the API client; the CRM provides a server interface. Keep business logic separate from HTTP-specific details."
+        },
+        {
+          "title": "Path versus query versus body",
+          "text": "Use /tickets/101 for a specific ticket, /tickets?status=open for a filtered collection, JSON body for a new ticket. Never put credentials or sensitive prompts in query strings."
+        },
+        {
+          "title": "Status is not data validation",
+          "text": "HTTP 200 indicates protocol-level success. The response could still be malformed, incomplete or unauthorized for the current tenant. Validate shape and verify business constraints."
+        },
+        {
+          "title": "Read the integration contract",
+          "text": "Document endpoint, method, schema, examples, authentication, expected responses, pagination, limits and idempotency. Use fixed approved service bases, not arbitrary user-supplied URLs."
+        }
+      ],
+      "interviews": [
+        [
+          "What is an API?",
+          "A defined interface allowing software components to interact."
+        ],
+        [
+          "What is REST?",
+          "An architectural style for resource-oriented stateless interactions with a uniform interface."
+        ],
+        [
+          "Path vs query parameter?",
+          "Path identifies resources; query parameters typically filter or control collection traversal."
+        ],
+        [
+          "Does REST require JSON?",
+          "No; JSON is one common representation."
+        ],
+        [
+          "What does stateless mean?",
+          "Each request carries the information necessary for the server to process it, independent of conversational server session state. Persistent business data is still allowed."
+        ]
+      ],
+      "assignment": [
+        "Build a mock GET /tickets using HTTPX.",
+        "Use query parameters for status and page.",
+        "Inspect status code and parse JSON.",
+        "Write the request/response contract and explain why status alone is not schema validation."
+      ],
+      "assignment_answer": "/tickets; 200 open 1; 101 Server down. No live request.",
+      "quiz": [
+        [
+          "What is an API primarily?",
+          [
+            "A database only",
+            "A communication contract",
+            "A programming language",
+            "A CSS file"
+          ],
+          1,
+          "APIs define interactions."
+        ],
+        [
+          "Which part identifies a particular ticket?",
+          [
+            "Path /tickets/101",
+            "Content-Type",
+            "Page query only",
+            "Request timeout"
+          ],
+          0,
+          "The path identifies a resource."
+        ],
+        [
+          "Where do filters such as status=open belong?",
+          [
+            "Secret logs",
+            "HTTP status",
+            "Query parameters",
+            "Response code"
+          ],
+          2,
+          "Queries filter the requested collection."
+        ],
+        [
+          "Does REST require JSON?",
+          [
+            "Always",
+            "Only in Python",
+            "Only on Mac",
+            "No"
+          ],
+          3,
+          "Representations vary."
+        ],
+        [
+          "What should happen after successful JSON parsing?",
+          [
+            "Validate schema and business context",
+            "Trust all fields",
+            "Save every field",
+            "Skip authorization"
+          ],
+          0,
+          "A valid JSON document may still be invalid data."
+        ]
+      ],
+      "lab": "api-anatomy",
+      "expected_code_output": "/tickets\n200 open 1\n101 Server down"
+    }
+  },
+  "1/5.14.2": {
+    "section": {
+      "id": "1/5.14.2",
+      "number": "5.14.2",
+      "title": "HTTP methods, status codes and idempotency",
+      "unit": "API integration and adapters",
+      "status": "upcoming",
+      "concepts": [
+        "HTTP methods communicate operation semantics: GET retrieves, POST submits or creates, PUT replaces a representation at a known target, PATCH applies a partial change, and DELETE removes a resource. The actual API design must honor those semantics.",
+        "An operation is idempotent when repeating the same request has the same intended server effect as performing it once. GET, PUT and DELETE are intended to be idempotent; POST and PATCH are not guaranteed to be. Status codes may differ across repeated requests."
+      ],
+      "example": "Create, retrieve, update and delete one synthetic ticket, then test invalid and missing input.",
+      "check": [
+        "PUT vs PATCH?",
+        "PUT normally replaces the target representation; PATCH applies specified partial changes."
+      ],
+      "interview": [
+        "What is idempotency?",
+        "Repeated identical requests have the same intended server-side effect."
+      ],
+      "tasks": [
+        "Run the mock CRUD API and inspect all six statuses."
+      ],
+      "detail": {
+        "diagram": [
+          "Select method from requested action",
+          "Validate request body",
+          "Execute intended resource transition",
+          "Return meaningful status",
+          "Determine whether retry is safe"
+        ],
+        "walkthrough": [
+          "The in-memory demo creates ticket 101 with a POST, reads it using GET, changes its title with PATCH, and deletes it.",
+          "POST succeeds with 201, GET/PATCH 200 and DELETE 204 without a response body. Missing GET returns 404.",
+          "An invalid title fails request validation with 422 before creating a ticket.",
+          "The demo intentionally supports a single fixture ticket, not production ID generation, persistence, authorization or concurrency; real write retries need API-specific idempotency."
+        ],
+        "mistake": "Do not parse a 204 as JSON, retry non-idempotent writes blindly or confuse intended idempotency with identical response codes. This toy fixture is not a production CRUD service.",
+        "practice_check": "POST 201, GET 200, PATCH 200, DELETE 204, GET missing 404, POST invalid 422."
+      },
+      "code": "from fastapi import FastAPI, HTTPException, Response\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel, Field\n\nclass CreateTicket(BaseModel):\n    title: str = Field(min_length=3)\n\nclass PatchTicket(BaseModel):\n    title: str = Field(min_length=3)\n\napp = FastAPI()\ntickets = {}\n\n@app.post(\"/tickets\", status_code=201)\ndef create(data: CreateTicket):\n    ticket = {\"id\": 101, \"title\": data.title}\n    tickets[101] = ticket\n    return ticket\n\n@app.get(\"/tickets/{ticket_id}\")\ndef get(ticket_id: int):\n    if ticket_id not in tickets:\n        raise HTTPException(404, \"Not found\")\n    return tickets[ticket_id]\n\n@app.patch(\"/tickets/{ticket_id}\")\ndef patch(ticket_id: int, data: PatchTicket):\n    if ticket_id not in tickets:\n        raise HTTPException(404, \"Not found\")\n    tickets[ticket_id][\"title\"] = data.title\n    return tickets[ticket_id]\n\n@app.delete(\"/tickets/{ticket_id}\", status_code=204)\ndef delete(ticket_id: int):\n    if ticket_id not in tickets:\n        raise HTTPException(404, \"Not found\")\n    del tickets[ticket_id]\n    return Response(status_code=204)\n\nwith TestClient(app) as client:\n    print(\"POST\", client.post(\"/tickets\", json={\"title\": \"Server down\"}).status_code)\n    print(\"GET\", client.get(\"/tickets/101\").status_code)\n    print(\"PATCH\", client.patch(\"/tickets/101\", json={\"title\": \"Resolved\"}).status_code)\n    print(\"DELETE\", client.delete(\"/tickets/101\").status_code)\n    print(\"GET missing\", client.get(\"/tickets/101\").status_code)\n    print(\"POST invalid\", client.post(\"/tickets\", json={\"title\": \"\"}).status_code)\n"
+    },
+    "teaching": {
+      "intro": [
+        "HTTP methods communicate operation semantics: GET retrieves, POST submits or creates, PUT replaces a representation at a known target, PATCH applies a partial change, and DELETE removes a resource. The actual API design must honor those semantics.",
+        "An operation is idempotent when repeating the same request has the same intended server effect as performing it once. GET, PUT and DELETE are intended to be idempotent; POST and PATCH are not guaranteed to be. Status codes may differ across repeated requests."
+      ],
+      "why": "As an FDE, choose request semantics and error handling that protect customer records. A retry of a non-idempotent payment or booking may duplicate effects. HTTP status codes help classify failures but are not a complete recovery policy.",
+      "diagram": [
+        "Select method from requested action",
+        "Validate request body",
+        "Execute intended resource transition",
+        "Return meaningful status",
+        "Determine whether retry is safe"
+      ],
+      "comparison": {
+        "title": "Common methods",
+        "headers": [
+          "Method",
+          "Purpose",
+          "Idempotent by semantics?"
+        ],
+        "rows": [
+          [
+            "GET",
+            "Read",
+            "Yes"
+          ],
+          [
+            "POST",
+            "Submit / create",
+            "Not guaranteed"
+          ],
+          [
+            "PUT",
+            "Replace resource",
+            "Yes"
+          ],
+          [
+            "PATCH",
+            "Partial update",
+            "Not guaranteed"
+          ],
+          [
+            "DELETE",
+            "Remove",
+            "Yes"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Successful statuses",
+          "text": "200 successful response; 201 created; 204 successful with no body. Never parse JSON from an expected empty 204 response."
+        },
+        {
+          "title": "Client and server errors",
+          "text": "400 malformed/invalid request; 401 missing or invalid authentication; 403 forbidden; 404 not found; 409 conflict; 422 validation failure; 429 rate limiting; 500 server failure; 502 bad upstream; 503 unavailable."
+        },
+        {
+          "title": "Idempotency versus equal responses",
+          "text": "Repeated DELETE of a resource may return 204 then 404 yet have the same intended final state. Retrying a POST can create duplicate records unless the API explicitly supports safe deduplication."
+        },
+        {
+          "title": "Status mapping at an integration boundary",
+          "text": "Do not expose raw upstream secrets or errors. Translate upstream failures according to business contract: e.g. missing CRM ticket to 404, unhealthy upstream to 502/503. Distinguish unknown payment outcome from confirmed failure."
+        }
+      ],
+      "interviews": [
+        [
+          "PUT vs PATCH?",
+          "PUT normally replaces the target representation; PATCH applies specified partial changes."
+        ],
+        [
+          "What is idempotency?",
+          "Repeated identical requests have the same intended server-side effect."
+        ],
+        [
+          "Why can DELETE return 204 then 404 and remain idempotent?",
+          "The resource remains absent after both requests."
+        ],
+        [
+          "401 vs 403?",
+          "401 indicates missing/invalid authentication; 403 means the server refuses access."
+        ],
+        [
+          "Is 500 always safe to retry?",
+          "No; assess operation idempotency, state and failure contract."
+        ]
+      ],
+      "assignment": [
+        "Run the mock CRUD API and inspect all six statuses.",
+        "Add a second DELETE and observe 404.",
+        "Explain why POST retries can duplicate bookings.",
+        "Design a 409 conflict response for an already reserved seat."
+      ],
+      "assignment_answer": "POST 201, GET 200, PATCH 200, DELETE 204, GET missing 404, POST invalid 422.",
+      "quiz": [
+        [
+          "Which method normally retrieves data?",
+          [
+            "PATCH",
+            "GET",
+            "POST",
+            "DELETE"
+          ],
+          1,
+          "GET has read semantics."
+        ],
+        [
+          "Which code means created?",
+          [
+            "201",
+            "401",
+            "404",
+            "503"
+          ],
+          0,
+          "201 indicates creation."
+        ],
+        [
+          "Which status has no response body?",
+          [
+            "200 always",
+            "201",
+            "204",
+            "422"
+          ],
+          2,
+          "204 is no content."
+        ],
+        [
+          "Which method is not guaranteed idempotent?",
+          [
+            "GET",
+            "PUT",
+            "DELETE",
+            "POST"
+          ],
+          3,
+          "POST may repeat side effects."
+        ],
+        [
+          "Which code means rate limiting?",
+          [
+            "429",
+            "200",
+            "204",
+            "404"
+          ],
+          0,
+          "429 means too many requests."
+        ]
+      ],
+      "lab": "api-methods",
+      "expected_code_output": "POST 201\nGET 200\nPATCH 200\nDELETE 204\nGET missing 404\nPOST invalid 422"
+    }
+  },
+  "1/5.14.3": {
+    "section": {
+      "id": "1/5.14.3",
+      "number": "5.14.3",
+      "title": "Requests, HTTPX and safe HTTP client boundaries",
+      "unit": "API integration and adapters",
+      "status": "upcoming",
+      "concepts": [
+        "Requests is a widely used synchronous Python HTTP library; HTTPX offers synchronous Client and asynchronous AsyncClient APIs. The tutor uses already-installed HTTPX, so no extra dependency is needed. A client manages connections and should have an appropriate lifetime.",
+        "Set explicit connect/read/write/pool timeouts; HTTPX operation-level limits do not necessarily form a total request budget. Validate HTTP status, JSON decoding and Pydantic schema separately. For async routes use AsyncClient or carefully offload blocking I/O."
+      ],
+      "example": "One HTTP client exercises success plus four failure categories. Timeout is raised by the mock, not a measured real network delay.",
+      "check": [
+        "Why reuse an HTTP client?",
+        "Connection pooling and resource lifecycle management."
+      ],
+      "interview": [
+        "Requests vs HTTPX?",
+        "Requests is synchronous; HTTPX supports both Client and AsyncClient."
+      ],
+      "tasks": [
+        "Mock all five HTTP scenarios."
+      ],
+      "detail": {
+        "diagram": [
+          "Create scoped reusable client",
+          "Await or perform HTTP call",
+          "Classify transport error or HTTP status",
+          "Decode JSON",
+          "Validate canonical data"
+        ],
+        "walkthrough": [
+          "MockTransport provides controlled /ok, /down, /bad, /json and /slow outcomes without real HTTP traffic.",
+          "For each request, check status before decoding. A valid customer prints id and name; 503 is an HTTPStatusError.",
+          "Pydantic rejects string id under strict validation. Invalid JSON raises ValueError; a simulated ReadTimeout is a transport failure.",
+          "Catch ValidationError before ValueError because Pydantic validation errors belong to the ValueError family. Use safe logs and keep failure paths explicit."
+        ],
+        "mistake": "Do not disable TLS, assume JSON parsing validates business data, use synchronous requests directly on the event loop, or catch ValueError before the more specific ValidationError.",
+        "practice_check": "/ok 101 Parth; /down HTTP 503; /bad invalid schema; /json invalid JSON; /slow timeout."
+      },
+      "code": "import httpx\nfrom pydantic import BaseModel, ConfigDict, ValidationError\n\nclass Customer(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n    id: int\n    name: str\n\ndef mock(request):\n    path = request.url.path\n    if path == \"/ok\":\n        return httpx.Response(200, json={\"id\": 101, \"name\": \"Parth\"})\n    if path == \"/down\":\n        return httpx.Response(503, json={\"detail\": \"Unavailable\"})\n    if path == \"/bad\":\n        return httpx.Response(200, json={\"id\": \"wrong\", \"name\": \"Parth\"})\n    if path == \"/json\":\n        return httpx.Response(200, content=b\"invalid json\")\n    raise httpx.ReadTimeout(\"simulated timeout\", request=request)\n\nwith httpx.Client(\n    base_url=\"https://crm.example.test\",\n    transport=httpx.MockTransport(mock),\n    timeout=httpx.Timeout(5.0, connect=2.0)\n) as client:\n    for path in (\"/ok\", \"/down\", \"/bad\", \"/json\", \"/slow\"):\n        try:\n            response = client.get(path)\n            response.raise_for_status()\n            customer = Customer.model_validate(response.json())\n            print(path, customer.id, customer.name)\n        except httpx.TimeoutException:\n            print(path, \"timeout\")\n        except httpx.HTTPStatusError as exc:\n            print(path, \"HTTP\", exc.response.status_code)\n        except ValidationError:\n            print(path, \"invalid schema\")\n        except ValueError:\n            print(path, \"invalid JSON\")\n        except httpx.RequestError:\n            print(path, \"transport error\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Requests is a widely used synchronous Python HTTP library; HTTPX offers synchronous Client and asynchronous AsyncClient APIs. The tutor uses already-installed HTTPX, so no extra dependency is needed. A client manages connections and should have an appropriate lifetime.",
+        "Set explicit connect/read/write/pool timeouts; HTTPX operation-level limits do not necessarily form a total request budget. Validate HTTP status, JSON decoding and Pydantic schema separately. For async routes use AsyncClient or carefully offload blocking I/O."
+      ],
+      "why": "Your Axios experience maps well to HTTPX. FDE integration code must clearly distinguish network timeout, upstream HTTP status, malformed JSON and schema failure, instead of returning every error as a generic success or crashing.",
+      "diagram": [
+        "Create scoped reusable client",
+        "Await or perform HTTP call",
+        "Classify transport error or HTTP status",
+        "Decode JSON",
+        "Validate canonical data"
+      ],
+      "comparison": {
+        "title": "Client comparison",
+        "headers": [
+          "Client / method",
+          "JS analogy",
+          "Purpose"
+        ],
+        "rows": [
+          [
+            "requests.Session",
+            "Axios shared instance (sync)",
+            "Synchronous HTTP"
+          ],
+          [
+            "httpx.Client",
+            "Axios shared instance (sync)",
+            "Synchronous HTTP"
+          ],
+          [
+            "httpx.AsyncClient",
+            "await axios",
+            "Async compatible"
+          ],
+          [
+            "raise_for_status()",
+            "Check/reject unacceptable status",
+            "HTTP error"
+          ],
+          [
+            "model_validate()",
+            "Zod-like runtime schema gate",
+            "Payload validation"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Connection lifecycle",
+          "text": "Use with httpx.Client() or async with httpx.AsyncClient(). Reuse clients over a suitable service lifespan to pool connections. Do not put synchronous HTTP requests directly inside async def."
+        },
+        {
+          "title": "Async client",
+          "text": "The same MockTransport can be used with an AsyncClient for a simple offline example.",
+          "files": [
+            {
+              "name": "async_client.py",
+              "code": "import asyncio\nimport httpx\n\nasync def main():\n    transport = httpx.MockTransport(lambda request: httpx.Response(200, json={\"ok\": True}))\n    async with httpx.AsyncClient(\n        transport=transport, base_url=\"https://example.test\", timeout=2.0\n    ) as client:\n        response = await client.get(\"/health\")\n        response.raise_for_status()\n        print(response.json())\n\nasyncio.run(main())\n"
+            }
+          ],
+          "output": "{'ok': True}"
+        },
+        {
+          "title": "Timeout and errors",
+          "text": "Connection, read, write and pool limits protect different phases. An end-to-end deadline across multiple calls may be needed. Handle TimeoutException/RequestError, HTTPStatusError, decode and validation failures."
+        },
+        {
+          "title": "Requests equivalent",
+          "text": "If you already use Requests, requests.Session with timeout and raise_for_status is a familiar synchronous approach. It is optional here. Never disable TLS verification merely to fix connection errors; use the trusted certificate configuration."
+        }
+      ],
+      "interviews": [
+        [
+          "Why reuse an HTTP client?",
+          "Connection pooling and resource lifecycle management."
+        ],
+        [
+          "Requests vs HTTPX?",
+          "Requests is synchronous; HTTPX supports both Client and AsyncClient."
+        ],
+        [
+          "What is a transport error?",
+          "Failure to send/receive the HTTP exchange, e.g. connection or read timeout."
+        ],
+        [
+          "Why separate decoding and validation?",
+          "A successful JSON parse does not enforce structure or business constraints."
+        ],
+        [
+          "Can HTTPX timeouts guarantee an overall service deadline?",
+          "Not by themselves; add an appropriate overall deadline."
+        ]
+      ],
+      "assignment": [
+        "Mock all five HTTP scenarios.",
+        "Validate response with strict Customer model.",
+        "Use an AsyncClient for the same healthy mock request.",
+        "Explain how to map each failure to an appropriate safe caller response."
+      ],
+      "assignment_answer": "/ok 101 Parth; /down HTTP 503; /bad invalid schema; /json invalid JSON; /slow timeout.",
+      "quiz": [
+        [
+          "Which HTTPX class supports async requests?",
+          [
+            "Client only",
+            "dict",
+            "AsyncClient",
+            "BaseModel"
+          ],
+          2,
+          "AsyncClient supports awaiting I/O."
+        ],
+        [
+          "Which method checks HTTP success?",
+          [
+            "raise_for_status",
+            "json",
+            "model_dump",
+            "print"
+          ],
+          0,
+          "It raises HTTPStatusError on unsuccessful status."
+        ],
+        [
+          "A 200 response has malformed JSON. Which layer fails?",
+          [
+            "Authorization automatically",
+            "JSON decoding",
+            "DNS only",
+            "SQL"
+          ],
+          1,
+          "The body cannot be parsed."
+        ],
+        [
+          "What is a reason to use MockTransport?",
+          [
+            "Real payment processing",
+            "Live DNS measurement",
+            "Unlimited access",
+            "Deterministic offline responses"
+          ],
+          3,
+          "It replaces network exchange."
+        ],
+        [
+          "What is a timeout best treated as?",
+          [
+            "A transport failure requiring explicit policy",
+            "A valid customer profile",
+            "Proof remote writes failed",
+            "A 200 response"
+          ],
+          0,
+          "Transport failure does not prove remote state."
+        ]
+      ],
+      "lab": "api-client",
+      "expected_code_output": "/ok 101 Parth\n/down HTTP 503\n/bad invalid schema\n/json invalid JSON\n/slow timeout"
+    }
+  },
+  "1/5.14.4": {
+    "section": {
+      "id": "1/5.14.4",
+      "number": "5.14.4",
+      "title": "API authentication, secrets and trust boundaries",
+      "unit": "API integration and adapters",
+      "status": "upcoming",
+      "concepts": [
+        "Authentication verifies identity; authorization verifies permissions for an operation and resource. APIs may use Basic authentication, API keys, bearer access tokens, OAuth 2.0 access tokens and scopes, or mutual TLS. JWT is a token format, not a complete authentication protocol.",
+        "Never expose service credentials in React bundles, logs, URLs or checked-in files. Load production secrets from a secure environment or secret manager. Restrict outbound base URLs, validate TLS, avoid unnecessary credential forwarding and enforce tenant/resource authorization."
+      ],
+      "example": "Fixture credential gives profile 200, admin 403, missing credential 401. No real auth service or network access.",
+      "check": [
+        "401 vs 403?",
+        "401 is missing/invalid authentication; 403 is permission refusal despite possible valid identity."
+      ],
+      "interview": [
+        "Where store API secrets?",
+        "Server-side secure environment/secret store, not frontend bundles or source."
+      ],
+      "tasks": [
+        "Mock an authenticated profile endpoint and denied admin endpoint."
+      ],
+      "detail": {
+        "diagram": [
+          "Obtain scoped credential securely",
+          "Attach authorization header",
+          "Call approved service origin",
+          "Handle authentication and permission outcomes",
+          "Return safe data or failure without leaking secret"
+        ],
+        "walkthrough": [
+          "Use a deliberate non-secret demo token in mock tests. Real tokens must not be committed; injection from an environment/secret manager is separate.",
+          "A mock protected endpoint accepts the Bearer token for profile, but admin returns 403 even with valid identity.",
+          "A client without the header receives 401. Authentication does not automatically imply authorization.",
+          "Use verified OAuth flows and access token validation per provider, not hand-written JWT decoding. Never send authorization to arbitrary URLs or log raw headers."
+        ],
+        "mistake": "Do not hardcode real credentials, use unverified JWT data as authorization, disclose raw tokens in logs or forward authorization to arbitrary destinations.",
+        "practice_check": "profile 200; admin 403; no credential 401. Demo role and token are synthetic."
+      },
+      "code": "import httpx\n\n# Synthetic fixture credential, never a real API secret.\ndemo_token = \"demo-token\"\n\ndef mock(request):\n    auth = request.headers.get(\"Authorization\")\n    if auth != \"Bearer demo-token\":\n        return httpx.Response(401, json={\"detail\": \"Unauthenticated\"})\n    if request.url.path == \"/admin\":\n        return httpx.Response(403, json={\"detail\": \"Forbidden\"})\n    return httpx.Response(200, json={\"name\": \"Parth\"})\n\ntransport = httpx.MockTransport(mock)\nwith httpx.Client(\n    base_url=\"https://crm.example.test\", transport=transport,\n    headers={\"Authorization\": f\"Bearer {demo_token}\"},\n    follow_redirects=False, timeout=2.0\n) as client:\n    print(\"profile\", client.get(\"/profile\").status_code)\n    print(\"admin\", client.get(\"/admin\").status_code)\n\nwith httpx.Client(\n    base_url=\"https://crm.example.test\", transport=transport, timeout=2.0\n) as client:\n    print(\"no credential\", client.get(\"/profile\").status_code)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Authentication verifies identity; authorization verifies permissions for an operation and resource. APIs may use Basic authentication, API keys, bearer access tokens, OAuth 2.0 access tokens and scopes, or mutual TLS. JWT is a token format, not a complete authentication protocol.",
+        "Never expose service credentials in React bundles, logs, URLs or checked-in files. Load production secrets from a secure environment or secret manager. Restrict outbound base URLs, validate TLS, avoid unnecessary credential forwarding and enforce tenant/resource authorization."
+      ],
+      "why": "FDE deployments connect systems on behalf of a customer. The integration service must hold scoped credentials securely and verify user-level permission separately. Your JWT refresh-token work provides a good mental model, but service-to-service OAuth flows are provider-specific.",
+      "diagram": [
+        "Obtain scoped credential securely",
+        "Attach authorization header",
+        "Call approved service origin",
+        "Handle authentication and permission outcomes",
+        "Return safe data or failure without leaking secret"
+      ],
+      "comparison": {
+        "title": "Common auth approaches",
+        "headers": [
+          "Mechanism",
+          "Meaning",
+          "Caution"
+        ],
+        "rows": [
+          [
+            "API key",
+            "Service credential",
+            "Scope, rotate, store securely"
+          ],
+          [
+            "Bearer token",
+            "Possession credential",
+            "HTTPS, expiry, scopes"
+          ],
+          [
+            "OAuth 2.0",
+            "Delegated authorization framework",
+            "Provider-supported grant"
+          ],
+          [
+            "Basic auth",
+            "Username/password encoding",
+            "TLS required"
+          ],
+          [
+            "mTLS",
+            "Certificate-based client identity",
+            "Certificate lifecycle"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Secure secret configuration",
+          "text": "For a real service use a secret manager or environment variable. This supporting snippet reads a token only when explicitly configured; it does not send a request.",
+          "files": [
+            {
+              "name": "secret_config.py",
+              "code": "import os\n\ndef crm_headers():\n    token = os.environ[\"CRM_ACCESS_TOKEN\"]\n    return {\"Authorization\": f\"Bearer {token}\"}\n"
+            }
+          ]
+        },
+        {
+          "title": "JWT and OAuth",
+          "text": "A bearer token may be opaque or JWT. For JWT verification use appropriate maintained libraries, verify signature, issuer, audience and expiry. OAuth authorization-code and client-credentials flows have different purposes; do not blindly retry refresh for every 403."
+        },
+        {
+          "title": "Tenant and resource scope",
+          "text": "A service credential is not proof that a user's requested resource is permitted. Check tenant ownership and permissions before calling privileged operations, and minimize data sent upstream."
+        },
+        {
+          "title": "Outbound trust boundary",
+          "text": "Use fixed allowlisted service origins, TLS verification, constrained redirects, response size limits and secret-safe structured logs. A user-provided URL can lead to SSRF or credential exposure."
+        }
+      ],
+      "interviews": [
+        [
+          "401 vs 403?",
+          "401 is missing/invalid authentication; 403 is permission refusal despite possible valid identity."
+        ],
+        [
+          "Where store API secrets?",
+          "Server-side secure environment/secret store, not frontend bundles or source."
+        ],
+        [
+          "Is decoding a JWT enough?",
+          "No; verify signature and required claims using trusted configuration."
+        ],
+        [
+          "Why minimize scope?",
+          "Limit impact if a credential is misused or compromised."
+        ],
+        [
+          "Why restrict outbound URLs?",
+          "Prevent unintended destinations, SSRF and credential leakage."
+        ]
+      ],
+      "assignment": [
+        "Mock an authenticated profile endpoint and denied admin endpoint.",
+        "Test missing bearer credential.",
+        "Draw server-side secret and frontend identity boundaries.",
+        "Explain how to implement scoped token refresh and safe logging using a real provider's documented flow."
+      ],
+      "assignment_answer": "profile 200; admin 403; no credential 401. Demo role and token are synthetic.",
+      "quiz": [
+        [
+          "Where should a real service credential be stored?",
+          [
+            "React bundle",
+            "GitHub source",
+            "URL query",
+            "Server-side secret storage"
+          ],
+          3,
+          "Keep credentials outside public clients and source."
+        ],
+        [
+          "Which header commonly carries bearer access tokens?",
+          [
+            "Authorization",
+            "Accept",
+            "Content-Length",
+            "Host"
+          ],
+          0,
+          "Bearer tokens use Authorization."
+        ],
+        [
+          "Valid identity lacks access. Which code is appropriate?",
+          [
+            "201",
+            "403",
+            "204",
+            "200"
+          ],
+          1,
+          "403 represents forbidden."
+        ],
+        [
+          "What must JWT verification include?",
+          [
+            "Only decode",
+            "Only expiry text",
+            "Signature and required claims",
+            "Print token"
+          ],
+          2,
+          "Verify trusted signature and required claims."
+        ],
+        [
+          "Why use approved service base URLs?",
+          [
+            "Reduce SSRF and credential exposure",
+            "Allow arbitrary URLs",
+            "Disable TLS",
+            "Expose internal services"
+          ],
+          0,
+          "Outbound destinations must be constrained."
+        ]
+      ],
+      "lab": "api-auth",
+      "expected_code_output": "profile 200\nadmin 403\nno credential 401"
+    }
+  },
+  "1/5.14.5": {
+    "section": {
+      "id": "1/5.14.5",
+      "number": "5.14.5",
+      "title": "Adapter design pattern and provider-independent contracts",
+      "unit": "API integration and adapters",
+      "status": "upcoming",
+      "concepts": [
+        "An adapter translates a dependency's interface and data into the contract expected by the application. It hides provider-specific URL paths, field names, status labels and transport behavior from domain logic.",
+        "Define a canonical Pydantic model for business records and a Protocol for the expected interface. Inject a concrete implementation (real adapter, fake or alternate provider) rather than coupling every workflow to a vendor. Protocols document structure but do not validate external payloads at runtime."
+      ],
+      "example": "Both CRMAdapter and FakeSource satisfy TicketSource. The caller displays each canonical Ticket using the same business function.",
+      "check": [
+        "What is the adapter pattern?",
+        "Translate an external interface into the application's expected contract."
+      ],
+      "interview": [
+        "Why define a canonical model?",
+        "Decouple domain logic from vendor-specific representations and validate trusted boundaries."
+      ],
+      "tasks": [
+        "Build canonical Ticket and TicketSource Protocol."
+      ],
+      "detail": {
+        "diagram": [
+          "Define canonical Ticket contract",
+          "Define TicketSource interface",
+          "Translate provider fields/status",
+          "Validate canonical model and requested ID",
+          "Inject adapter into business service"
+        ],
+        "walkthrough": [
+          "The CRM responds with case_id, subject and state ACTIVE. CRMAdapter maps those to id, title and status open.",
+          "The adapter validates resulting Ticket and verifies returned identity equals the requested ticket. An unknown external status should fail instead of silently defaulting.",
+          "summarize calls a TicketSource Protocol; it has no knowledge of CRM endpoint paths, HTTPX or provider field names.",
+          "FakeSource implements the same interface and returns deterministic data. It can test business behavior independently of the vendor."
+        ],
+        "mistake": "Do not spread raw vendor field names into domain logic, silently map unknown states, ignore mismatched IDs or assume a Protocol itself validates response data.",
+        "practice_check": "101: Server down (open); 101: Fake ticket (open). Both use the same caller."
+      },
+      "code": "from typing import Protocol, Literal\nimport httpx\nfrom pydantic import BaseModel, ConfigDict\n\nclass Ticket(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n    id: int\n    title: str\n    status: Literal[\"open\", \"resolved\"]\n\nclass TicketSource(Protocol):\n    def fetch(self, ticket_id: int) -> Ticket: ...\n\nclass FakeSource:\n    def fetch(self, ticket_id: int) -> Ticket:\n        return Ticket(id=ticket_id, title=\"Fake ticket\", status=\"open\")\n\nclass CRMAdapter:\n    def __init__(self, client):\n        self.client = client\n\n    def fetch(self, ticket_id: int) -> Ticket:\n        response = self.client.get(f\"/cases/{ticket_id}\")\n        response.raise_for_status()\n        raw = response.json()\n        status = {\"ACTIVE\": \"open\", \"CLOSED\": \"resolved\"}[raw[\"state\"]]\n        result = Ticket.model_validate({\n            \"id\": raw[\"case_id\"], \"title\": raw[\"subject\"], \"status\": status\n        })\n        if result.id != ticket_id:\n            raise ValueError(\"Mismatched ticket\")\n        return result\n\ndef summarize(source: TicketSource, ticket_id: int) -> str:\n    ticket = source.fetch(ticket_id)\n    return f\"{ticket.id}: {ticket.title} ({ticket.status})\"\n\ndef mock(request):\n    return httpx.Response(200, json={\n        \"case_id\": 101, \"subject\": \"Server down\", \"state\": \"ACTIVE\"\n    })\n\nwith httpx.Client(\n    base_url=\"https://crm.example.test\",\n    transport=httpx.MockTransport(mock), timeout=2.0\n) as client:\n    print(summarize(CRMAdapter(client), 101))\n    print(summarize(FakeSource(), 101))\n"
+    },
+    "teaching": {
+      "intro": [
+        "An adapter translates a dependency's interface and data into the contract expected by the application. It hides provider-specific URL paths, field names, status labels and transport behavior from domain logic.",
+        "Define a canonical Pydantic model for business records and a Protocol for the expected interface. Inject a concrete implementation (real adapter, fake or alternate provider) rather than coupling every workflow to a vendor. Protocols document structure but do not validate external payloads at runtime."
+      ],
+      "why": "FDEs often integrate several customers with different CRMs/ERPs. A canonical contract lets the same ticket workflow consume provider-specific records, swap adapters and run tests without a paid service. Unknown status or wrong resource identity must be rejected rather than guessed.",
+      "diagram": [
+        "Define canonical Ticket contract",
+        "Define TicketSource interface",
+        "Translate provider fields/status",
+        "Validate canonical model and requested ID",
+        "Inject adapter into business service"
+      ],
+      "comparison": {
+        "title": "Layer responsibilities",
+        "headers": [
+          "Layer",
+          "Responsibility"
+        ],
+        "rows": [
+          [
+            "Domain model",
+            "Canonical validated Ticket"
+          ],
+          [
+            "Protocol",
+            "Expected fetch operation"
+          ],
+          [
+            "Adapter",
+            "Provider request and mapping"
+          ],
+          [
+            "Service",
+            "Business decision logic"
+          ],
+          [
+            "Fake",
+            "Deterministic offline tests"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Adapter vs raw API response",
+          "text": "Do not leak provider-specific response dictionaries across the application. Map external fields explicitly to a stable internal model."
+        },
+        {
+          "title": "Dependency injection",
+          "text": "Pass the adapter through constructor/function arguments. Avoid new provider clients inside every service function. Resolve provider selection from trusted configuration."
+        },
+        {
+          "title": "Validate mapping and identity",
+          "text": "Reject missing fields, unknown statuses, invalid types and mismatched resource IDs. Canonical schema correctness does not prove access authorization; verify source and tenant separately."
+        },
+        {
+          "title": "Provider replacement tests",
+          "text": "Test valid mapping, extra provider fields, unsupported state and wrong resource ID. Mock external HTTP, then test business logic with FakeSource. Real vendor sandbox contract tests are a later integration step."
+        }
+      ],
+      "interviews": [
+        [
+          "What is the adapter pattern?",
+          "Translate an external interface into the application's expected contract."
+        ],
+        [
+          "Why define a canonical model?",
+          "Decouple domain logic from vendor-specific representations and validate trusted boundaries."
+        ],
+        [
+          "What does Protocol provide?",
+          "A structural interface for static analysis and dependency injection."
+        ],
+        [
+          "How does a fake adapter help?",
+          "Test business logic without network or provider dependencies."
+        ],
+        [
+          "How handle an unknown vendor status?",
+          "Reject or explicitly route to review; never guess silently."
+        ]
+      ],
+      "assignment": [
+        "Build canonical Ticket and TicketSource Protocol.",
+        "Map CRM case_id/subject/state into canonical fields.",
+        "Inject FakeSource for the same summarize function.",
+        "Test unsupported state, mismatched ticket ID and wrong types."
+      ],
+      "assignment_answer": "101: Server down (open); 101: Fake ticket (open). Both use the same caller.",
+      "quiz": [
+        [
+          "What is an adapter's responsibility?",
+          [
+            "Replace all business rules",
+            "Translate provider interface/data",
+            "Store API passwords in frontend",
+            "Train a model"
+          ],
+          1,
+          "Adapters hide provider-specific details."
+        ],
+        [
+          "Which type defines the canonical structure?",
+          [
+            "Ticket Pydantic model",
+            "HTTP status only",
+            "URL",
+            "time.sleep"
+          ],
+          0,
+          "The model enforces internal shape."
+        ],
+        [
+          "Why inject FakeSource?",
+          [
+            "To make real API calls",
+            "To bypass authorization",
+            "Deterministic tests",
+            "To hide errors"
+          ],
+          2,
+          "A fake allows offline testing."
+        ],
+        [
+          "Unknown external state should be?",
+          [
+            "Silently mapped to open",
+            "Ignored",
+            "Random",
+            "Rejected or reviewed"
+          ],
+          3,
+          "Avoid fabricated business state."
+        ],
+        [
+          "What should adapter verify about requested ticket ID?",
+          [
+            "Returned ID matches requested ID",
+            "Any ID accepted",
+            "Use model opinion",
+            "Only title"
+          ],
+          0,
+          "Prevent mismatched data from crossing boundary."
+        ]
+      ],
+      "lab": "api-adapter",
+      "expected_code_output": "101: Server down (open)\n101: Fake ticket (open)"
+    }
+  },
+  "1/5.14.6": {
+    "section": {
+      "id": "1/5.14.6",
+      "number": "5.14.6",
+      "title": "Local Ollama API integration and model adapters",
+      "unit": "API integration and adapters",
+      "status": "upcoming",
+      "concepts": [
+        "Ollama can expose local models through its native HTTP API, typically bound to loopback port 11434. POST /api/chat receives a model name and ordered messages. Setting stream:false asks for a completed response object rather than incremental response records.",
+        "The lesson uses HTTPX MockTransport to exercise the native chat request shape without downloading or running a model. For a real local model, choose an installed model name explicitly, use a fixed loopback endpoint, set budgets and validate model outputs; no cloud or paid API is necessary."
+      ],
+      "example": "Three cases: completed fake answer, missing model 404, invalid or incomplete response. The model name demo-local is a fixture, not a downloadable model.",
+      "check": [
+        "What is the native Ollama chat endpoint?",
+        "POST /api/chat on the configured Ollama service."
+      ],
+      "interview": [
+        "Why specify stream:false?",
+        "Request a completed response rather than a stream for this adapter."
+      ],
+      "tasks": [
+        "Run the mock chat adapter without a model."
+      ],
+      "detail": {
+        "diagram": [
+          "Choose installed model from trusted config",
+          "Build native /api/chat JSON request",
+          "Send via fixed loopback client",
+          "Check status and completed message schema",
+          "Return text as an untrusted suggestion"
+        ],
+        "walkthrough": [
+          "ask sends model, messages and stream:false. The mock asserts the path and non-streaming mode.",
+          "A completed response provides message.role assistant, nonempty content and done:true. Pydantic returns the text only if those requirements pass.",
+          "A missing model returns 404 and an incomplete response fails validation. No real Ollama endpoint is contacted in the example.",
+          "For optional live use run ollama list, choose an installed model, replace MockTransport with a normal client at 127.0.0.1:11434. Do not expose port 11434 publicly; add resource limits and trusted access."
+        ],
+        "mistake": "Do not assume a fixture model exists, expose unauthenticated local inference publicly, enable cloud calls implicitly or treat model output as verified customer facts.",
+        "practice_check": "Local mock answer; HTTP 404; invalid or incomplete model response. No Ollama service needed."
+      },
+      "code": "import httpx\nfrom typing import Literal\nfrom pydantic import BaseModel, Field, ValidationError\n\nclass Message(BaseModel):\n    role: Literal[\"assistant\"]\n    content: str = Field(min_length=1)\n\nclass ChatReply(BaseModel):\n    message: Message\n    done: Literal[True]\n\ndef ask(client, model, prompt):\n    response = client.post(\"/api/chat\", json={\n        \"model\": model,\n        \"messages\": [{\"role\": \"user\", \"content\": prompt}],\n        \"stream\": False\n    })\n    response.raise_for_status()\n    return ChatReply.model_validate(response.json()).message.content\n\ndef mock(request):\n    import json\n    payload = json.loads(request.content)\n    assert request.url.path == \"/api/chat\"\n    assert payload[\"stream\"] is False\n    if payload[\"model\"] == \"missing\":\n        return httpx.Response(404, json={\"error\": \"model not found\"})\n    if payload[\"messages\"][0][\"content\"] == \"bad schema\":\n        return httpx.Response(200, json={\n            \"message\": {\"role\": \"assistant\", \"content\": \"\"}, \"done\": False\n        })\n    return httpx.Response(200, json={\n        \"message\": {\"role\": \"assistant\", \"content\": \"Local mock answer\"},\n        \"done\": True\n    })\n\nwith httpx.Client(\n    base_url=\"http://127.0.0.1:11434\",\n    transport=httpx.MockTransport(mock), timeout=30.0\n) as client:\n    for model, prompt in (\n        (\"demo-local\", \"Hello\"), (\"missing\", \"Hello\"),\n        (\"demo-local\", \"bad schema\")\n    ):\n        try:\n            print(ask(client, model, prompt))\n        except httpx.HTTPStatusError as exc:\n            print(\"HTTP\", exc.response.status_code)\n        except ValidationError:\n            print(\"invalid or incomplete model response\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Ollama can expose local models through its native HTTP API, typically bound to loopback port 11434. POST /api/chat receives a model name and ordered messages. Setting stream:false asks for a completed response object rather than incremental response records.",
+        "The lesson uses HTTPX MockTransport to exercise the native chat request shape without downloading or running a model. For a real local model, choose an installed model name explicitly, use a fixed loopback endpoint, set budgets and validate model outputs; no cloud or paid API is necessary."
+      ],
+      "why": "Your 8 GB MacBook is a constrained environment. A local provider adapter lets you develop against fakes, then try a small already-installed model and conservative concurrency. Local inference still consumes RAM, CPU/GPU and time; model responses are not guaranteed factual.",
+      "diagram": [
+        "Choose installed model from trusted config",
+        "Build native /api/chat JSON request",
+        "Send via fixed loopback client",
+        "Check status and completed message schema",
+        "Return text as an untrusted suggestion"
+      ],
+      "comparison": {
+        "title": "Ollama API fields",
+        "headers": [
+          "Field",
+          "Meaning"
+        ],
+        "rows": [
+          [
+            "model",
+            "Exact configured installed model name"
+          ],
+          [
+            "messages",
+            "Role/content chat history"
+          ],
+          [
+            "stream:false",
+            "Completed response mode"
+          ],
+          [
+            "message.content",
+            "Generated response text"
+          ],
+          [
+            "done",
+            "Completion marker"
+          ],
+          [
+            "HTTP/validation errors",
+            "Explicit failure handling"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Optional local setup",
+          "text": "Install/start Ollama only if you choose. Run ollama list and choose an already installed small model; no model downloads are part of this lesson. Set OLLAMA_MODEL to its exact name."
+        },
+        {
+          "title": "Live adapter usage",
+          "text": "The runnable main code is entirely mocked. Optional live use: invoke the same ask function with httpx.Client(base_url='http://127.0.0.1:11434', timeout=...) and os.environ['OLLAMA_MODEL']. Keep inference local and verify the selected model is installed; do not silently use cloud models."
+        },
+        {
+          "title": "Resource budget and privacy",
+          "text": "Use a conservative context length, output limit, timeout and concurrency (start with one model request). Measure real memory and latency; context overhead can be substantial. Keep Ollama bound to loopback and avoid sending private data to a remote endpoint."
+        },
+        {
+          "title": "Model output boundary",
+          "text": "message.content is text, not evidence of factual correctness or valid business actions. For structured outputs use an explicit schema, validate separately, ground against trusted customer data and require authorization/review when needed."
+        }
+      ],
+      "interviews": [
+        [
+          "What is the native Ollama chat endpoint?",
+          "POST /api/chat on the configured Ollama service."
+        ],
+        [
+          "Why specify stream:false?",
+          "Request a completed response rather than a stream for this adapter."
+        ],
+        [
+          "What fields are included in a chat request?",
+          "Model name and ordered messages, with options such as stream."
+        ],
+        [
+          "Why avoid mandatory model downloads?",
+          "Tests can use fakes; local models consume storage, memory and compute."
+        ],
+        [
+          "Can a valid assistant text be treated as approved business data?",
+          "No, validate and verify separately."
+        ]
+      ],
+      "assignment": [
+        "Run the mock chat adapter without a model.",
+        "Verify missing-model and incomplete-reply behavior.",
+        "Identify the actual model name using ollama list only if installed.",
+        "Design a bounded, local-only adapter and explain output verification."
+      ],
+      "assignment_answer": "Local mock answer; HTTP 404; invalid or incomplete model response. No Ollama service needed.",
+      "quiz": [
+        [
+          "Which native endpoint sends chat messages?",
+          [
+            "/api/chat",
+            "/tickets",
+            "/sql",
+            "/static"
+          ],
+          0,
+          "Ollama native chat endpoint."
+        ],
+        [
+          "Which setting requests non-streaming mode?",
+          [
+            "stream:true",
+            "stream:false",
+            "done:false",
+            "status:500"
+          ],
+          1,
+          "The adapter expects one completed response object."
+        ],
+        [
+          "Which response field contains generated text?",
+          [
+            "model only",
+            "HTTP headers",
+            "message.content",
+            "URL"
+          ],
+          2,
+          "The assistant message contains content."
+        ],
+        [
+          "What is demo-local in this code?",
+          [
+            "Real model installed automatically",
+            "Paid model",
+            "Credentials",
+            "Synthetic fixture name"
+          ],
+          3,
+          "No actual model is downloaded or invoked."
+        ],
+        [
+          "Which is appropriate for limited RAM?",
+          [
+            "Measure small local model and bound concurrency",
+            "Launch hundreds of generations",
+            "Expose Ollama publicly",
+            "Trust all AI output"
+          ],
+          0,
+          "Keep inference capacity controlled."
+        ]
+      ],
+      "lab": "api-ollama",
+      "expected_code_output": "Local mock answer\nHTTP 404\ninvalid or incomplete model response"
+    }
+  },
+  "1/5.14.7": {
+    "section": {
+      "id": "1/5.14.7",
+      "number": "5.14.7",
+      "title": "Webhooks, raw-body signatures and idempotent inboxes",
+      "unit": "API integration and adapters",
+      "status": "upcoming",
+      "concepts": [
+        "A webhook is an incoming HTTP notification sent by another system when an event occurs. Verify provider authenticity over the original raw request bytes before trusting or parsing the event. A common provider-specific mechanism is HMAC-SHA256 with a shared secret and a constant-time comparison.",
+        "Webhooks can be delivered repeatedly, out of order, or replayed. Deduplicate a stable signed event identity in a durable database. A unique key and atomic transaction protect local writes from duplicate deliveries; timestamp/nonce checks, provider-specific replay policy, and external side effects require further design."
+      ],
+      "example": "Valid signed event accepted, exact duplicate ignored, altered bytes with old signature rejected, signed conflicting ID rejected. Only one local audit effect.",
+      "check": [
+        "Webhook vs polling?",
+        "Webhook pushes an event; polling repeatedly requests current state."
+      ],
+      "interview": [
+        "Why verify raw bytes?",
+        "Reserializing JSON can change the byte sequence used to compute the signature."
+      ],
+      "tasks": [
+        "Generate and verify a signed sample webhook."
+      ],
+      "detail": {
+        "diagram": [
+          "Receive raw webhook bytes",
+          "Verify signature before parsing",
+          "Validate typed event and signed identity",
+          "Insert unique inbox event in transaction",
+          "Apply local audit effect once / acknowledge duplicate"
+        ],
+        "walkthrough": [
+          "sign calculates demo HMAC over raw bytes. accept verifies signature using compare_digest and rejects tampered bytes before model parsing.",
+          "Pydantic validates event type, ID and invoice ID. The signed event_id is used as the unique inbox key.",
+          "The transaction inserts inbox row and audit record once. Identical replay receives duplicate ignored; same event ID with another valid signature but changed body returns conflict.",
+          "Only one audit row exists. The in-memory SQLite fixture illustrates atomic deduplication but is not durable across restart; use on-disk transactional storage and replay/timestamp policy in production."
+        ],
+        "mistake": "Do not verify reserialized JSON, use demo secrets in production, treat signatures as replay prevention, or claim local deduplication makes remote side effects exactly-once.",
+        "practice_check": "200 accepted; 200 duplicate ignored; 401 invalid signature; 409 event ID conflict; audit rows: 1."
+      },
+      "code": "import hashlib\nimport hmac\nimport json\nimport sqlite3\nfrom typing import Literal\nfrom pydantic import BaseModel, ConfigDict, Field, ValidationError\n\nSECRET = b\"demo-only-secret\"\n\nclass Event(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n    event_id: str = Field(min_length=1, max_length=128)\n    event_type: Literal[\"invoice.paid\"]\n    invoice_id: str = Field(min_length=1, max_length=128)\n\ndef sign(raw):\n    return \"sha256=\" + hmac.new(SECRET, raw, hashlib.sha256).hexdigest()\n\ndef accept(conn, raw, signature):\n    if not isinstance(signature, str) or not signature.isascii():\n        return 401, \"invalid signature\"\n    if not hmac.compare_digest(sign(raw), signature):\n        return 401, \"invalid signature\"\n    try:\n        event = Event.model_validate_json(raw)\n    except ValidationError:\n        return 422, \"invalid payload\"\n    digest = hashlib.sha256(raw).hexdigest()\n\n    with conn:\n        inserted = conn.execute(\n            \"INSERT INTO inbox(event_id, digest) VALUES (?, ?) ON CONFLICT(event_id) DO NOTHING\",\n            (event.event_id, digest)\n        ).rowcount\n        if not inserted:\n            previous = conn.execute(\n                \"SELECT digest FROM inbox WHERE event_id = ?\", (event.event_id,)\n            ).fetchone()[0]\n            if previous != digest:\n                return 409, \"event ID conflict\"\n            return 200, \"duplicate ignored\"\n        conn.execute(\n            \"INSERT INTO audit(event_id, invoice_id) VALUES (?, ?)\",\n            (event.event_id, event.invoice_id)\n        )\n    return 200, \"accepted\"\n\nconn = sqlite3.connect(\":memory:\")\nconn.executescript(\"\"\"\nCREATE TABLE inbox(event_id TEXT PRIMARY KEY, digest TEXT NOT NULL);\nCREATE TABLE audit(event_id TEXT PRIMARY KEY, invoice_id TEXT NOT NULL);\n\"\"\")\nraw = json.dumps({\n    \"event_id\": \"evt-101\", \"event_type\": \"invoice.paid\", \"invoice_id\": \"INV-101\"\n}).encode()\nchanged = raw.replace(b\"INV-101\", b\"INV-999\")\nfor body, sig in ((raw, sign(raw)), (raw, sign(raw)), (changed, sign(raw)), (changed, sign(changed))):\n    print(*accept(conn, body, sig))\nprint(\"audit rows:\", conn.execute(\"SELECT COUNT(*) FROM audit\").fetchone()[0])\nconn.close()\n"
+    },
+    "teaching": {
+      "intro": [
+        "A webhook is an incoming HTTP notification sent by another system when an event occurs. Verify provider authenticity over the original raw request bytes before trusting or parsing the event. A common provider-specific mechanism is HMAC-SHA256 with a shared secret and a constant-time comparison.",
+        "Webhooks can be delivered repeatedly, out of order, or replayed. Deduplicate a stable signed event identity in a durable database. A unique key and atomic transaction protect local writes from duplicate deliveries; timestamp/nonce checks, provider-specific replay policy, and external side effects require further design."
+      ],
+      "why": "Your Stripe webhook experience is directly relevant. Verify provider-specific signature formats using the documented SDK/header scheme; do not reconstruct parsed JSON before verifying. The demo uses its own simple signed-body format, not Stripe or GitHub's complete protocol.",
+      "diagram": [
+        "Receive raw webhook bytes",
+        "Verify signature before parsing",
+        "Validate typed event and signed identity",
+        "Insert unique inbox event in transaction",
+        "Apply local audit effect once / acknowledge duplicate"
+      ],
+      "comparison": {
+        "title": "Webhook reliability controls",
+        "headers": [
+          "Control",
+          "Purpose"
+        ],
+        "rows": [
+          [
+            "HMAC raw bytes",
+            "Verify body integrity/authenticity per shared-secret scheme"
+          ],
+          [
+            "constant-time compare",
+            "Reduce timing leakage"
+          ],
+          [
+            "Typed event",
+            "Validate structure"
+          ],
+          [
+            "Unique inbox ID",
+            "Deduplicate event delivery"
+          ],
+          [
+            "Transaction",
+            "Atomic local inbox/effect"
+          ],
+          [
+            "Timestamp / replay controls",
+            "Limit replay according to provider contract"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Polling versus webhooks",
+          "text": "Polling periodically asks for a status; webhooks send a notification when an event occurs. Webhooks still require verification, retries, deduplication and reconciliation."
+        },
+        {
+          "title": "Raw body verification",
+          "text": "Signatures operate on exact bytes; JSON parsing and reserialization can change byte representation. Use provider-specific official verification logic, secret rotation and signed timestamps where specified."
+        },
+        {
+          "title": "Inbox / outbox and idempotency",
+          "text": "Store idempotency keys with a unique index. Keep local state changes atomic with inbox persistence. For external effects, use an outbox, idempotency key and reconciliation rather than assuming a local transaction covers remote calls."
+        },
+        {
+          "title": "Demo limitations",
+          "text": "The fixture uses a non-secret demo key, in-memory database, raw HMAC without timestamp, one event type and only an audit insert. Real webhook systems need durable storage, replay protection, request size limits, trusted event routing and tenant validation."
+        }
+      ],
+      "interviews": [
+        [
+          "Webhook vs polling?",
+          "Webhook pushes an event; polling repeatedly requests current state."
+        ],
+        [
+          "Why verify raw bytes?",
+          "Reserializing JSON can change the byte sequence used to compute the signature."
+        ],
+        [
+          "Why use hmac.compare_digest?",
+          "Use a timing-resistant comparison for expected and supplied signatures."
+        ],
+        [
+          "Does valid HMAC prevent duplicate delivery?",
+          "No; signed events can be replayed, so persistent deduplication and replay policy are needed."
+        ],
+        [
+          "Does local transaction guarantee exactly once across payment provider?",
+          "No; handle external idempotency, outbox and reconciliation separately."
+        ]
+      ],
+      "assignment": [
+        "Generate and verify a signed sample webhook.",
+        "Replay identical event and count audit rows.",
+        "Tamper with body and send old signature.",
+        "Send a newly signed conflicting event ID; design durable replay and external effect handling."
+      ],
+      "assignment_answer": "200 accepted; 200 duplicate ignored; 401 invalid signature; 409 event ID conflict; audit rows: 1.",
+      "quiz": [
+        [
+          "What should be verified before parsing a signed webhook?",
+          [
+            "Raw body signature",
+            "Customer name",
+            "SQL count",
+            "React theme"
+          ],
+          0,
+          "Verify authenticity over the provider-defined bytes."
+        ],
+        [
+          "Which comparison is appropriate for HMAC signatures?",
+          [
+            "Plain equality only",
+            "hmac.compare_digest",
+            "String sorting",
+            "Regex only"
+          ],
+          1,
+          "Use timing-resistant comparison."
+        ],
+        [
+          "What prevents duplicate inbox inserts?",
+          [
+            "HTTP 200 alone",
+            "A print statement",
+            "Unique event ID constraint",
+            "Token length"
+          ],
+          2,
+          "The unique database key enforces deduplication."
+        ],
+        [
+          "Same signed event ID with altered payload: demo response?",
+          [
+            "201",
+            "204",
+            "200 accepted again",
+            "409 conflict"
+          ],
+          3,
+          "Do not treat differing payload as identical replay."
+        ],
+        [
+          "Does this in-memory database survive restart?",
+          [
+            "No",
+            "Always",
+            "Only on Mac",
+            "Only if signed"
+          ],
+          0,
+          "Durable production storage is separate."
+        ]
+      ],
+      "lab": "api-webhook",
+      "expected_code_output": "200 accepted\n200 duplicate ignored\n401 invalid signature\n409 event ID conflict\naudit rows: 1"
+    }
+  },
+  "1/5.14.8": {
+    "section": {
+      "id": "1/5.14.8",
+      "number": "5.14.8",
+      "title": "Pagination, bounded retries and rate-limit handling",
+      "unit": "API integration and adapters",
+      "status": "upcoming",
+      "concepts": [
+        "Paginated APIs return a bounded portion of records. Offset/page pagination uses a numeric position; cursor pagination uses an opaque continuation token. Follow the provider's contract and stop when there is no next page; never invent or increment opaque cursors.",
+        "For safe idempotent reads, bounded retries for classified transient statuses may be appropriate. Respect Retry-After and service quotas, use measured backoff/jitter and total deadlines in production, and prevent infinite pagination loops via cursor tracking and page limits."
+      ],
+      "example": "Two successful pages, one retry, duplicate ID ignored, three total HTTP requests. Status 503 alone does not imply all request types are safe to retry.",
+      "check": [
+        "Why prefer cursor pagination for some mutable collections?",
+        "An opaque provider continuation can provide more stable traversal when supported; consistency guarantees depend on the provider."
+      ],
+      "interview": [
+        "What is Retry-After?",
+        "An HTTP response header describing a delay (seconds or date) before another request."
+      ],
+      "tasks": [
+        "Mock two pages and one transient 503."
+      ],
+      "detail": {
+        "diagram": [
+          "Request first page",
+          "Retry eligible transient read within budget",
+          "Validate returned items and cursor",
+          "Yield unique records and follow cursor",
+          "Stop at null or fail explicitly on loop/budget"
+        ],
+        "walkthrough": [
+          "The first GET returns 503; fetch_page retries once, using no sleep only because this is an offline fixture.",
+          "The first successful page contains 101,102 and a cursor next-page. The next page contains duplicate 102 plus 103 and a null cursor.",
+          "iter_tickets yields unique IDs 101,102,103; the repeated item is deduplicated in the ID-only demo.",
+          "The code tracks seen cursors and caps pages to reject loops or incomplete traversal. The in-memory dedup set grows with records; persist bounded checkpoints/unique keys for real large jobs."
+        ],
+        "mistake": "Do not invent cursor tokens, loop forever, silently call an incomplete traversal successful, retry without budgets or assume an in-memory ID set is bounded for huge datasets.",
+        "practice_check": "retry 503; IDs: [101, 102, 103]; requests: 3."
+      },
+      "code": "import httpx\nfrom pydantic import BaseModel, ConfigDict\n\nclass Item(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n    id: int\n\nclass Page(BaseModel):\n    items: list[Item]\n    next_cursor: str | None\n\ndef fetch_page(client, cursor, max_attempts=2):\n    if max_attempts < 1:\n        raise ValueError(\"invalid attempt budget\")\n    params = {} if cursor is None else {\"cursor\": cursor}\n    for attempt in range(max_attempts):\n        response = client.get(\"/tickets\", params=params)\n        if response.status_code == 503 and attempt + 1 < max_attempts:\n            print(\"retry 503\")\n            continue\n        response.raise_for_status()\n        return Page.model_validate(response.json())\n\ndef iter_tickets(client, max_pages=5):\n    cursor = None\n    seen_cursors = set()\n    seen_ids = set()\n    for _ in range(max_pages):\n        if cursor in seen_cursors:\n            raise ValueError(\"repeated cursor\")\n        seen_cursors.add(cursor)\n        page = fetch_page(client, cursor)\n        for item in page.items:\n            if item.id not in seen_ids:\n                seen_ids.add(item.id)\n                yield item\n        cursor = page.next_cursor\n        if cursor is None:\n            return\n    raise ValueError(\"page budget exhausted\")\n\ncalls = 0\ndef mock(request):\n    global calls\n    calls += 1\n    if calls == 1:\n        return httpx.Response(503)\n    if request.url.params.get(\"cursor\") is None:\n        return httpx.Response(200, json={\n            \"items\": [{\"id\": 101}, {\"id\": 102}], \"next_cursor\": \"next-page\"\n        })\n    return httpx.Response(200, json={\n        \"items\": [{\"id\": 102}, {\"id\": 103}], \"next_cursor\": None\n    })\n\nwith httpx.Client(\n    base_url=\"https://crm.example.test\",\n    transport=httpx.MockTransport(mock), timeout=2.0\n) as client:\n    print(\"IDs:\", [item.id for item in iter_tickets(client)])\n    print(\"requests:\", calls)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Paginated APIs return a bounded portion of records. Offset/page pagination uses a numeric position; cursor pagination uses an opaque continuation token. Follow the provider's contract and stop when there is no next page; never invent or increment opaque cursors.",
+        "For safe idempotent reads, bounded retries for classified transient statuses may be appropriate. Respect Retry-After and service quotas, use measured backoff/jitter and total deadlines in production, and prevent infinite pagination loops via cursor tracking and page limits."
+      ],
+      "why": "FDE ingestion pipelines must handle thousands of customer records without unbounded requests or memory. Pagination plus batching, deduplication and retry budgets protect service capacity. For large datasets persist dedup/checkpoint state instead of keeping all IDs in memory.",
+      "diagram": [
+        "Request first page",
+        "Retry eligible transient read within budget",
+        "Validate returned items and cursor",
+        "Yield unique records and follow cursor",
+        "Stop at null or fail explicitly on loop/budget"
+      ],
+      "comparison": {
+        "title": "Pagination and failure policies",
+        "headers": [
+          "Concept",
+          "Approach"
+        ],
+        "rows": [
+          [
+            "Offset/page",
+            "Numeric position; can shift with changing data"
+          ],
+          [
+            "Cursor",
+            "Opaque continuation token"
+          ],
+          [
+            "429",
+            "Respect quota and Retry-After per provider"
+          ],
+          [
+            "503",
+            "Bounded retry for safe reads"
+          ],
+          [
+            "Repeated cursor",
+            "Stop and report"
+          ],
+          [
+            "Large dataset",
+            "Stream records; durable checkpoints/dedup"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Cursor pagination",
+          "text": "Treat next_cursor as opaque; use it as a query parameter. A null cursor in this contract means end of results. Some APIs use different end markers; follow the documented schema."
+        },
+        {
+          "title": "Retry with limits",
+          "text": "The example allows at most two attempts per page; it intentionally omits actual sleeping. In production classify transient exceptions and statuses, honor Retry-After (seconds or HTTP-date if supplied), back off with jitter and respect an overall deadline."
+        },
+        {
+          "title": "Deduplication and consistency",
+          "text": "This fixture only includes ID values. Real records with the same ID may have changed, so compare versions or use upsert/reconciliation. Store checkpoints and unique IDs durably for very large datasets."
+        },
+        {
+          "title": "Prevent endless or unsafe traversal",
+          "text": "Detect repeated cursor and max page budget. Never report successful completion if the budget ends before the terminal cursor. Avoid following arbitrary next-page URLs or redirects carrying credentials."
+        }
+      ],
+      "interviews": [
+        [
+          "Why prefer cursor pagination for some mutable collections?",
+          "An opaque provider continuation can provide more stable traversal when supported; consistency guarantees depend on the provider."
+        ],
+        [
+          "What is Retry-After?",
+          "An HTTP response header describing a delay (seconds or date) before another request."
+        ],
+        [
+          "How prevent infinite pagination?",
+          "Track cursors, enforce page/time budgets and stop explicitly."
+        ],
+        [
+          "Why not retry every request?",
+          "Non-idempotent operations and permanent failures require different policies."
+        ],
+        [
+          "How process very large APIs?",
+          "Stream pages, batch writes and persist checkpoints/dedup with bounded resources."
+        ]
+      ],
+      "assignment": [
+        "Mock two pages and one transient 503.",
+        "Deduplicate repeated IDs while yielding lazily.",
+        "Test repeated cursor and exhausted page budget.",
+        "Design production retry, quota, checkpoint and changed-record policy."
+      ],
+      "assignment_answer": "retry 503; IDs: [101, 102, 103]; requests: 3.",
+      "quiz": [
+        [
+          "What is an opaque cursor?",
+          [
+            "A number to always increment",
+            "Provider continuation token",
+            "Password",
+            "SQL table"
+          ],
+          1,
+          "Pass its value according to the API contract."
+        ],
+        [
+          "What does a null next_cursor mean in this demo?",
+          [
+            "Stop pagination",
+            "Retry forever",
+            "New user",
+            "Delete records"
+          ],
+          0,
+          "The provider signals completion."
+        ],
+        [
+          "What helps prevent a pagination loop?",
+          [
+            "Ignore cursor",
+            "Unlimited pages",
+            "Seen cursor set and page cap",
+            "Disable validation"
+          ],
+          2,
+          "Detect repeated cursors and enforce budget."
+        ],
+        [
+          "What response often includes Retry-After?",
+          [
+            "201",
+            "204",
+            "404",
+            "429"
+          ],
+          3,
+          "Rate-limited responses may specify when to retry."
+        ],
+        [
+          "How handle dedup for very large ingestion?",
+          [
+            "Durable unique keys/checkpoints",
+            "Retain arbitrary all data forever",
+            "Ignore duplicate writes",
+            "Retry all POSTs"
+          ],
+          0,
+          "Persist state rather than assuming unlimited RAM."
+        ]
+      ],
+      "lab": "api-pagination",
+      "expected_code_output": "retry 503\nIDs: [101, 102, 103]\nrequests: 3"
+    }
+  },
+  "1/5.14.9": {
+    "section": {
+      "id": "1/5.14.9",
+      "number": "5.14.9",
+      "title": "Enterprise API integration architecture and FDE capstone",
+      "unit": "API integration and adapters",
+      "status": "upcoming",
+      "concepts": [
+        "An integration layer should isolate transport, authentication, provider mapping and schema validation from deterministic business rules. FastAPI routes expose validated request/response contracts; adapter interfaces and injected dependencies enable testing and provider replacement.",
+        "Use lifespan-managed AsyncClient resources, fixed approved service origins, explicit timeouts, safe error mapping and typed model proposals. Verify tenant authorization before data access and never allow a model suggestion to authorize a write. This capstone uses synthetic CRM and AI providers only."
+      ],
+      "example": "Six requests cover valid suggestion, high-priority review, invalid model review, absent ticket, upstream unavailable and invalid client input.",
+      "check": [
+        "Why separate adapter and business service?",
+        "Avoid vendor-specific coupling and independently test mapping and business policy."
+      ],
+      "interview": [
+        "Why use FastAPI lifespan?",
+        "Manage shared resource lifecycle such as HTTP client connections."
+      ],
+      "tasks": [
+        "Build canonical CRM adapter and fake model."
+      ],
+      "detail": {
+        "diagram": [
+          "Validate incoming request and resource policy",
+          "Fetch CRM data using async adapter",
+          "Normalize and verify canonical Ticket",
+          "Ask fake model and validate priority proposal",
+          "Apply deterministic review/suggestion policy"
+        ],
+        "walkthrough": [
+          "A lifespan scope owns one AsyncClient and injects CRMAdapter plus deterministic FakeModel. The route accepts a strictly positive integer ticket ID.",
+          "CRMAdapter maps case_id and subject to a canonical Ticket and checks identity. Missing ticket maps to 404; unavailable or malformed CRM maps to safe 502.",
+          "The fake model returns low for profile update, high for server down, or unknown for broken provider. A one-second demo model deadline and Pydantic gate handle invalid proposals.",
+          "Only low becomes suggested; high or invalid proposals require review with no selected priority. No record writes, real auth, model, or network occurs. Before production add authorization/tenant filters, bounded fan-out, overall budgets, persistent audit and monitoring."
+        ],
+        "mistake": "Do not expose vendor raw errors, treat AI proposals as approval, create real side effects from the exercise, or assume mock tests prove production authorization, durability or service reliability.",
+        "practice_check": "200 suggested low; 200 review_required None twice; 404; 502; 422. No automatic write or authorization."
+      },
+      "code": "import asyncio\nimport httpx\nfrom contextlib import asynccontextmanager\nfrom typing import Literal\nfrom fastapi import FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel, ConfigDict, Field, ValidationError\n\nclass Ticket(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n    id: int\n    title: str\n\nclass TriageRequest(BaseModel):\n    ticket_id: int = Field(gt=0, strict=True)\n\nclass Proposal(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    priority: Literal[\"low\", \"high\"]\n\nclass Decision(BaseModel):\n    ticket_id: int\n    status: Literal[\"suggested\", \"review_required\"]\n    priority: Literal[\"low\", \"high\"] | None\n\nclass CRMAdapter:\n    def __init__(self, client):\n        self.client = client\n\n    async def fetch(self, ticket_id):\n        response = await self.client.get(f\"/cases/{ticket_id}\")\n        response.raise_for_status()\n        raw = response.json()\n        result = Ticket.model_validate({\n            \"id\": raw[\"case_id\"], \"title\": raw[\"subject\"]\n        })\n        if result.id != ticket_id:\n            raise ValueError(\"mismatched id\")\n        return result\n\nasync def crm_mock(request):\n    ticket_id = int(request.url.path.split(\"/\")[-1])\n    titles = {101: \"Profile update\", 102: \"Server down\", 103: \"Broken provider\"}\n    if ticket_id == 500:\n        return httpx.Response(503)\n    if ticket_id not in titles:\n        return httpx.Response(404)\n    return httpx.Response(200, json={\n        \"case_id\": ticket_id, \"subject\": titles[ticket_id]\n    })\n\nclass FakeModel:\n    async def propose(self, ticket):\n        await asyncio.sleep(0)\n        priority = {\n            \"Profile update\": \"low\", \"Server down\": \"high\",\n            \"Broken provider\": \"unknown\"\n        }[ticket.title]\n        return {\"priority\": priority}\n\n@asynccontextmanager\nasync def lifespan(app):\n    async with httpx.AsyncClient(\n        base_url=\"https://crm.example.test\",\n        transport=httpx.MockTransport(crm_mock), timeout=2.0\n    ) as client:\n        app.state.crm = CRMAdapter(client)\n        app.state.model = FakeModel()\n        yield\n\napp = FastAPI(lifespan=lifespan)\n\n@app.post(\"/triage\", response_model=Decision)\nasync def triage(data: TriageRequest):\n    try:\n        ticket = await app.state.crm.fetch(data.ticket_id)\n    except httpx.HTTPStatusError as exc:\n        if exc.response.status_code == 404:\n            raise HTTPException(404, \"Ticket not found\")\n        raise HTTPException(502, \"CRM unavailable\")\n    except (httpx.RequestError, ValueError, KeyError, TypeError):\n        raise HTTPException(502, \"Invalid or unavailable CRM\")\n    try:\n        async with asyncio.timeout(1):\n            raw = await app.state.model.propose(ticket)\n            proposal = Proposal.model_validate(raw)\n    except (TimeoutError, ValidationError):\n        return Decision(ticket_id=ticket.id, status=\"review_required\", priority=None)\n    if proposal.priority == \"high\":\n        return Decision(ticket_id=ticket.id, status=\"review_required\", priority=None)\n    return Decision(ticket_id=ticket.id, status=\"suggested\", priority=\"low\")\n\nwith TestClient(app) as client:\n    for ticket_id in (101, 102, 103, 999, 500, 0):\n        response = client.post(\"/triage\", json={\"ticket_id\": ticket_id})\n        body = response.json()\n        print(response.status_code, body.get(\"status\", \"-\"), body.get(\"priority\"))\n"
+    },
+    "teaching": {
+      "intro": [
+        "An integration layer should isolate transport, authentication, provider mapping and schema validation from deterministic business rules. FastAPI routes expose validated request/response contracts; adapter interfaces and injected dependencies enable testing and provider replacement.",
+        "Use lifespan-managed AsyncClient resources, fixed approved service origins, explicit timeouts, safe error mapping and typed model proposals. Verify tenant authorization before data access and never allow a model suggestion to authorize a write. This capstone uses synthetic CRM and AI providers only."
+      ],
+      "why": "Combine your React/Node.js background with Python, async programming, Pydantic and adapter design. The goal is a reliable triage workflow under upstream failures, not a demo that works only when every API responds perfectly.",
+      "diagram": [
+        "Validate incoming request and resource policy",
+        "Fetch CRM data using async adapter",
+        "Normalize and verify canonical Ticket",
+        "Ask fake model and validate priority proposal",
+        "Apply deterministic review/suggestion policy"
+      ],
+      "comparison": {
+        "title": "Integration outcomes",
+        "headers": [
+          "Case",
+          "HTTP",
+          "Decision"
+        ],
+        "rows": [
+          [
+            "Profile update",
+            "200",
+            "suggested / low"
+          ],
+          [
+            "High priority",
+            "200",
+            "review_required / null"
+          ],
+          [
+            "Invalid proposal",
+            "200",
+            "review_required / null"
+          ],
+          [
+            "Ticket absent",
+            "404",
+            "Not found"
+          ],
+          [
+            "CRM error",
+            "502",
+            "Safe upstream failure"
+          ],
+          [
+            "Invalid ID",
+            "422",
+            "Request rejected"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Layered design",
+          "text": "React calls an authenticated FastAPI endpoint. Route validates input and resource policy; service coordinates adapters; adapter handles HTTP and canonical mapping; decision policy determines suggested versus review. Persistence/audit are separate responsibilities."
+        },
+        {
+          "title": "Reuse clients and inject dependencies",
+          "text": "The lifespan context owns the mock HTTPX AsyncClient once for the service lifecycle. Real providers should be injected/configured with approved origins, credentials, timeouts and capacity constraints."
+        },
+        {
+          "title": "Failure policy",
+          "text": "Handle known upstream status, transport and mapping failures explicitly. Validate AI output and decide on review for critical or invalid proposals. Do not present a schema-valid AI guess as fact or authorization."
+        },
+        {
+          "title": "Deployment and customer KPIs",
+          "text": "Before deployment add resource authorization, tenant scope, real sandbox contracts, idempotency for writes, overall deadlines, concurrency/rate limits, tracing with redaction and persistent audit. Track p50/p95 latency, upstream failure rate, validation failures, review rate and actual business accuracy."
+        }
+      ],
+      "interviews": [
+        [
+          "Why separate adapter and business service?",
+          "Avoid vendor-specific coupling and independently test mapping and business policy."
+        ],
+        [
+          "Why use FastAPI lifespan?",
+          "Manage shared resource lifecycle such as HTTP client connections."
+        ],
+        [
+          "How map upstream not found versus outage?",
+          "Return 404 only for verified absence under the API contract, and safe 502/503 for upstream failure."
+        ],
+        [
+          "What if the AI proposes unsupported priority?",
+          "Route to review, never guess or auto-execute."
+        ],
+        [
+          "What remains before production?",
+          "Trusted identity, tenant/resource authorization, real integration tests, limits, complete audit, monitoring and secure config."
+        ],
+        [
+          "How test without paid APIs?",
+          "Use MockTransport, FakeModel and FastAPI TestClient for deterministic outcomes."
+        ]
+      ],
+      "assignment": [
+        "Build canonical CRM adapter and fake model.",
+        "Use FastAPI lifespan with managed AsyncClient.",
+        "Test six valid/error scenarios.",
+        "Assert high and invalid AI proposals require review without selected priority.",
+        "Explain authentication, tenant isolation, operational limits and audit design before deployment."
+      ],
+      "assignment_answer": "200 suggested low; 200 review_required None twice; 404; 502; 422. No automatic write or authorization.",
+      "quiz": [
+        [
+          "Where should provider field mapping live?",
+          [
+            "Adapter",
+            "React UI only",
+            "Database password",
+            "AI prompt only"
+          ],
+          0,
+          "Keep vendor details at the adapter boundary."
+        ],
+        [
+          "Which manages shared client lifecycle in this demo?",
+          [
+            "One client per loop iteration",
+            "FastAPI lifespan",
+            "Random global socket",
+            "User prompt"
+          ],
+          1,
+          "Lifespan creates/closes resources."
+        ],
+        [
+          "CRM unavailable response in this demo?",
+          [
+            "200 suggested",
+            "201",
+            "502",
+            "422 always"
+          ],
+          2,
+          "Return a safe upstream failure."
+        ],
+        [
+          "High or invalid AI priority yields?",
+          [
+            "Automatic approval",
+            "Random priority",
+            "Write to production",
+            "review_required"
+          ],
+          3,
+          "Deterministic review policy."
+        ],
+        [
+          "Does the demo implement actual tenant authorization?",
+          [
+            "No",
+            "Yes always",
+            "Only for low",
+            "Only with TestClient"
+          ],
+          0,
+          "Production auth/tenant isolation is not part of the local demo."
+        ]
+      ],
+      "lab": "api-capstone",
+      "expected_code_output": "200 suggested low\n200 review_required None\n200 review_required None\n404 - None\n502 - None\n422 - None"
+    }
+  }
+}

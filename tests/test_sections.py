@@ -14,11 +14,11 @@ class SectionsTest(unittest.TestCase):
     def post(self,path,body): return self.client.post('/api/'+path,json=body)
     def test_curriculum(self):
         self.assertEqual(len(COURSE['days']),30)
-        self.assertEqual(len(SECTIONS),669)
+        self.assertEqual(len(SECTIONS),677)
         self.assertTrue(all(s['check'][0] and s['check'][1] and s['tasks'] for s in SECTIONS.values()))
         self.assertTrue(all(len(s['detail']['diagram'])>=3 and len(s['detail']['walkthrough'])>=3 and s['detail']['mistake'] and s['detail']['practice_check'] for s in SECTIONS.values()))
-        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),669)
-        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),115)
+        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),677)
+        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),123)
         for day in COURSE['days'][1:]:
             self.assertEqual(len(day['modules']),5)
             for module in day['modules']:
@@ -384,6 +384,123 @@ asyncio.run(close_check())
         self.assertNotIn(new,state["completed"])
         self.assertEqual(state["notes"][old],"Existing decorator notes")
         self.assertEqual(state["lesson_work"][new],"Partial stream is not done")
+        self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
+        self.assertEqual(state["cursor"],new)
+
+    def test_api_integration_all_nine(self):
+        expected = [f"1/5.14.{n}" for n in range(1, 10)]
+        sections = COURSE["days"][0]["modules"][4]["sections"]
+        self.assertEqual([s["id"] for s in sections if s.get("unit") == "API integration and adapters"], expected)
+        i = next(i for i, s in enumerate(sections) if s["id"] == expected[0])
+        self.assertEqual(sections[i-1]["id"], "1/5.13.8")
+        self.assertEqual(sections[i+9]["id"], "1/5.15.1")
+        labs = set()
+        for sid in expected:
+            with self.subTest(sid=sid):
+                response = self.client.get("/api/section-lesson/" + sid)
+                self.assertEqual(response.status_code, 200)
+                content = response.json()
+                self.assertEqual(content["quiz_source"], "authored")
+                self.assertGreaterEqual(len(content["blocks"]), 4)
+                self.assertGreaterEqual(len(content["interviews"]), 5)
+                self.assertGreaterEqual(len(content["assignment"]), 4)
+                self.assertEqual(len(content["quiz"]), 5)
+                self.assertTrue(content["comparison"]["rows"] and content["lab"].startswith("api-"))
+                labs.add(content["lab"])
+                src = SECTIONS[sid]["code"]
+                if sid == expected[4]:
+                    src += """
+from pydantic import ValidationError
+
+for payload, error in [
+    ({"case_id":101,"subject":"Subject","state":"UNKNOWN"}, KeyError),
+    ({"case_id":999,"subject":"Subject","state":"ACTIVE"}, ValueError),
+    ({"case_id":"101","subject":"Subject","state":"ACTIVE"}, ValidationError),
+]:
+    with httpx.Client(base_url="https://crm.example.test",
+                      transport=httpx.MockTransport(lambda request: httpx.Response(200,json=payload))) as c:
+        try:
+            CRMAdapter(c).fetch(101)
+        except error:
+            pass
+        else:
+            raise AssertionError("Invalid provider mapping accepted")
+"""
+                elif sid == expected[6]:
+                    src += """
+import tempfile
+from pathlib import Path
+with tempfile.TemporaryDirectory() as tmp:
+    path = Path(tmp)/"inbox.sqlite3"
+    c = sqlite3.connect(path)
+    c.executescript('CREATE TABLE inbox(event_id TEXT PRIMARY KEY,digest TEXT NOT NULL); CREATE TABLE audit(event_id TEXT PRIMARY KEY,invoice_id TEXT NOT NULL);')
+    assert accept(c, raw, sign(raw)) == (200, "accepted")
+    c.close()
+    c = sqlite3.connect(path)
+    assert accept(c, raw, sign(raw)) == (200, "duplicate ignored")
+    malformed = b'{"event_id":""}'
+    assert accept(c, malformed, sign(malformed))[0] == 422
+    assert accept(c, raw, "not-ascii-\u2603")[0] == 401
+    assert c.execute("SELECT COUNT(*) FROM audit").fetchone()[0] == 1
+    # A failed local audit insert rolls back the inbox insert as well.
+    with c:
+        c.execute("INSERT INTO audit VALUES (?,?)", ("evt-rollback","INV-other"))
+    body = raw.replace(b"evt-101", b"evt-rollback")
+    try:
+        accept(c,body,sign(body))
+    except sqlite3.IntegrityError:
+        pass
+    else:
+        raise AssertionError("Expected rollback")
+    assert c.execute("SELECT COUNT(*) FROM inbox WHERE event_id='evt-rollback'").fetchone()[0] == 0
+    c.close()
+"""
+                elif sid == expected[7]:
+                    src += """
+def repeated(request):
+    return httpx.Response(200,json={"items":[{"id":101}],"next_cursor":"again"})
+with httpx.Client(base_url="https://crm.example.test",transport=httpx.MockTransport(repeated)) as c:
+    for budget, message in ((5,"repeated cursor"),(1,"page budget exhausted")):
+        try:
+            list(iter_tickets(c,max_pages=budget))
+        except ValueError as e:
+            assert str(e)==message
+        else:
+            raise AssertionError("Incomplete traversal incorrectly accepted")
+"""
+                elif sid == expected[-1]:
+                    src += """
+with TestClient(app) as client:
+    assert client.post("/triage",json={"ticket_id":101}).json() == {"ticket_id":101,"status":"suggested","priority":"low"}
+    for ticket_id in (102,103):
+        assert client.post("/triage",json={"ticket_id":ticket_id}).json() == {"ticket_id":ticket_id,"status":"review_required","priority":None}
+    for ticket_id, status in ((999,404),(500,502),(0,422),("101",422),(True,422)):
+        assert client.post("/triage",json={"ticket_id":ticket_id}).status_code == status
+"""
+                result = self.post("run", {"language":"python","code":src,"trusted":True})
+                self.assertEqual(result.status_code, 200)
+                self.assertTrue(result.json()["ok"], result.json())
+                self.assertTrue(result.json()["output"].strip().endswith(content["expected_code_output"]), result.json())
+                for block in content["blocks"]:
+                    for file in block.get("files", []):
+                        if file["name"].endswith(".py"):
+                            compile(file["code"], file["name"], "exec")
+        self.assertEqual(len(labs), 9)
+
+    def test_api_integration_preserves_progress(self):
+        self.post("availability", {"hours":4})
+        old, new = "1/5.14.1", "1/5.14.9"
+        self.post("section", {"id":old,"action":"complete"})
+        self.post("section", {"id":old,"action":"note","text":"Existing integration notes"})
+        self.post("section", {"id":new,"action":"open"})
+        self.post("section", {"id":new,"action":"practice","text":"Provider failure requires review or safe error"})
+        self.assertEqual(self.post("section-quiz", {"id":"lesson:"+new,
+            "answers":[q[2] for q in TEACHING[new]["quiz"]]}).json(), {"score":5,"total":5})
+        state = TestClient(create_app(self.db)).get("/api/section-state").json()
+        self.assertIn(old,state["completed"])
+        self.assertNotIn(new,state["completed"])
+        self.assertEqual(state["notes"][old],"Existing integration notes")
+        self.assertEqual(state["lesson_work"][new],"Provider failure requires review or safe error")
         self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
         self.assertEqual(state["cursor"],new)
 
