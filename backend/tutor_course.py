@@ -137,6 +137,7 @@ deepen_module("clean_pipeline.json", 2, 5)
 deepen_module("exception_flow.json", 3, 1)
 deepen_module("validation_logging.json", 3, 2)
 deepen_module("concurrent_workflows.json", 3, 3)
+deepen_module("reliable_operations.json", 3, 4)
 
 from .teaching import build_teaching
 TEACHING = build_teaching(COURSE, SECTIONS, expanded_teaching)

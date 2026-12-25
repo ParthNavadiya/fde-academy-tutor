@@ -1,0 +1,982 @@
+{
+  "3/4.1": {
+    "section": {
+      "id": "3/4.1",
+      "number": "4.1",
+      "title": "Retry, timeout and idempotency",
+      "status": "upcoming",
+      "concepts": [
+        "Retry means repeating an operation after a failure that might be temporary. A timeout limits waiting, not the actual remote execution. Idempotency means repeating the same logical operation has the intended effect only once, not necessarily the same HTTP status on every request.",
+        "A read is usually safer to retry than a mutation. A timed-out write may have committed before its acknowledgement was lost. Retry only when the operation and failure category permit it."
+      ],
+      "example": "Two transient read failures recover on call 3. Invalid input uses 1 call. A lost write acknowledgement is reconciled as committed with 1 effect.",
+      "tasks": [
+        "Run the example and predict call counts before checking output.",
+        "Change the read sequence to three timeouts and verify the error propagates after 3 attempts.",
+        "Set max_attempts=1 and explain why no retry occurs.",
+        "Explain how to handle an unknown invoice payment result without creating a duplicate payment."
+      ],
+      "check": [
+        "Run the example and predict call counts before checking output.",
+        "Read success uses 3 calls; invalid input uses 1. Three timeouts propagate the final TimeoutError; 1 attempt allows zero retries. After an ambiguous payment, check status by stable operation ID or replay only under a documented idempotency contract; unresolved status needs reconciliation."
+      ],
+      "interview": [
+        "What is a retry?",
+        "Another attempt after a retryable failure, subject to a finite policy."
+      ],
+      "detail": {
+        "diagram": [
+          "Attempt customer operation",
+          "Classify outcome: success, permanent failure or transient/unknown",
+          "For safe transient reads: retry within policy",
+          "For unknown mutation: query operation status or use supported stable idempotency key",
+          "Return outcome or escalate with evidence"
+        ],
+        "walkthrough": [
+          "FakeReader counts actual calls; two TimeoutErrors followed by success return document on attempt 3.",
+          "InvalidRequest is a permanent error and is raised immediately; the next fake success never executes.",
+          "max_attempts includes the initial call: 3 attempts means at most 2 retries.",
+          "FakeWriteService commits once and raises TimeoutError to model lost acknowledgement. status(op-1) reports committed, so no repeat submission.",
+          "This first lab isolates classification; production requires delay, deadline, idempotency contract and telemetry."
+        ],
+        "mistake": "Do not use except Exception to retry everything. Never equate missing acknowledgement with no effect.",
+        "practice_check": "Read success uses 3 calls; invalid input uses 1. Three timeouts propagate the final TimeoutError; 1 attempt allows zero retries. After an ambiguous payment, check status by stable operation ID or replay only under a documented idempotency contract; unresolved status needs reconciliation."
+      },
+      "code": "class InvalidRequest(ValueError):\n    pass\n\n\nclass FakeReader:\n    def __init__(self, outcomes):\n        self.outcomes = iter(outcomes)\n        self.calls = 0\n\n    def read(self):\n        self.calls += 1\n        outcome = next(self.outcomes)\n        if outcome == \"timeout\":\n            raise TimeoutError(\"temporary read failure\")\n        if outcome == \"invalid\":\n            raise InvalidRequest(\"invalid request\")\n        return \"document\"\n\n\ndef read_with_retry(reader, max_attempts=3):\n    \"\"\"Classification and attempt count only; timing policy is lesson 2.\"\"\"\n    if type(max_attempts) is not int or not 1 <= max_attempts <= 10:\n        raise ValueError(\"max_attempts must be 1 to 10\")\n    for attempt in range(1, max_attempts + 1):\n        try:\n            return reader.read()\n        except (TimeoutError, ConnectionError):\n            if attempt == max_attempts:\n                raise\n\n\nclass FakeWriteService:\n    def __init__(self):\n        self.committed = {}\n        self.effects = 0\n\n    def submit(self, operation_id):\n        # Simulates a committed write whose acknowledgement was lost.\n        self.effects += 1\n        self.committed[operation_id] = \"committed\"\n        raise TimeoutError(\"acknowledgement lost\")\n\n    def status(self, operation_id):\n        return self.committed.get(operation_id, \"unknown\")\n\n\nif __name__ == \"__main__\":\n    reader = FakeReader([\"timeout\", \"timeout\", \"ok\"])\n    print(\"read:\", read_with_retry(reader), \"| calls:\", reader.calls)\n    reader = FakeReader([\"invalid\", \"ok\"])\n    try:\n        read_with_retry(reader)\n    except InvalidRequest:\n        print(\"invalid input rejected | calls:\", reader.calls)\n    writer = FakeWriteService()\n    try:\n        writer.submit(\"op-1\")\n    except TimeoutError:\n        print(\"write status:\", writer.status(\"op-1\"), \"| effects:\", writer.effects)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Retry means repeating an operation after a failure that might be temporary. A timeout limits waiting, not the actual remote execution. Idempotency means repeating the same logical operation has the intended effect only once, not necessarily the same HTTP status on every request.",
+        "A read is usually safer to retry than a mutation. A timed-out write may have committed before its acknowledgement was lost. Retry only when the operation and failure category permit it."
+      ],
+      "why": "An invoice FDE must recover from intermittent document service failures without paying an invoice, creating a ticket or sending customer notifications twice.",
+      "diagram": [
+        "Attempt customer operation",
+        "Classify outcome: success, permanent failure or transient/unknown",
+        "For safe transient reads: retry within policy",
+        "For unknown mutation: query operation status or use supported stable idempotency key",
+        "Return outcome or escalate with evidence"
+      ],
+      "comparison": {
+        "title": "Failure classification",
+        "headers": [
+          "Outcome",
+          "Policy",
+          "Reason"
+        ],
+        "rows": [
+          [
+            "Temporary safe read failure",
+            "Bounded retry",
+            "May recover"
+          ],
+          [
+            "Invalid input / unauthorized",
+            "Fix or refresh only when appropriate",
+            "Same request usually fails"
+          ],
+          [
+            "Unknown write outcome",
+            "Status check / supported idempotency",
+            "May already have committed"
+          ],
+          [
+            "Success",
+            "Stop",
+            "Do not repeat effects"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Transient vs permanent",
+          "text": "A transient failure may disappear without changing the request; invalid data requires correction. HTTP status and exception alone do not establish safety for every endpoint."
+        },
+        {
+          "title": "Attempts versus retries",
+          "text": "Three total attempts means initial attempt plus up to two repeats. Include the initial call in metrics."
+        },
+        {
+          "title": "Unknown outcome",
+          "text": "A client timeout is not proof the operation failed remotely. The request, commit or response could have been lost or delayed."
+        },
+        {
+          "title": "Idempotency",
+          "text": "Repeating an intended operation must not repeat its business effect. GET is normally read-only; POST can be idempotent with a documented key contract."
+        },
+        {
+          "title": "FDE monitoring",
+          "text": "Track attempt counts, final outcomes, latency, unknown transactions and duplicates prevented; correlate by operation ID without logging private invoice details."
+        }
+      ],
+      "interviews": [
+        [
+          "What is a retry?",
+          "Another attempt after a retryable failure, subject to a finite policy."
+        ],
+        [
+          "Does timeout prove no commit?",
+          "No. A response might be lost after the commit."
+        ],
+        [
+          "When must a retry stop?",
+          "On success, permanent failure, exhausted attempts or deadline."
+        ],
+        [
+          "Why avoid retrying every POST?",
+          "The endpoint may perform a new effect for each request unless its contract prevents duplicates."
+        ]
+      ],
+      "assignment": [
+        "Run the example and predict call counts before checking output.",
+        "Change the read sequence to three timeouts and verify the error propagates after 3 attempts.",
+        "Set max_attempts=1 and explain why no retry occurs.",
+        "Explain how to handle an unknown invoice payment result without creating a duplicate payment."
+      ],
+      "assignment_answer": "Read success uses 3 calls; invalid input uses 1. Three timeouts propagate the final TimeoutError; 1 attempt allows zero retries. After an ambiguous payment, check status by stable operation ID or replay only under a documented idempotency contract; unresolved status needs reconciliation.",
+      "quiz": [
+        [
+          "What does max_attempts=3 permit?",
+          [
+            "Three retries plus initial",
+            "At most three calls",
+            "Unlimited calls",
+            "Exactly three successes"
+          ],
+          1,
+          "Initial call counts."
+        ],
+        [
+          "Which demo error stops immediately?",
+          [
+            "TimeoutError on safe read",
+            "Temporary connection failure",
+            "InvalidRequest",
+            "Successful response"
+          ],
+          2,
+          "An invalid request must be corrected."
+        ],
+        [
+          "A write times out after commit. What is safest next step?",
+          [
+            "Query status by operation ID",
+            "Blindly submit new payment",
+            "Assume failure",
+            "Delete customer data"
+          ],
+          0,
+          "Reconcile ambiguous outcomes."
+        ],
+        [
+          "Two temporary failures followed by success use how many calls?",
+          [
+            "1",
+            "2",
+            "4",
+            "3"
+          ],
+          3,
+          "Initial and two retries."
+        ],
+        [
+          "Which observation establishes the lost-ack demo did not repeat the effect?",
+          [
+            "HTTP response absent",
+            "effects=1",
+            "Three retries allowed",
+            "No exception"
+          ],
+          1,
+          "Count committed effects."
+        ]
+      ],
+      "lab": "ro-1",
+      "expected_code_output": "read: document | calls: 3\ninvalid input rejected | calls: 1\nwrite status: committed | effects: 1"
+    }
+  },
+  "3/4.2": {
+    "section": {
+      "id": "3/4.2",
+      "number": "4.2",
+      "title": "Timeouts, backoff and retry policy",
+      "status": "upcoming",
+      "concepts": [
+        "A per-attempt timeout limits the wait for an individual attempt; a total timeout caps the cooperative lifetime of the whole retry operation including delays. Both are needed to bound customer latency.",
+        "Use explicit transient error classification, limited attempts and capped backoff. Cancellation must propagate; an asyncio deadline is cooperative, not a forceful kill or remote rollback."
+      ],
+      "example": "Transient, transient, ok returns document in 3 calls with delays [0.1, 0.2]. Invalid input stops on call 1. A hanging attempt followed by ok returns on call 2.",
+      "tasks": [
+        "Run all three scenarios and inspect attempts and waits.",
+        "Set max_attempts=2 with two transient failures; verify the final ConnectionError.",
+        "Test total_timeout shorter than attempt_timeout on a hanging read; verify no extra attempts.",
+        "Design status-aware HTTP policy for 400, 401, 429, 503 and a lost write acknowledgement."
+      ],
+      "check": [
+        "Run all three scenarios and inspect attempts and waits.",
+        "At most two calls when max_attempts=2. Outer timeout interrupts a hanging attempt or backoff and propagates TimeoutError. Normally fix 400/401 rather than repeat unchanged; consider documented Retry-After for 429/503 within budget and only replay safe operations. Reconcile unknown writes."
+      ],
+      "interview": [
+        "Why have two timeout scopes?",
+        "Individual waits and end-to-end customer latency are separate limits."
+      ],
+      "detail": {
+        "diagram": [
+          "Start total deadline",
+          "Start per-attempt timeout",
+          "Await safe read",
+          "If transient and attempts remain, await capped delay",
+          "Try again inside total deadline; otherwise return or propagate"
+        ],
+        "walkthrough": [
+          "retry_read nests asyncio.timeout scopes: the outer scope covers attempts and waits; the inner covers a single await.",
+          "TimeoutError from the inner scope and ConnectionError are retryable for this safe fake reader; ValueError propagates.",
+          "The initial delay is 0.1 s; then 0.2 s; it caps at 0.4 s. The injected pause records waits deterministically.",
+          "A fake hang waits on an unset Event. The inner deadline cancels the wait; the subsequent attempt succeeds.",
+          "External cancellation and outer deadline are not treated as normal retriable errors. Libraries must cooperate; configure transport-specific connect/read/write/pool limits as appropriate."
+        ],
+        "mistake": "Never retry forever, catch BaseException, or treat an async timeout as proof remote work stopped. Do not block the event loop using time.sleep.",
+        "practice_check": "At most two calls when max_attempts=2. Outer timeout interrupts a hanging attempt or backoff and propagates TimeoutError. Normally fix 400/401 rather than repeat unchanged; consider documented Retry-After for 429/503 within budget and only replay safe operations. Reconcile unknown writes."
+      },
+      "code": "import asyncio\nimport math\n\n\ndef positive_seconds(value):\n    return type(value) in (int, float) and 0 < value <= 60 and math.isfinite(value)\n\n\nasync def retry_read(read, *, max_attempts=3, attempt_timeout=1.0,\n                     total_timeout=5.0, pause=asyncio.sleep):\n    \"\"\"For a safe/idempotent read with known transient failure categories only.\"\"\"\n    if type(max_attempts) is not int or not 1 <= max_attempts <= 10:\n        raise ValueError(\"max_attempts must be 1 to 10\")\n    if not positive_seconds(attempt_timeout) or not positive_seconds(total_timeout):\n        raise ValueError(\"timeouts must be finite positive seconds up to 60\")\n    async with asyncio.timeout(total_timeout):\n        for attempt in range(1, max_attempts + 1):\n            try:\n                async with asyncio.timeout(attempt_timeout):\n                    return await read()\n            except (TimeoutError, ConnectionError):\n                if attempt == max_attempts:\n                    raise\n            # Deliberately deterministic; lesson 4 adds full jitter and budget math.\n            delay = min(0.1 * 2 ** (attempt - 1), 0.4)\n            await pause(delay)\n\n\nclass FakeReader:\n    def __init__(self, outcomes):\n        self.outcomes = iter(outcomes)\n        self.calls = 0\n\n    async def read(self):\n        self.calls += 1\n        outcome = next(self.outcomes)\n        if outcome == \"transient\":\n            raise ConnectionError(\"dependency unavailable\")\n        if outcome == \"invalid\":\n            raise ValueError(\"invalid input\")\n        if outcome == \"hang\":\n            await asyncio.Event().wait()\n        return \"document\"\n\n\nasync def main():\n    delays = []\n\n    async def record(delay):\n        delays.append(delay)\n        await asyncio.sleep(0)\n\n    reader = FakeReader([\"transient\", \"transient\", \"ok\"])\n    result = await retry_read(reader.read, pause=record)\n    print(\"result:\", result, \"| calls:\", reader.calls, \"| backoff:\", delays)\n    reader = FakeReader([\"invalid\", \"ok\"])\n    try:\n        await retry_read(reader.read, pause=record)\n    except ValueError:\n        print(\"permanent error | calls:\", reader.calls)\n    reader = FakeReader([\"hang\", \"ok\"])\n    result = await retry_read(reader.read, attempt_timeout=0.01, pause=record)\n    print(\"attempt timeout recovered:\", result, \"| calls:\", reader.calls)\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "A per-attempt timeout limits the wait for an individual attempt; a total timeout caps the cooperative lifetime of the whole retry operation including delays. Both are needed to bound customer latency.",
+        "Use explicit transient error classification, limited attempts and capped backoff. Cancellation must propagate; an asyncio deadline is cooperative, not a forceful kill or remote rollback."
+      ],
+      "why": "FastAPI endpoints often call ERP, retrieval or model services. A bounded policy helps preserve responsiveness and prevents dependency failure from trapping requests indefinitely.",
+      "diagram": [
+        "Start total deadline",
+        "Start per-attempt timeout",
+        "Await safe read",
+        "If transient and attempts remain, await capped delay",
+        "Try again inside total deadline; otherwise return or propagate"
+      ],
+      "comparison": {
+        "title": "Timeout controls",
+        "headers": [
+          "Control",
+          "Scope",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Per-attempt",
+            "One read",
+            "1 second"
+          ],
+          [
+            "Total",
+            "Attempts plus backoff",
+            "5 seconds"
+          ],
+          [
+            "Backoff",
+            "Delay before next attempt",
+            "0.1, 0.2, capped 0.4 s"
+          ],
+          [
+            "Max attempts",
+            "Initial + retries",
+            "3"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Timeout versus cancellation",
+          "text": "asyncio.timeout cancels the current task on expiry and transforms its own cancellation into TimeoutError outside the context. External cancellation should remain visible."
+        },
+        {
+          "title": "Classification",
+          "text": "HTTP 429 or 503 may be retryable subject to endpoint contract; 400, 401 or 403 generally require correction or a deliberate token refresh flow. Honor documented Retry-After within deadline."
+        },
+        {
+          "title": "Backoff",
+          "text": "Delay gives dependencies recovery time. Use asyncio.sleep rather than time.sleep in async functions."
+        },
+        {
+          "title": "Budget",
+          "text": "Total time includes delays as well as each attempt; no final sleep after the last failure."
+        },
+        {
+          "title": "Production boundary",
+          "text": "Configure HTTP client-specific timeouts and propagate cancellation. An async wait limit cannot forcibly stop a blocking worker or external side effect; record final outcome and handle ambiguous writes."
+        }
+      ],
+      "interviews": [
+        [
+          "Why have two timeout scopes?",
+          "Individual waits and end-to-end customer latency are separate limits."
+        ],
+        [
+          "Why not catch CancelledError and continue?",
+          "The caller may be shutting down or enforcing its deadline; continuing defeats ownership."
+        ],
+        [
+          "What is backoff?",
+          "An intentional delay between attempts to reduce repeated immediate load."
+        ],
+        [
+          "What does Retry-After mean?",
+          "A server-provided waiting instruction to consider within the documented policy and deadline."
+        ]
+      ],
+      "assignment": [
+        "Run all three scenarios and inspect attempts and waits.",
+        "Set max_attempts=2 with two transient failures; verify the final ConnectionError.",
+        "Test total_timeout shorter than attempt_timeout on a hanging read; verify no extra attempts.",
+        "Design status-aware HTTP policy for 400, 401, 429, 503 and a lost write acknowledgement."
+      ],
+      "assignment_answer": "At most two calls when max_attempts=2. Outer timeout interrupts a hanging attempt or backoff and propagates TimeoutError. Normally fix 400/401 rather than repeat unchanged; consider documented Retry-After for 429/503 within budget and only replay safe operations. Reconcile unknown writes.",
+      "quiz": [
+        [
+          "Which timeout includes waiting between attempts?",
+          [
+            "Connect only",
+            "Per-attempt",
+            "Total",
+            "None"
+          ],
+          2,
+          "Outer scope contains delay."
+        ],
+        [
+          "What async delay avoids blocking the event loop?",
+          [
+            "asyncio.sleep",
+            "time.sleep",
+            "Busy loop",
+            "input"
+          ],
+          0,
+          "It yields cooperatively."
+        ],
+        [
+          "Which is normally a permanent input failure?",
+          [
+            "429",
+            "503",
+            "Temporary network failure",
+            "400"
+          ],
+          3,
+          "Correct invalid input rather than repeating unchanged."
+        ],
+        [
+          "After the last failed attempt, what should the demo do?",
+          [
+            "Sleep again",
+            "Raise final error",
+            "Retry forever",
+            "Return fake success"
+          ],
+          1,
+          "No unnecessary final wait."
+        ],
+        [
+          "Does asyncio.timeout ensure the remote server aborts its write?",
+          [
+            "Yes",
+            "Only for POST",
+            "No",
+            "Only on macOS"
+          ],
+          2,
+          "It controls cooperative local waiting."
+        ]
+      ],
+      "lab": "ro-2",
+      "expected_code_output": "result: document | calls: 3 | backoff: [0.1, 0.2]\npermanent error | calls: 1\nattempt timeout recovered: document | calls: 2"
+    }
+  },
+  "3/4.3": {
+    "section": {
+      "id": "3/4.3",
+      "number": "4.3",
+      "title": "Idempotency and duplicate side effects",
+      "status": "upcoming",
+      "concepts": [
+        "An idempotency key identifies one logical business operation. Generate it once, persist it before sending, and reuse it for retries. Scope it to the authenticated tenant and operation contract.",
+        "The same key with the same normalized request replays the stored result; reuse with different business input must be rejected. The demonstration is sequential in-memory state, not production durable or safe across workers."
+      ],
+      "example": "Tenant a operation op-1 with 1000 cents commits once despite lost response. Same request returns receipt:a:op-1. Changing amount to 2000 conflicts. Tenant b can use its own op-1.",
+      "tasks": [
+        "Run the lost acknowledgement and replay example.",
+        "Submit identical data five times and assert effects stays at 1.",
+        "Reuse the key with a different invoice ID and verify KeyConflict.",
+        "Explain why tenant scope, retention and durable storage matter for a multi-customer invoice API."
+      ],
+      "check": [
+        "Run the lost acknowledgement and replay example.",
+        "Five same-key identical submissions produce one effect and replay the same receipt. Different payload conflicts; separate authenticated tenant scope prevents cross-tenant replay. Durability and atomicity are required for retries across restarts and concurrent workers; retention must cover expected retries and business reconciliation."
+      ],
+      "interview": [
+        "What makes a request idempotent?",
+        "Repeating the same intended operation does not repeat its intended business effect."
+      ],
+      "detail": {
+        "diagram": [
+          "Receive tenant, operation key and validated request",
+          "Look up scoped key",
+          "Absent: commit simulated effect and retain receipt",
+          "Same request: return previous receipt",
+          "Different request: reject conflict"
+        ],
+        "walkthrough": [
+          "MemoryGateway validates identifiers and positive integer minor-unit amounts (cents). Reject bool as an integer amount.",
+          "Dictionary lookup is scoped by tenant and key, and the Receipt is immutable.",
+          "First call stores receipt and increments effects; lose_response=True raises after storage.",
+          "Retry with identical request returns old receipt without incrementing effects. A changed amount raises KeyConflict.",
+          "Same key in another tenant refers to a separate operation. Authentication and tenant derivation are outside lab; a real API needs authorization and durable atomic storage."
+        ],
+        "mistake": "Do not generate a fresh UUID on every retry or silently allow the same key for a different payload. An in-memory dict does not survive restart or prevent cross-worker races.",
+        "practice_check": "Five same-key identical submissions produce one effect and replay the same receipt. Different payload conflicts; separate authenticated tenant scope prevents cross-tenant replay. Durability and atomicity are required for retries across restarts and concurrent workers; retention must cover expected retries and business reconciliation."
+      },
+      "code": "import re\nfrom dataclasses import dataclass\n\n\nclass KeyConflict(ValueError):\n    pass\n\n\n@dataclass(frozen=True)\nclass Receipt:\n    invoice_id: str\n    amount_cents: int\n    receipt_id: str\n\n\ndef validate(tenant, key, invoice_id, amount_cents):\n    for value in (tenant, key, invoice_id):\n        if not isinstance(value, str) or not re.fullmatch(r\"[A-Za-z0-9_-]{1,64}\", value):\n            raise ValueError(\"invalid identifier\")\n    if type(amount_cents) is not int or not 1 <= amount_cents <= 1000000000:\n        raise ValueError(\"invalid integer amount\")\n\n\nclass MemoryGateway:\n    \"\"\"Sequential teaching model; not concurrency safe or durable.\"\"\"\n    def __init__(self):\n        self.receipts = {}\n        self.effects = 0\n\n    def submit(self, tenant, key, invoice_id, amount_cents, *, lose_response=False):\n        validate(tenant, key, invoice_id, amount_cents)\n        scope = (tenant, key)\n        old = self.receipts.get(scope)\n        if old is not None:\n            if (old.invoice_id, old.amount_cents) != (invoice_id, amount_cents):\n                raise KeyConflict(\"key already used for different request\")\n            return old\n        receipt = Receipt(invoice_id, amount_cents, f\"receipt:{tenant}:{key}\")\n        self.receipts[scope] = receipt\n        self.effects += 1\n        if lose_response:\n            raise TimeoutError(\"acknowledgement lost\")\n        return receipt\n\n\nif __name__ == \"__main__\":\n    gateway = MemoryGateway()\n    try:\n        gateway.submit(\"a\", \"op-1\", \"INV-1\", 1000, lose_response=True)\n    except TimeoutError:\n        print(\"lost acknowledgement | effects:\", gateway.effects)\n    receipt = gateway.submit(\"a\", \"op-1\", \"INV-1\", 1000)\n    print(\"replay:\", receipt.receipt_id, \"| effects:\", gateway.effects)\n    try:\n        gateway.submit(\"a\", \"op-1\", \"INV-1\", 2000)\n    except KeyConflict:\n        print(\"changed request rejected | effects:\", gateway.effects)\n    gateway.submit(\"b\", \"op-1\", \"INV-1\", 1000)\n    print(\"other tenant | effects:\", gateway.effects)\n"
+    },
+    "teaching": {
+      "intro": [
+        "An idempotency key identifies one logical business operation. Generate it once, persist it before sending, and reuse it for retries. Scope it to the authenticated tenant and operation contract.",
+        "The same key with the same normalized request replays the stored result; reuse with different business input must be rejected. The demonstration is sequential in-memory state, not production durable or safe across workers."
+      ],
+      "why": "Repeated browser clicks, network retries and queue redelivery must not create duplicate invoices or payments. Your React/Node experience with double-submit buttons transfers directly: UI protection helps, but server enforcement is essential.",
+      "diagram": [
+        "Receive tenant, operation key and validated request",
+        "Look up scoped key",
+        "Absent: commit simulated effect and retain receipt",
+        "Same request: return previous receipt",
+        "Different request: reject conflict"
+      ],
+      "comparison": {
+        "title": "Idempotency decision table",
+        "headers": [
+          "Key state",
+          "Payload",
+          "Action"
+        ],
+        "rows": [
+          [
+            "Absent",
+            "Valid",
+            "Commit once"
+          ],
+          [
+            "Existing",
+            "Same",
+            "Replay"
+          ],
+          [
+            "Existing",
+            "Different",
+            "Conflict"
+          ],
+          [
+            "Other tenant",
+            "Valid",
+            "Independent operation"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Stable key",
+          "text": "Use one operation ID per intended business action, not per network attempt. Persist before sending so retries after a restart use it."
+        },
+        {
+          "title": "Payload binding",
+          "text": "An identical key with changed payment/invoice data must not silently reuse a result for the wrong operation."
+        },
+        {
+          "title": "Scope and auth",
+          "text": "Derive tenant from authenticated credentials, authorize both original and replay requests, and scope keys to their operation type."
+        },
+        {
+          "title": "Retention",
+          "text": "Retain records long enough for retries, queue delays and reconciliation. Expiry can allow duplicate effects; do not choose TTL blindly."
+        },
+        {
+          "title": "Memory lab limits",
+          "text": "Sequential dictionary logic teaches replay semantics only. Concurrent compare-and-insert and crash durability require database or equivalent atomic primitive."
+        }
+      ],
+      "interviews": [
+        [
+          "What makes a request idempotent?",
+          "Repeating the same intended operation does not repeat its intended business effect."
+        ],
+        [
+          "Should every retry have a different key?",
+          "No; use the original stable key."
+        ],
+        [
+          "What happens if payload changes with the same key?",
+          "Reject conflict, often represented by HTTP 409 in an API contract."
+        ],
+        [
+          "Is in-memory deduplication sufficient?",
+          "Not across restarts or workers; use durable atomic storage and appropriate authorization."
+        ]
+      ],
+      "assignment": [
+        "Run the lost acknowledgement and replay example.",
+        "Submit identical data five times and assert effects stays at 1.",
+        "Reuse the key with a different invoice ID and verify KeyConflict.",
+        "Explain why tenant scope, retention and durable storage matter for a multi-customer invoice API."
+      ],
+      "assignment_answer": "Five same-key identical submissions produce one effect and replay the same receipt. Different payload conflicts; separate authenticated tenant scope prevents cross-tenant replay. Durability and atomicity are required for retries across restarts and concurrent workers; retention must cover expected retries and business reconciliation.",
+      "quiz": [
+        [
+          "What should the second matching submission return?",
+          [
+            "A new receipt",
+            "An unrelated invoice",
+            "The previous receipt",
+            "A fresh payment"
+          ],
+          2,
+          "Replay saved result."
+        ],
+        [
+          "What happens if same key changes amount?",
+          [
+            "Conflict",
+            "Second effect",
+            "Ignore amount silently",
+            "Delete original"
+          ],
+          0,
+          "Bind key to business input."
+        ],
+        [
+          "What does effects remain at 1 after a replay establish?",
+          [
+            "No remote failures possible",
+            "The demo is durable",
+            "Infinite retention",
+            "No duplicate simulated effect"
+          ],
+          3,
+          "It verifies the local effect counter."
+        ],
+        [
+          "Who should determine tenant scope in production?",
+          [
+            "Untrusted body alone",
+            "Authenticated authorization context",
+            "Random cookie text",
+            "The LLM"
+          ],
+          1,
+          "Validate identity and authorization server-side."
+        ],
+        [
+          "What is lost when MemoryGateway is restarted?",
+          [
+            "Nothing",
+            "Only HTTP headers",
+            "Stored receipts and dedup state",
+            "Only the last receipt"
+          ],
+          2,
+          "Memory is not durable."
+        ]
+      ],
+      "lab": "ro-3",
+      "expected_code_output": "lost acknowledgement | effects: 1\nreplay: receipt:a:op-1 | effects: 1\nchanged request rejected | effects: 1\nother tenant | effects: 2"
+    }
+  },
+  "3/4.4": {
+    "section": {
+      "id": "3/4.4",
+      "number": "4.4",
+      "title": "Exponential backoff calculation and retry budgets",
+      "status": "upcoming",
+      "concepts": [
+        "Exponential backoff increases the delay window after each failure until a cap. Full jitter randomly samples within that window to reduce synchronized retry bursts.",
+        "A retry budget also reserves time for useful work. Based on elapsed monotonic time, subtract the planned delay; if insufficient time remains for a meaningful attempt, stop."
+      ],
+      "example": "At failed_attempt=2, max_attempts=5, base=100, cap=400, sample=.5, delay=100 ms. Elapsed 800 gives 1000 ms attempt timeout; 1500 gives 400; 1800 stops; attempt 5 stops.",
+      "tasks": [
+        "Calculate windows and delays for base 200, cap 1000, sample .25 across four failures.",
+        "Calculate remaining time for elapsed 1500 ms with 2000 ms budget, delay 100 ms and max attempt timeout 1000 ms.",
+        "Try elapsed 1800 and explain why no retry is planned.",
+        "Explain why real jitter, monotonic clock and recomputation after the sleep matter."
+      ],
+      "check": [
+        "Calculate windows and delays for base 200, cap 1000, sample .25 across four failures.",
+        "Windows 200,400,800,1000; delays 50,100,200,250. Remaining 400 ms so next timeout 400. At elapsed 1800, remaining 100 < minimum 200: stop. Random sampling spreads synchronized demand; monotonic time avoids wall-clock jumps and sleep can overshoot."
+      ],
+      "interview": [
+        "Why add jitter?",
+        "Spread retries in time to reduce synchronized bursts."
+      ],
+      "detail": {
+        "diagram": [
+          "Compute window = min(cap, base × 2^(failed_attempt−1))",
+          "Sample delay from window",
+          "Subtract elapsed time and delay from budget",
+          "If attempts or minimum viable time exhausted: stop",
+          "Otherwise bound next timeout and recheck after actual wait"
+        ],
+        "walkthrough": [
+          "full_jitter_ms validates milliseconds and a fixed sample in [0,1]; floor(sample × window) yields a deterministic teaching result.",
+          "With base 100 ms and cap 400 ms, first four windows are 100, 200, 400, 400. Sample 0.5 gives 50, 100, 200, 200 ms.",
+          "plan_retry receives number of failed attempts and checks max_attempts, including initial attempt.",
+          "Budget 2000, elapsed 800, delay 100 leaves 1100; next attempt timeout=min(1000,1100)=1000 ms.",
+          "Elapsed 1500 leaves 400 ms; elapsed 1800 leaves 100 ms, below minimum 200. Recompute using actual monotonic clock after sleep; this planner does not execute I/O."
+        ],
+        "mistake": "Do not confuse fixed test sample with real jitter or reset total deadline on each retry. Do not schedule a retry that cannot fit the budget.",
+        "practice_check": "Windows 200,400,800,1000; delays 50,100,200,250. Remaining 400 ms so next timeout 400. At elapsed 1800, remaining 100 < minimum 200: stop. Random sampling spreads synchronized demand; monotonic time avoids wall-clock jumps and sleep can overshoot."
+      },
+      "code": "import math\nfrom dataclasses import dataclass\n\n\ndef full_jitter_ms(failed_attempt, base_ms, cap_ms, sample):\n    if type(failed_attempt) is not int or not 1 <= failed_attempt <= 10:\n        raise ValueError(\"failed_attempt must be 1 to 10\")\n    if type(base_ms) is not int or type(cap_ms) is not int or not 1 <= base_ms <= cap_ms <= 60000:\n        raise ValueError(\"invalid backoff bounds\")\n    if type(sample) not in (int, float) or not 0 <= sample <= 1 or not math.isfinite(sample):\n        raise ValueError(\"sample must be in [0, 1]\")\n    window = min(cap_ms, base_ms * 2 ** (failed_attempt - 1))\n    return window, math.floor(sample * window)\n\n\n@dataclass(frozen=True)\nclass RetryPlan:\n    delay_ms: int\n    attempt_timeout_ms: int\n\n\ndef plan_retry(failed_attempt, max_attempts, elapsed_ms, budget_ms,\n               per_attempt_ms, min_attempt_ms, base_ms, cap_ms, sample):\n    window, delay = full_jitter_ms(failed_attempt, base_ms, cap_ms, sample)\n    if type(max_attempts) is not int or not 1 <= max_attempts <= 10:\n        raise ValueError(\"max_attempts must be 1 to 10\")\n    values = (elapsed_ms, budget_ms, per_attempt_ms, min_attempt_ms)\n    if any(type(value) is not int for value in values):\n        raise ValueError(\"integer milliseconds required\")\n    if not (elapsed_ms >= 0 and budget_ms > 0 and 1 <= min_attempt_ms <= per_attempt_ms):\n        raise ValueError(\"invalid deadline or attempt bounds\")\n    remaining_after_wait = budget_ms - elapsed_ms - delay\n    if failed_attempt >= max_attempts or remaining_after_wait < min_attempt_ms:\n        return None\n    return RetryPlan(delay, min(per_attempt_ms, remaining_after_wait))\n\n\nif __name__ == \"__main__\":\n    for attempt in range(1, 5):\n        window, delay = full_jitter_ms(attempt, 100, 400, 0.5)\n        print(\"failure:\", attempt, \"| window:\", window, \"| delay:\", delay)\n    print(\"retry plan:\", plan_retry(2, 5, 800, 2000, 1000, 200, 100, 400, 0.5))\n    print(\"limited plan:\", plan_retry(2, 5, 1500, 2000, 1000, 200, 100, 400, 0.5))\n    print(\"budget exhausted:\", plan_retry(2, 5, 1800, 2000, 1000, 200, 100, 400, 0.5))\n    print(\"attempts exhausted:\", plan_retry(5, 5, 0, 2000, 1000, 200, 100, 400, 0.5))\n"
+    },
+    "teaching": {
+      "intro": [
+        "Exponential backoff increases the delay window after each failure until a cap. Full jitter randomly samples within that window to reduce synchronized retry bursts.",
+        "A retry budget also reserves time for useful work. Based on elapsed monotonic time, subtract the planned delay; if insufficient time remains for a meaningful attempt, stop."
+      ],
+      "why": "If hundreds of customer jobs hit a failing model or vector service, synchronized retries can amplify the outage. Jitter, limited attempts, deadlines, concurrency/rate limits and circuit-breaking policies reduce pressure.",
+      "diagram": [
+        "Compute window = min(cap, base × 2^(failed_attempt−1))",
+        "Sample delay from window",
+        "Subtract elapsed time and delay from budget",
+        "If attempts or minimum viable time exhausted: stop",
+        "Otherwise bound next timeout and recheck after actual wait"
+      ],
+      "comparison": {
+        "title": "Budget example",
+        "headers": [
+          "Elapsed",
+          "Remaining after 100 ms delay",
+          "Next decision"
+        ],
+        "rows": [
+          [
+            "800 ms",
+            "1100 ms",
+            "1000 ms timeout"
+          ],
+          [
+            "1500 ms",
+            "400 ms",
+            "400 ms timeout"
+          ],
+          [
+            "1800 ms",
+            "100 ms",
+            "Stop (<200 ms minimum)"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Exponential window",
+          "text": "For failure n starting at 1, window=min(cap, base×2^(n−1)). Cap bounds growth."
+        },
+        {
+          "title": "Full jitter",
+          "text": "Sample uniformly from the allowed window (e.g. random.random times window); the demo uses a fixed sample so tests are reproducible."
+        },
+        {
+          "title": "Attempt budget",
+          "text": "Remaining = budget − elapsed − proposed delay. Require minimum attempt time, and cap next attempt timeout to remaining."
+        },
+        {
+          "title": "Monotonic clock",
+          "text": "Use time.monotonic() or loop.time() for elapsed time; recompute after actual waiting and enforce an overall deadline."
+        },
+        {
+          "title": "Retry storms",
+          "text": "Avoid nested independent retry loops that multiply attempts. Coordinate retries with concurrency/rate limits, documented Retry-After and circuit breakers; measure tail latency and provider cost."
+        }
+      ],
+      "interviews": [
+        [
+          "Why add jitter?",
+          "Spread retries in time to reduce synchronized bursts."
+        ],
+        [
+          "Does a capped delay alone guarantee bounded total time?",
+          "No; attempts and waits must share an overall deadline."
+        ],
+        [
+          "Why use a monotonic clock?",
+          "Elapsed durations should not depend on wall-clock corrections."
+        ],
+        [
+          "What if insufficient time remains?",
+          "Stop rather than initiate a retry that cannot meet the minimum useful budget."
+        ]
+      ],
+      "assignment": [
+        "Calculate windows and delays for base 200, cap 1000, sample .25 across four failures.",
+        "Calculate remaining time for elapsed 1500 ms with 2000 ms budget, delay 100 ms and max attempt timeout 1000 ms.",
+        "Try elapsed 1800 and explain why no retry is planned.",
+        "Explain why real jitter, monotonic clock and recomputation after the sleep matter."
+      ],
+      "assignment_answer": "Windows 200,400,800,1000; delays 50,100,200,250. Remaining 400 ms so next timeout 400. At elapsed 1800, remaining 100 < minimum 200: stop. Random sampling spreads synchronized demand; monotonic time avoids wall-clock jumps and sleep can overshoot.",
+      "quiz": [
+        [
+          "Base 100, cap 400, failed attempt 3: window?",
+          [
+            "100",
+            "400",
+            "800",
+            "200"
+          ],
+          1,
+          "100×2²=400."
+        ],
+        [
+          "Window 400 and sample .5: delay?",
+          [
+            "400",
+            "50",
+            "200",
+            "100"
+          ],
+          2,
+          "floor(.5×400)=200."
+        ],
+        [
+          "Budget 2000, elapsed 1500, delay 100: remaining?",
+          [
+            "400",
+            "500",
+            "100",
+            "2000"
+          ],
+          0,
+          "2000−1500−100=400."
+        ],
+        [
+          "Remaining 100 and minimum attempt 200: decision?",
+          [
+            "Retry with timeout 1000",
+            "Increase budget silently",
+            "Retry forever",
+            "Stop"
+          ],
+          3,
+          "Insufficient useful time."
+        ],
+        [
+          "Why recheck after actual delay?",
+          [
+            "To remove idempotency",
+            "Sleep can overshoot and reduce remaining time",
+            "To ignore deadlines",
+            "To increase randomness only"
+          ],
+          1,
+          "Real elapsed duration determines remaining budget."
+        ]
+      ],
+      "lab": "ro-4",
+      "expected_code_output": "failure: 1 | window: 100 | delay: 50\nfailure: 2 | window: 200 | delay: 100\nfailure: 3 | window: 400 | delay: 200\nfailure: 4 | window: 400 | delay: 200\nretry plan: RetryPlan(delay_ms=100, attempt_timeout_ms=1000)\nlimited plan: RetryPlan(delay_ms=100, attempt_timeout_ms=400)\nbudget exhausted: None\nattempts exhausted: None"
+    }
+  },
+  "3/4.5": {
+    "section": {
+      "id": "3/4.5",
+      "number": "4.5",
+      "title": "Atomic idempotency reservations and request hashes",
+      "status": "upcoming",
+      "concepts": [
+        "Concurrent requests can both observe a missing idempotency key if check and insert are separate. An atomic unique reservation decides a single owner. The request hash binds that reservation to canonical business input.",
+        "SQLite stores pending/done state and receipt using a unique (tenant, key) primary key. Completion verifies owner and digest, and commits the simulated local side effect and final state in one transaction. Real remote effects need their own idempotency and reconciliation."
+      ],
+      "example": "First request reserved; duplicate pending; complete returns review:a:op-1; replay returns receipt; changed amount conflict; effects=1. Tests use separate SQLite connections and exercise rollback.",
+      "tasks": [
+        "Run the SQLite example and inspect each status and effect count.",
+        "Start two workers with separate connections and the same key; verify only one obtains ownership.",
+        "Test completion with wrong owner and changed payload; verify no effect. Simulate an insert failure and check rollback.",
+        "Describe recovery after remote payment commit followed by a crash before local done state; propose downstream stable key, status reconciliation and a durable outbox/dedup where appropriate."
+      ],
+      "check": [
+        "Run the SQLite example and inspect each status and effect count.",
+        "One worker reserved, other pending. Wrong owner/hash rejects; failed local insert rolls back done update. A reopened file retains committed receipt. For remote effects, reuse documented downstream idempotency key, query provider status and reconcile uncertain outcomes; local transaction alone cannot guarantee exactly once."
+      ],
+      "interview": [
+        "Why is a UNIQUE constraint necessary?",
+        "It arbitrates concurrent claims for the same scoped key in the database."
+      ],
+      "detail": {
+        "diagram": [
+          "Validate input and compute canonical SHA-256 digest",
+          "BEGIN IMMEDIATE: insert unique (tenant,key) or read existing",
+          "New: reserved with owner; existing: pending/replay/conflict",
+          "Owner completes matching pending reservation; effect and done in same transaction",
+          "On crash or unknown external state: reconcile, never blindly take over"
+        ],
+        "walkthrough": [
+          "request_hash canonicalizes validated fields with sorted JSON keys and a versioned invoice_review operation; SHA-256 binds content, not identity or encryption.",
+          "reserve uses BEGIN IMMEDIATE and INSERT ON CONFLICT DO NOTHING under the unique primary key. Different requests with same key conflict.",
+          "A matching in-flight key returns pending without granting new ownership. A done key replays its receipt.",
+          "complete conditionally updates only the matching pending row with owner and digest, and inserts the local effect inside the same transaction. Any exception rolls both back.",
+          "SQLite file persistence supports restart and separate connections. A pending reservation may survive crash; external provider operations cannot be atomically committed with this SQLite transaction. Reconcile before any takeover."
+        ],
+        "mistake": "Never use check-then-insert without atomic uniqueness, trust body tenant, or assume SQLite enforces exactly-once external execution. Pending expiry alone is not evidence work did not happen.",
+        "practice_check": "One worker reserved, other pending. Wrong owner/hash rejects; failed local insert rolls back done update. A reopened file retains committed receipt. For remote effects, reuse documented downstream idempotency key, query provider status and reconcile uncertain outcomes; local transaction alone cannot guarantee exactly once."
+      },
+      "code": "import hashlib\nimport json\nimport re\nimport sqlite3\nfrom dataclasses import dataclass\nfrom uuid import uuid4\n\n\n@dataclass(frozen=True)\nclass Reservation:\n    status: str\n    owner: str | None = None\n    receipt: str | None = None\n\n\ndef request_hash(tenant, key, invoice_id, amount_cents):\n    for value in (tenant, key, invoice_id):\n        if not isinstance(value, str) or not re.fullmatch(r\"[A-Za-z0-9_-]{1,64}\", value):\n            raise ValueError(\"invalid identifier\")\n    if type(amount_cents) is not int or not 1 <= amount_cents <= 1000000000:\n        raise ValueError(\"invalid integer amount\")\n    canonical = json.dumps({\n        \"version\": 1, \"operation\": \"invoice_review\",\n        \"invoice_id\": invoice_id, \"amount_cents\": amount_cents,\n    }, sort_keys=True, separators=(\",\", \":\"), ensure_ascii=True)\n    return hashlib.sha256(canonical.encode(\"utf-8\")).hexdigest()\n\n\ndef initialize(conn):\n    conn.executescript(\"\"\"\n        CREATE TABLE IF NOT EXISTS reservations (\n            tenant TEXT NOT NULL, key TEXT NOT NULL, digest TEXT NOT NULL,\n            owner TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('pending','done')),\n            receipt TEXT, PRIMARY KEY(tenant, key)\n        );\n        CREATE TABLE IF NOT EXISTS effects (\n            tenant TEXT NOT NULL, key TEXT NOT NULL, invoice_id TEXT NOT NULL,\n            amount_cents INTEGER NOT NULL, receipt TEXT NOT NULL,\n            PRIMARY KEY(tenant, key)\n        );\n    \"\"\")\n\n\ndef reserve(conn, tenant, key, invoice_id, amount_cents):\n    digest = request_hash(tenant, key, invoice_id, amount_cents)\n    owner = uuid4().hex\n    with conn:\n        conn.execute(\"BEGIN IMMEDIATE\")\n        inserted = conn.execute(\n            \"INSERT INTO reservations VALUES (?, ?, ?, ?, 'pending', NULL) \"\n            \"ON CONFLICT(tenant, key) DO NOTHING\",\n            (tenant, key, digest, owner),\n        ).rowcount\n        if inserted:\n            return Reservation(\"reserved\", owner=owner)\n        old_digest, state, receipt = conn.execute(\n            \"SELECT digest, state, receipt FROM reservations WHERE tenant=? AND key=?\",\n            (tenant, key),\n        ).fetchone()\n        if old_digest != digest:\n            return Reservation(\"conflict\")\n        if state == \"done\":\n            return Reservation(\"replay\", receipt=receipt)\n        return Reservation(\"pending\")\n\n\ndef complete(conn, tenant, key, invoice_id, amount_cents, owner):\n    digest = request_hash(tenant, key, invoice_id, amount_cents)\n    receipt = f\"review:{tenant}:{key}\"\n    with conn:\n        conn.execute(\"BEGIN IMMEDIATE\")\n        updated = conn.execute(\n            \"UPDATE reservations SET state='done', receipt=? \"\n            \"WHERE tenant=? AND key=? AND digest=? AND owner=? AND state='pending'\",\n            (receipt, tenant, key, digest, owner),\n        ).rowcount\n        if updated != 1:\n            raise ValueError(\"reservation ownership or state mismatch\")\n        # Simulated local effect in the same SQLite transaction. No external call!\n        conn.execute(\"INSERT INTO effects VALUES (?, ?, ?, ?, ?)\",\n                     (tenant, key, invoice_id, amount_cents, receipt))\n    return receipt\n\n\nif __name__ == \"__main__\":\n    with sqlite3.connect(\":memory:\") as conn:\n        initialize(conn)\n        first = reserve(conn, \"a\", \"op-1\", \"INV-1\", 1000)\n        print(\"first:\", first.status)\n        print(\"duplicate:\", reserve(conn, \"a\", \"op-1\", \"INV-1\", 1000).status)\n        receipt = complete(conn, \"a\", \"op-1\", \"INV-1\", 1000, first.owner)\n        print(\"committed:\", receipt)\n        replay = reserve(conn, \"a\", \"op-1\", \"INV-1\", 1000)\n        print(\"replay:\", replay.status, \"| receipt:\", replay.receipt)\n        print(\"changed:\", reserve(conn, \"a\", \"op-1\", \"INV-1\", 2000).status)\n        print(\"effects:\", conn.execute(\"SELECT COUNT(*) FROM effects\").fetchone()[0])\n    conn.close()\n"
+    },
+    "teaching": {
+      "intro": [
+        "Concurrent requests can both observe a missing idempotency key if check and insert are separate. An atomic unique reservation decides a single owner. The request hash binds that reservation to canonical business input.",
+        "SQLite stores pending/done state and receipt using a unique (tenant, key) primary key. Completion verifies owner and digest, and commits the simulated local side effect and final state in one transaction. Real remote effects need their own idempotency and reconciliation."
+      ],
+      "why": "Two customer requests or background workers may try to process the same invoice at once. An FDE should prevent duplicate effects even across concurrent requests and restarts while reporting pending and conflicts clearly.",
+      "diagram": [
+        "Validate input and compute canonical SHA-256 digest",
+        "BEGIN IMMEDIATE: insert unique (tenant,key) or read existing",
+        "New: reserved with owner; existing: pending/replay/conflict",
+        "Owner completes matching pending reservation; effect and done in same transaction",
+        "On crash or unknown external state: reconcile, never blindly take over"
+      ],
+      "comparison": {
+        "title": "Atomic state decisions",
+        "headers": [
+          "Stored state",
+          "Match",
+          "Result"
+        ],
+        "rows": [
+          [
+            "Absent",
+            "Valid",
+            "reserved + owner"
+          ],
+          [
+            "pending",
+            "Same digest",
+            "pending, no ownership"
+          ],
+          [
+            "done",
+            "Same digest",
+            "replay receipt"
+          ],
+          [
+            "Any existing",
+            "Different digest",
+            "conflict"
+          ],
+          [
+            "pending",
+            "Correct owner + digest",
+            "Commit effect and done atomically"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Race condition",
+          "text": "A SELECT followed by an unprotected INSERT is not an atomic decision. Use unique key and transactional reservation; SQLite serializes writers."
+        },
+        {
+          "title": "Canonical hash",
+          "text": "Stable serialization binds operation version and business fields. A hash is not encryption, authentication or permission; use validated normalized inputs."
+        },
+        {
+          "title": "Ownership",
+          "text": "Unique owner token permits completing only the reserved pending operation. Authorization is still a separate requirement."
+        },
+        {
+          "title": "Transaction boundary",
+          "text": "Within one SQLite transaction, local effect insertion and done update both commit or roll back. Use separate connections per worker; call these helpers outside an existing transaction. Handle locked database errors with bounded appropriate policy."
+        },
+        {
+          "title": "External failure recovery",
+          "text": "If the remote provider may have acted, pending is ambiguous. Use supported downstream idempotency, durable outbox plus consumer deduplication where appropriate, reconciliation and operator review. Never promise exactly-once remote effects from local DB alone."
+        }
+      ],
+      "interviews": [
+        [
+          "Why is a UNIQUE constraint necessary?",
+          "It arbitrates concurrent claims for the same scoped key in the database."
+        ],
+        [
+          "Why store a request hash?",
+          "Detect key reuse with different normalized business input."
+        ],
+        [
+          "What if a worker crashes while pending?",
+          "Reconcile operation status and ownership before deciding recovery; do not blindly repeat effects."
+        ],
+        [
+          "Does a local SQLite transaction guarantee exactly-once external payments?",
+          "No. Remote side effects need their own idempotency contract and recovery process."
+        ]
+      ],
+      "assignment": [
+        "Run the SQLite example and inspect each status and effect count.",
+        "Start two workers with separate connections and the same key; verify only one obtains ownership.",
+        "Test completion with wrong owner and changed payload; verify no effect. Simulate an insert failure and check rollback.",
+        "Describe recovery after remote payment commit followed by a crash before local done state; propose downstream stable key, status reconciliation and a durable outbox/dedup where appropriate."
+      ],
+      "assignment_answer": "One worker reserved, other pending. Wrong owner/hash rejects; failed local insert rolls back done update. A reopened file retains committed receipt. For remote effects, reuse documented downstream idempotency key, query provider status and reconcile uncertain outcomes; local transaction alone cannot guarantee exactly once.",
+      "quiz": [
+        [
+          "Two concurrent matching requests should obtain how many owners?",
+          [
+            "Two",
+            "Zero always",
+            "One",
+            "Unlimited"
+          ],
+          2,
+          "Atomic unique reservation selects one owner."
+        ],
+        [
+          "What should a matching completed request return?",
+          [
+            "Stored receipt",
+            "New owner",
+            "New effect",
+            "Conflict"
+          ],
+          0,
+          "Replay the committed result."
+        ],
+        [
+          "What if the same key has different canonical hash?",
+          [
+            "Complete anyway",
+            "Overwrite old request",
+            "Ignore hash",
+            "Conflict"
+          ],
+          3,
+          "Reject changed logical request."
+        ],
+        [
+          "Local effect insert fails inside completion transaction. What happens?",
+          [
+            "Done state stays committed",
+            "Both changes roll back",
+            "Remote payment reverses",
+            "New owner automatically"
+          ],
+          1,
+          "Atomic local transaction rolls back both."
+        ],
+        [
+          "What must you do for unknown remote payment outcome?",
+          [
+            "Assume no payment",
+            "Trust elapsed TTL",
+            "Reconcile status and use documented downstream idempotency",
+            "Generate a new key immediately"
+          ],
+          2,
+          "Local database cannot settle remote ambiguity."
+        ]
+      ],
+      "lab": "ro-5",
+      "expected_code_output": "first: reserved\nduplicate: pending\ncommitted: review:a:op-1\nreplay: replay | receipt: review:a:op-1\nchanged: conflict\neffects: 1"
+    }
+  }
+}
