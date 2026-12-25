@@ -577,10 +577,56 @@ async function testingReliabilityChecks(){
  await page.getByRole('heading',{name:'HTTP, REST and API contracts',exact:true}).waitFor();
 }
 
+async function httpContractsChecks(){
+ await page.getByRole('button',{name:'Read all 4 lessons',exact:true}).click();
+ await page.getByRole('heading',{name:'Idempotent HTTP semantics and conditional requests',exact:true}).waitFor();
+ assert.equal(await page.locator('.section-reader').count(),4);
+ assert.equal(await page.locator('.assessment-block').count(),4);
+ const scope=n=>page.locator('[id="lesson-4-1.'+n+'"]');
+ const lab=n=>scope(n).locator('.file-lab');
+ const result=n=>lab(n).locator('.lesson-output pre').last();
+ await lab(1).getByLabel('HTTP exchange').selectOption('Transport timeout');
+ assert.match(await result(1).innerText(),/No HTTP response/);
+ await lab(2).getByLabel('HTTP method scenario').selectOption('Repeated DELETE');
+ assert.match(await result(2).innerText(),/HTTP 404/);
+ await lab(3).getByLabel('API version').selectOption('v2');
+ assert.match(await result(3).innerText(),/value_minor/);
+ await lab(3).getByLabel('Offset').selectOption('2');
+ assert.match(await result(3).innerText(),/"next_offset": null/);
+ await lab(3).getByLabel('Contract scenario').selectOption('Wrong media type');
+ assert.match(await result(3).innerText(),/HTTP 415/);
+ await lab(4).getByLabel('Conditional request').selectOption('B stale write');
+ assert.match(await result(4).innerText(),/HTTP 412/);
+ await lab(4).getByLabel('Conditional request').selectOption('Cache match');
+ assert.match(await result(4).innerText(),/HTTP 304/);
+ const lesson=await page.request.get(base+'/api/section-lesson/4/1.4').then(r=>r.json());
+ for(const [i,q] of lesson.quiz.entries()) await scope(4).locator('.lesson-question').nth(i).locator('input[type=radio]').nth(q[2]).check();
+ await scope(4).getByRole('button',{name:'Submit assessment'}).click();
+ await scope(4).locator('.lesson-score').getByText('100/100',{exact:true}).waitFor();
+ await scope(4).getByLabel('Your code, explanation or evidence').fill('Verify conditional writes and structured API contracts.');
+ await scope(4).getByRole('button',{name:'Save assignment'}).click();
+ await scope(4).getByText('Assignment saved locally.').waitFor();
+ await page.getByRole('button',{name:'1.4 Idempotent HTTP semantics and conditional requests',exact:true}).click();
+ await page.locator('.section-item.selected').getByText('1.4 Idempotent HTTP semantics and conditional requests',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Single lesson',exact:true}).click();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'FastAPI routing and Pydantic',exact:true}).waitFor();
+}
+
 try{
  await page.goto(base);
  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
- if(process.env.FDE_BROWSER_MODULE==='3.5'){
+ if(process.env.FDE_BROWSER_MODULE==='4.1'){
+  assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
+  assert.equal((await page.request.post(base+'/api/section',{data:{id:'4/1.1',action:'open'}})).status(),200);
+  await page.reload();
+  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
+  await page.getByRole('button',{name:'Masterclass tutor',exact:true}).click();
+  await page.getByRole('heading',{name:'HTTP, REST and API contracts',exact:true}).waitFor();
+  await httpContractsChecks();
+  assert.deepEqual(errors,[]);
+  console.log('PASS browser: focused Day 4 Module 1, simulations, assessment, assignment and Module 2 navigation.');
+ }else if(process.env.FDE_BROWSER_MODULE==='3.5'){
   assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
   assert.equal((await page.request.post(base+'/api/section',{data:{id:'3/5.1',action:'open'}})).status(),200);
   await page.reload();
@@ -1138,6 +1184,7 @@ try{
  await concurrentWorkflowsChecks();
  await reliableOperationsChecks();
  await testingReliabilityChecks();
+ await httpContractsChecks();
  await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
  assert.equal(await page.getByLabel('Course day').inputValue(),'1');

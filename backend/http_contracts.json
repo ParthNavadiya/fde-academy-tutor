@@ -1,0 +1,832 @@
+{
+  "4/1.1": {
+    "section": {
+      "id": "4/1.1",
+      "number": "1.1",
+      "title": "HTTP, REST and API contracts",
+      "status": "upcoming",
+      "concepts": [
+        "An API is an agreed interface between software components. HTTP is a request/response protocol: a client sends a method, target, headers and optionally content; the server returns a status, headers and optionally content. HTTPS transports HTTP using TLS. JSON is one possible representation, not HTTP itself.",
+        "REST is an architectural style centered on resources, representations, stateless requests, cacheability and a uniform interface. Resource-oriented JSON APIs commonly follow parts of REST; not every JSON-over-HTTP endpoint is strictly RESTful."
+      ],
+      "example": "GET invoice 42 summary -> 200 JSON and correlation header; missing invoice -> 404 not_found; simulated read timeout -> no HTTP response. The lab prints actual request fields and results.",
+      "tasks": [
+        "Run the example, identify method, scheme, host, path, query, headers, request body and response representation.",
+        "Remove include=summary and explain the fake's 400 response.",
+        "Change invoice ID to 999 and catch HTTPStatusError; distinguish it from ReadTimeout.",
+        "Sketch React → FastAPI → customer ERP flow; identify which request IDs, durations and status codes to log without exposing credentials."
+      ],
+      "check": [
+        "Run the example, identify method, scheme, host, path, query, headers, request body and response representation.",
+        "GET sends no body in this example; missing query -> 400; missing invoice -> 404 with an HTTP response; timeout -> ReadTimeout without response. Keep a safe trace label, method, route, duration and outcome; redact credentials and private payload data."
+      ],
+      "interview": [
+        "HTTP vs REST?",
+        "HTTP is a protocol; REST is an architectural style often implemented over HTTP."
+      ],
+      "detail": {
+        "diagram": [
+          "Client chooses method and resource URL",
+          "Add path/query parameters, request headers and optional body",
+          "Send HTTP request (HTTPS in deployment)",
+          "Server routes, validates and processes",
+          "Read status, response headers and representation; classify outcome"
+        ],
+        "walkthrough": [
+          "The offline httpx.MockTransport constructs genuine httpx request/response objects but replaces networking with a deterministic fake ERP.",
+          "GET https://erp.example/v1/invoices/42?include=summary uses path /v1/invoices/42, query include=summary and Accept: application/json. This GET has zero request-body bytes.",
+          "The fake returns 200, Content-Type application/json, X-Request-ID req-101 and id/amount_cents/status fields. Inspect status before interpreting data.",
+          "A missing invoice returns a structured 404; response.raise_for_status() raises HTTPStatusError with the response. An injected ReadTimeout raises a transport exception without an HTTP response.",
+          "A real network client must configure explicit deadlines, credentials and retry policies from Day 3; a mock does not test DNS, TLS or a live provider."
+        ],
+        "mistake": "Do not assume every response is JSON, every failure has an HTTP code, or a timed-out mutation failed. HTTP is a protocol, REST a design style, JSON a representation.",
+        "practice_check": "GET sends no body in this example; missing query -> 400; missing invoice -> 404 with an HTTP response; timeout -> ReadTimeout without response. Keep a safe trace label, method, route, duration and outcome; redact credentials and private payload data."
+      },
+      "code": "import httpx\n\n\ndef invoice_service(request):\n    \"\"\"A deterministic fake HTTP service; no socket or real ERP.\"\"\"\n    if request.method != \"GET\" or request.url.path != \"/v1/invoices/42\":\n        return httpx.Response(404, json={\"error\": {\"code\": \"not_found\"}})\n    if request.url.params.get(\"include\") != \"summary\":\n        return httpx.Response(400, json={\"error\": {\"code\": \"invalid_query\"}})\n    return httpx.Response(\n        200,\n        headers={\"X-Request-ID\": \"req-101\"},\n        json={\"id\": 42, \"amount_cents\": 5000, \"status\": \"review\"},\n    )\n\n\ndef timeout_service(request):\n    raise httpx.ReadTimeout(\"simulated network timeout\", request=request)\n\n\ndef demo():\n    with httpx.Client(transport=httpx.MockTransport(invoice_service),\n                      base_url=\"https://erp.example\") as client:\n        request = client.build_request(\n            \"GET\", \"/v1/invoices/42\",\n            params={\"include\": \"summary\"},\n            headers={\"Accept\": \"application/json\"},\n        )\n        print(\"method:\", request.method)\n        print(\"path:\", request.url.path, \"| query:\", request.url.query.decode())\n        print(\"accept:\", request.headers[\"accept\"], \"| body bytes:\", len(request.content))\n        response = client.send(request)\n        response.raise_for_status()\n        print(\"status:\", response.status_code)\n        print(\"content-type:\", response.headers[\"content-type\"])\n        print(\"request-id:\", response.headers[\"x-request-id\"])\n        print(\"body:\", response.json())\n        missing = client.get(\"/v1/invoices/999\")\n        try:\n            missing.raise_for_status()\n        except httpx.HTTPStatusError as error:\n            print(\"HTTP error:\", error.response.status_code, missing.json()[\"error\"][\"code\"])\n    with httpx.Client(transport=httpx.MockTransport(timeout_service),\n                      base_url=\"https://erp.example\") as client:\n        try:\n            client.get(\"/v1/invoices/42\")\n        except httpx.ReadTimeout:\n            print(\"transport error: ReadTimeout | no HTTP response\")\n\n\nif __name__ == \"__main__\":\n    demo()\n"
+    },
+    "teaching": {
+      "intro": [
+        "An API is an agreed interface between software components. HTTP is a request/response protocol: a client sends a method, target, headers and optionally content; the server returns a status, headers and optionally content. HTTPS transports HTTP using TLS. JSON is one possible representation, not HTTP itself.",
+        "REST is an architectural style centered on resources, representations, stateless requests, cacheability and a uniform interface. Resource-oriented JSON APIs commonly follow parts of REST; not every JSON-over-HTTP endpoint is strictly RESTful."
+      ],
+      "why": "Your React and Node.js background already gives you client/server experience. As an FDE you must connect FastAPI to customer ERP/CRM/model services, interpret an unfamiliar API contract, distinguish HTTP errors from transport failures and preserve request correlation.",
+      "diagram": [
+        "Client chooses method and resource URL",
+        "Add path/query parameters, request headers and optional body",
+        "Send HTTP request (HTTPS in deployment)",
+        "Server routes, validates and processes",
+        "Read status, response headers and representation; classify outcome"
+      ],
+      "comparison": {
+        "title": "HTTP exchange",
+        "headers": [
+          "Part",
+          "Example",
+          "Purpose"
+        ],
+        "rows": [
+          [
+            "Method",
+            "GET",
+            "Intended operation"
+          ],
+          [
+            "Target",
+            "/v1/invoices/42?include=summary",
+            "Resource and selection"
+          ],
+          [
+            "Request headers",
+            "Accept: application/json",
+            "Request metadata/preference"
+          ],
+          [
+            "Response status",
+            "200",
+            "Outcome category"
+          ],
+          [
+            "Response headers",
+            "Content-Type: application/json",
+            "Representation metadata"
+          ],
+          [
+            "Body",
+            "id, amount_cents, status",
+            "Resource representation"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "URI components",
+          "text": "Scheme describes transport, host addresses origin, path identifies a resource or route, query selects or filters its representation. A fragment is client-side and not sent as an HTTP request target."
+        },
+        {
+          "title": "Headers vs content",
+          "text": "Headers carry metadata such as authorization, content type, preferences, conditional validators and trace labels. JSON content conveys business data. Use HTTPS in deployment and never include secrets in URLs or logs."
+        },
+        {
+          "title": "REST constraints",
+          "text": "Resource identification and manipulation through representations are parts of a uniform interface; stateless means each request supplies needed context rather than depending on hidden conversational server session state, not that the server has no database."
+        },
+        {
+          "title": "HTTP responses vs transport",
+          "text": "4xx/5xx are HTTP responses with status metadata; a timeout or connect error may have no response. A timeout after sending a write does not reveal whether the server committed it."
+        },
+        {
+          "title": "Client contract",
+          "text": "Document method, URL, parameters, headers, request and response schemas, errors, authorization requirements and retry semantics. Validate provider payload before using it in deterministic business logic."
+        },
+        {
+          "title": "References",
+          "text": "RFC 9110 HTTP Semantics (https://www.rfc-editor.org/rfc/rfc9110.html) describes methods, representations and status codes. This offline demo does not perform network or security testing."
+        }
+      ],
+      "interviews": [
+        [
+          "HTTP vs REST?",
+          "HTTP is a protocol; REST is an architectural style often implemented over HTTP."
+        ],
+        [
+          "What is an API contract?",
+          "An agreed interface including operations, inputs, output shapes, outcomes and semantic guarantees."
+        ],
+        [
+          "What is statelessness?",
+          "Each request carries the context needed to process it; persisted resource data is still allowed."
+        ],
+        [
+          "What is the difference between 404 and a timeout?",
+          "404 is a received HTTP response; a transport timeout may have no response or definitive remote outcome."
+        ]
+      ],
+      "assignment": [
+        "Run the example, identify method, scheme, host, path, query, headers, request body and response representation.",
+        "Remove include=summary and explain the fake's 400 response.",
+        "Change invoice ID to 999 and catch HTTPStatusError; distinguish it from ReadTimeout.",
+        "Sketch React → FastAPI → customer ERP flow; identify which request IDs, durations and status codes to log without exposing credentials."
+      ],
+      "assignment_answer": "GET sends no body in this example; missing query -> 400; missing invoice -> 404 with an HTTP response; timeout -> ReadTimeout without response. Keep a safe trace label, method, route, duration and outcome; redact credentials and private payload data.",
+      "quiz": [
+        [
+          "Which part selects invoice 42 in this URL: /v1/invoices/42?include=summary?",
+          [
+            "Accept header",
+            "Path",
+            "JSON request body",
+            "Response status"
+          ],
+          1,
+          "The resource identifier is in the path."
+        ],
+        [
+          "What does Accept express?",
+          [
+            "Server response status",
+            "Database access rights",
+            "Preferred response media type",
+            "Request body encoding only"
+          ],
+          2,
+          "Accept communicates response representation preferences."
+        ],
+        [
+          "Which observation is an actual HTTP response?",
+          [
+            "404 with error body",
+            "ReadTimeout with no response",
+            "DNS failure",
+            "Connection refused before response"
+          ],
+          0,
+          "404 is a server response status."
+        ],
+        [
+          "What does stateless REST mean?",
+          [
+            "No persisted data",
+            "Every route must be GET",
+            "No authentication ever",
+            "Requests provide relevant context without hidden session dependence"
+          ],
+          3,
+          "Stateless requests can access persistent resources."
+        ],
+        [
+          "What does MockTransport prove?",
+          [
+            "The ERP's live TLS works",
+            "Controlled request/response behavior",
+            "Customer connectivity",
+            "Production scalability"
+          ],
+          1,
+          "The transport is substituted for networking."
+        ]
+      ],
+      "lab": "hc-1",
+      "expected_code_output": "method: GET\npath: /v1/invoices/42 | query: include=summary\naccept: application/json | body bytes: 0\nstatus: 200\ncontent-type: application/json\nrequest-id: req-101\nbody: {'id': 42, 'amount_cents': 5000, 'status': 'review'}\nHTTP error: 404 not_found\ntransport error: ReadTimeout | no HTTP response"
+    }
+  },
+  "4/1.2": {
+    "section": {
+      "id": "4/1.2",
+      "number": "1.2",
+      "title": "HTTP methods, status codes and REST resources",
+      "status": "upcoming",
+      "concepts": [
+        "HTTP methods define the intended operation on a resource: GET retrieves, POST submits/processes (often creates), PUT requests replacement of the target state, PATCH requests partial changes, DELETE requests removal. Safe methods are read-oriented in intent; GET is safe/idempotent, PUT and DELETE are idempotent in intended effect, POST and PATCH are not guaranteed idempotent by method alone.",
+        "Status codes communicate outcomes: 2xx success; 3xx redirects/cache-related outcomes; 4xx client-side request issues; 5xx server-side failures. A resource-oriented API uses nouns, route parameters and documented method semantics rather than UI-specific operation names."
+      ],
+      "example": "POST 201 + Location; GET 200; full PUT 200; memo PATCH 200 preserves 7000 cents; invalid PUT 422; DELETE 204 with empty body; repeated DELETE 404; final list empty.",
+      "tasks": [
+        "Run CRUD example and explain the 201 Location header.",
+        "Create two invoices with identical data; inspect IDs and explain why POST is not automatically idempotent.",
+        "Try partial PUT and a PATCH with amount_cents; verify 422 and unchanged resource state.",
+        "Delete the same resource twice; compare status codes and desired final state. Design a separate POST /invoices/{id}/reviews endpoint for human review creation."
+      ],
+      "check": [
+        "Run CRUD example and explain the 201 Location header.",
+        "POST creates separate IDs; PUT requires both fields; PATCH accepts memo only. Invalid requests leave resources unchanged. First DELETE 204 then 404, but target remains absent."
+      ],
+      "interview": [
+        "PUT vs PATCH?",
+        "PUT requests replacement of the target state; PATCH applies partial changes defined by its patch format."
+      ],
+      "detail": {
+        "diagram": [
+          "Choose resource collection /invoices and item /invoices/{id}",
+          "POST creates a server-selected ID; return 201 + Location",
+          "GET retrieves resource, PUT replaces writable state, PATCH changes memo",
+          "Validate inputs and map missing resources to 404",
+          "DELETE returns 204 empty body; reread/repeat and verify final state"
+        ],
+        "walkthrough": [
+          "Actual FastAPI routes use strict integer cents, bounded memo and forbid extra fields. The demo holds disposable single-process in-memory resources, not production storage.",
+          "POST /invoices creates ID 1 and returns 201 plus Location /invoices/1. GET the location: 200 and the same resource.",
+          "PUT /invoices/1 requires both writable fields; it replaces amount and memo. PATCH /invoices/1 accepts memo only and preserves the amount.",
+          "Missing required amount on PUT -> 422; unknown resource -> 404. DELETE returns 204 with zero response bytes. A second DELETE returns 404 yet the target remains absent.",
+          "Method semantics are independent of status: repeating an idempotent request need not return identical response status. The mock server has no auth, persistence, concurrency guarantees across workers or deployed networking."
+        ],
+        "mistake": "Do not parse a 204 response as JSON, blindly retry unsafe POST, use GET for mutations, or assume that idempotency means identical response status. PATCH semantics depend on its actual contract.",
+        "practice_check": "POST creates separate IDs; PUT requires both fields; PATCH accepts memo only. Invalid requests leave resources unchanged. First DELETE 204 then 404, but target remains absent."
+      },
+      "code": "import asyncio\n\nimport httpx\nfrom fastapi import FastAPI, HTTPException, Response\nfrom pydantic import BaseModel, ConfigDict, Field\n\n\nclass InvoiceData(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    amount_cents: int = Field(strict=True, ge=0, le=1000000000)\n    memo: str = Field(strict=True, min_length=1, max_length=80)\n\n\nclass Invoice(InvoiceData):\n    id: int\n\n\nclass MemoPatch(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    memo: str = Field(strict=True, min_length=1, max_length=80)\n\n\ndef create_app():\n    app = FastAPI()\n    # Async routes perform these small in-memory operations without awaiting.\n    # This is disposable, single-process teaching state, not production storage.\n    invoices = {}\n    next_id = 1\n\n    def get_or_404(invoice_id):\n        if invoice_id not in invoices:\n            raise HTTPException(404, \"Invoice not found\")\n        return invoices[invoice_id]\n\n    @app.get(\"/invoices\", response_model=list[Invoice])\n    async def list_invoices():\n        return [invoices[i] for i in sorted(invoices)]\n\n    @app.get(\"/invoices/{invoice_id}\", response_model=Invoice)\n    async def get_invoice(invoice_id: int):\n        return get_or_404(invoice_id)\n\n    @app.post(\"/invoices\", status_code=201, response_model=Invoice)\n    async def create_invoice(body: InvoiceData, response: Response):\n        nonlocal next_id\n        invoice = Invoice(id=next_id, **body.model_dump())\n        invoices[next_id] = invoice\n        next_id += 1\n        response.headers[\"Location\"] = f\"/invoices/{invoice.id}\"\n        return invoice\n\n    @app.put(\"/invoices/{invoice_id}\", response_model=Invoice)\n    async def replace_invoice(invoice_id: int, body: InvoiceData):\n        get_or_404(invoice_id)\n        invoice = Invoice(id=invoice_id, **body.model_dump())\n        invoices[invoice_id] = invoice\n        return invoice\n\n    @app.patch(\"/invoices/{invoice_id}\", response_model=Invoice)\n    async def update_memo(invoice_id: int, body: MemoPatch):\n        old = get_or_404(invoice_id)\n        invoice = Invoice(id=invoice_id, amount_cents=old.amount_cents, memo=body.memo)\n        invoices[invoice_id] = invoice\n        return invoice\n\n    @app.delete(\"/invoices/{invoice_id}\", status_code=204)\n    async def delete_invoice(invoice_id: int):\n        get_or_404(invoice_id)\n        del invoices[invoice_id]\n        return Response(status_code=204)\n\n    return app\n\n\nasync def demo():\n    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()),\n                                 base_url=\"http://test\") as client:\n        body = {\"amount_cents\": 5000, \"memo\": \"Initial\"}\n        created = await client.post(\"/invoices\", json=body)\n        assert created.status_code == 201\n        path = created.headers[\"location\"]\n        print(\"POST:\", created.status_code, \"| Location:\", path)\n        read = await client.get(path)\n        assert read.json() == {\"id\": 1, **body}\n        print(\"GET:\", read.status_code, \"|\", read.json())\n        replaced = await client.put(path, json={\"amount_cents\": 7000, \"memo\": \"Corrected\"})\n        assert replaced.status_code == 200\n        print(\"PUT:\", replaced.status_code, \"|\", replaced.json())\n        patched = await client.patch(path, json={\"memo\": \"Reviewed\"})\n        assert patched.json() == {\"id\": 1, \"amount_cents\": 7000, \"memo\": \"Reviewed\"}\n        print(\"PATCH:\", patched.status_code, \"|\", patched.json())\n        invalid = await client.put(path, json={\"memo\": \"Missing amount\"})\n        assert invalid.status_code == 422\n        print(\"invalid PUT:\", invalid.status_code)\n        deleted = await client.delete(path)\n        assert deleted.status_code == 204 and deleted.content == b\"\"\n        print(\"DELETE:\", deleted.status_code, \"| body bytes:\", len(deleted.content))\n        print(\"GET missing:\", (await client.get(path)).status_code)\n        print(\"DELETE again:\", (await client.delete(path)).status_code)\n        assert (await client.get(\"/invoices\")).json() == []\n        print(\"final rows: 0\")\n\n\nif __name__ == \"__main__\":\n    asyncio.run(demo())\n"
+    },
+    "teaching": {
+      "intro": [
+        "HTTP methods define the intended operation on a resource: GET retrieves, POST submits/processes (often creates), PUT requests replacement of the target state, PATCH requests partial changes, DELETE requests removal. Safe methods are read-oriented in intent; GET is safe/idempotent, PUT and DELETE are idempotent in intended effect, POST and PATCH are not guaranteed idempotent by method alone.",
+        "Status codes communicate outcomes: 2xx success; 3xx redirects/cache-related outcomes; 4xx client-side request issues; 5xx server-side failures. A resource-oriented API uses nouns, route parameters and documented method semantics rather than UI-specific operation names."
+      ],
+      "why": "An FDE designs predictable invoice endpoints that a React frontend, Python client or customer service can use independently. Distinguish resource identity from payload, creation from update and status code from application-level error details.",
+      "diagram": [
+        "Choose resource collection /invoices and item /invoices/{id}",
+        "POST creates a server-selected ID; return 201 + Location",
+        "GET retrieves resource, PUT replaces writable state, PATCH changes memo",
+        "Validate inputs and map missing resources to 404",
+        "DELETE returns 204 empty body; reread/repeat and verify final state"
+      ],
+      "comparison": {
+        "title": "Methods and status",
+        "headers": [
+          "Method",
+          "Example target",
+          "Intended result"
+        ],
+        "rows": [
+          [
+            "GET",
+            "/invoices/1",
+            "200 read; safe"
+          ],
+          [
+            "POST",
+            "/invoices",
+            "201 created + Location"
+          ],
+          [
+            "PUT",
+            "/invoices/1",
+            "200 replace writable state"
+          ],
+          [
+            "PATCH",
+            "/invoices/1",
+            "200 partial update per contract"
+          ],
+          [
+            "DELETE",
+            "/invoices/1",
+            "204 empty; subsequent 404"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Resources vs actions",
+          "text": "Use predictable collection and member resources. POST may create or invoke processing; a review or job can itself be a subresource. REST is broader than CRUD and not every action needs to be forced into a resource name."
+        },
+        {
+          "title": "Status code families",
+          "text": "200 OK, 201 Created, 202 Accepted (not necessarily completed), 204 No Content; 304 cached representation unchanged; 400 malformed request, 401 missing/invalid authentication, 403 refusal/forbidden, 404 absent or undisclosed, 405 method unsupported, 409 conflict, 422 content fails processing/validation, 429 rate limited, 500 unexpected server error, 503 unavailable."
+        },
+        {
+          "title": "PUT versus PATCH",
+          "text": "PUT represents replacement of target state; this API allows updating only existing resources and includes server-controlled id. PATCH's patch format defines the change; this lab sets memo and rejects other fields. Increment operations can be non-idempotent."
+        },
+        {
+          "title": "Safe and idempotent",
+          "text": "Safe methods (GET, HEAD, OPTIONS, TRACE) have read-oriented semantics; server logging may still occur. Idempotent means repeated identical requests have the same intended server effect as one. GET/PUT/DELETE are idempotent by method semantics; POST/PATCH are not inherently so."
+        },
+        {
+          "title": "Client handling",
+          "text": "Branch on status and media type, avoid JSON parsing for 204, distinguish 202 accepted from completed, and use server error and retry advice within a bounded policy. 401 and 403 are different; never infer permissions from UI alone."
+        },
+        {
+          "title": "Reference",
+          "text": "RFC 9110 sections 9 and 15 (https://www.rfc-editor.org/rfc/rfc9110.html); PATCH is defined by RFC 5789. Examples are teaching contracts, not complete production REST implementations."
+        }
+      ],
+      "interviews": [
+        [
+          "PUT vs PATCH?",
+          "PUT requests replacement of the target state; PATCH applies partial changes defined by its patch format."
+        ],
+        [
+          "201 vs 202 vs 204?",
+          "201 confirms creation; 202 accepts processing that may not be complete; 204 indicates success with no content."
+        ],
+        [
+          "Can DELETE's second response be 404 and still be idempotent?",
+          "Yes, absence remains the desired effect regardless of response status."
+        ],
+        [
+          "401 vs 403?",
+          "401 signals missing or invalid authentication; 403 indicates the server refuses the request, often because access is not permitted."
+        ]
+      ],
+      "assignment": [
+        "Run CRUD example and explain the 201 Location header.",
+        "Create two invoices with identical data; inspect IDs and explain why POST is not automatically idempotent.",
+        "Try partial PUT and a PATCH with amount_cents; verify 422 and unchanged resource state.",
+        "Delete the same resource twice; compare status codes and desired final state. Design a separate POST /invoices/{id}/reviews endpoint for human review creation."
+      ],
+      "assignment_answer": "POST creates separate IDs; PUT requires both fields; PATCH accepts memo only. Invalid requests leave resources unchanged. First DELETE 204 then 404, but target remains absent.",
+      "quiz": [
+        [
+          "Which method does this API use for replacing both writable invoice fields?",
+          [
+            "GET",
+            "PUT",
+            "DELETE",
+            "PATCH memo only"
+          ],
+          1,
+          "The contract requires full writable state in PUT."
+        ],
+        [
+          "What header identifies the newly created resource?",
+          [
+            "Accept",
+            "If-None-Match",
+            "Location",
+            "Cache-Control"
+          ],
+          2,
+          "The demo returns Location with 201."
+        ],
+        [
+          "What should a client do with HTTP 204?",
+          [
+            "Treat it as success with no content",
+            "Always call response.json()",
+            "Treat it as a missing resource",
+            "Retry automatically"
+          ],
+          0,
+          "204 carries no response content."
+        ],
+        [
+          "What does 202 Accepted establish?",
+          [
+            "Payment definitely completed",
+            "No server processing occurred",
+            "The resource is permanently deleted",
+            "Request accepted; processing may be incomplete"
+          ],
+          3,
+          "Acceptance is not completion."
+        ],
+        [
+          "Repeated identical POST creates two IDs. What does this illustrate?",
+          [
+            "GET was unsafe",
+            "POST is not inherently idempotent",
+            "PUT always creates duplicates",
+            "Location is invalid"
+          ],
+          1,
+          "POST semantics do not guarantee idempotency."
+        ]
+      ],
+      "lab": "hc-2",
+      "expected_code_output": "POST: 201 | Location: /invoices/1\nGET: 200 | {'amount_cents': 5000, 'memo': 'Initial', 'id': 1}\nPUT: 200 | {'amount_cents': 7000, 'memo': 'Corrected', 'id': 1}\nPATCH: 200 | {'amount_cents': 7000, 'memo': 'Reviewed', 'id': 1}\ninvalid PUT: 422\nDELETE: 204 | body bytes: 0\nGET missing: 404\nDELETE again: 404\nfinal rows: 0"
+    }
+  },
+  "4/1.3": {
+    "section": {
+      "id": "4/1.3",
+      "number": "1.3",
+      "title": "Headers, JSON contracts and API versioning",
+      "status": "upcoming",
+      "concepts": [
+        "A stable API contract specifies headers, content types, schemas, success/error responses, pagination and compatibility. Content-Type describes the representation being sent; Accept expresses the client's preferred response representation. A correlation/request ID supports diagnostics, not authorization.",
+        "Versioning allows breaking changes to evolve separately. An additive optional field may be compatible if consumers tolerate unknown fields; removing/renaming a required field or changing its type can break clients. Pagination needs predictable limits and stable ordering."
+      ],
+      "example": "v1 page IDs [1,2] then [3]; v2 first amount {value_minor:1000,currency:USD}; request-id req-123; 415, 400 and 422 for wrong media/malformed/invalid JSON; valid create 201 /v1/invoices/4; total 4.",
+      "tasks": [
+        "Run the example and inspect v1/v2 responses and pagination.",
+        "Try limit=0, limit=51 and offset=-1; verify 422 and structured error.",
+        "POST numeric string, invalid JSON and wrong media type; verify 422, 400 and 415 respectively; verify total remains unchanged.",
+        "Draft TypeScript interfaces for PageV1/PageV2; explain compatibility strategy and client migration when amount_cents becomes nested amount."
+      ],
+      "check": [
+        "Run the example and inspect v1/v2 responses and pagination.",
+        "All out-of-range page inputs -> 422. Wrong media -> 415, malformed text as JSON -> 400, strict numeric string -> 422; rejected creates do not increase total. Preserve v1 through planned client migration, validate both contract versions."
+      ],
+      "interview": [
+        "Content-Type vs Accept?",
+        "Content-Type describes what is sent; Accept describes desired response representation."
+      ],
+      "detail": {
+        "diagram": [
+          "Choose /v1 or /v2 and bounded offset/limit",
+          "Validate incoming Content-Type and strict JSON schema",
+          "Route to versioned response model",
+          "Return data plus pagination metadata",
+          "Return structured error or success with X-Request-ID"
+        ],
+        "walkthrough": [
+          "FastAPI middleware assigns a validated short request ID or generates one; echoes it in responses. It requires application/json for POST /v1/invoices, permitting media type parameters. Demo always responds JSON on data routes; full Accept negotiation is not implemented.",
+          "Malformed JSON -> 400 invalid_json; wrong media type -> 415 unsupported_media_type; schema/query validation -> 422 invalid_request. Known failures use {error:{code,message,request_id}}, without echoing private raw input.",
+          "GET /v1/invoices?offset=0&limit=2 returns items IDs [1,2], total 3 and next_offset 2. Next page returns ID 3 and next_offset null. Bounds require offset>=0 and 1<=limit<=50.",
+          "v1 amount_cents is a flat number, while v2 nests amount.value_minor/currency and returns data/page. Both coexist; a client cannot silently substitute v2 for v1.",
+          "POST valid JSON returns 201 and Location; read it to verify identity. The in-memory dataset serves bounded demo pages; offset pagination may shift when data changes, so consider cursor-based paging for dynamic datasets."
+        ],
+        "mistake": "Do not confuse Accept with Content-Type, return a successful HTTP 200 for every error, expose validation internals or secret data, or introduce breaking response changes into an existing version without a compatibility plan.",
+        "practice_check": "All out-of-range page inputs -> 422. Wrong media -> 415, malformed text as JSON -> 400, strict numeric string -> 422; rejected creates do not increase total. Preserve v1 through planned client migration, validate both contract versions."
+      },
+      "code": "import asyncio\nimport re\nfrom uuid import uuid4\n\nimport httpx\nfrom fastapi import FastAPI, Query, Request, Response\nfrom fastapi.exceptions import RequestValidationError\nfrom fastapi.responses import JSONResponse\nfrom pydantic import BaseModel, ConfigDict, Field\n\n\nclass InvoiceInput(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    amount_cents: int = Field(strict=True, ge=0, le=1000000000)\n    memo: str = Field(strict=True, min_length=1, max_length=80)\n\n\nclass InvoiceV1(InvoiceInput):\n    id: int\n\n\nclass PageV1(BaseModel):\n    items: list[InvoiceV1]\n    total: int\n    next_offset: int | None\n\n\nclass Amount(BaseModel):\n    value_minor: int\n    currency: str\n\n\nclass InvoiceV2(BaseModel):\n    id: int\n    amount: Amount\n    memo: str\n\n\nclass PageMetadata(BaseModel):\n    total: int\n    next_offset: int | None\n\n\nclass PageV2(BaseModel):\n    data: list[InvoiceV2]\n    page: PageMetadata\n\n\ndef create_app():\n    app = FastAPI()\n    rows = [InvoiceV1(id=i, amount_cents=i * 1000, memo=f\"Invoice {i}\") for i in (1, 2, 3)]\n\n    def problem(request, status, code, message):\n        return JSONResponse(status_code=status, content={\n            \"error\": {\"code\": code, \"message\": message,\n                      \"request_id\": request.state.request_id}\n        })\n\n    @app.middleware(\"http\")\n    async def contract_headers(request: Request, call_next):\n        supplied = request.headers.get(\"x-request-id\", \"\")\n        # A trace label, never an authentication credential.\n        request.state.request_id = supplied if re.fullmatch(r\"[A-Za-z0-9_-]{1,64}\", supplied) else uuid4().hex\n        if request.method == \"POST\" and request.url.path == \"/v1/invoices\":\n            media = request.headers.get(\"content-type\", \"\").split(\";\", 1)[0].strip().lower()\n            if media != \"application/json\":\n                response = problem(request, 415, \"unsupported_media_type\", \"Use application/json\")\n            else:\n                response = await call_next(request)\n        else:\n            response = await call_next(request)\n        response.headers[\"X-Request-ID\"] = request.state.request_id\n        return response\n\n    @app.exception_handler(RequestValidationError)\n    async def invalid(request: Request, exc: RequestValidationError):\n        if any(error[\"type\"] == \"json_invalid\" for error in exc.errors()):\n            return problem(request, 400, \"invalid_json\", \"Malformed JSON\")\n        return problem(request, 422, \"invalid_request\", \"Request violates the contract\")\n\n    def page(offset, limit):\n        # Insertion order is ascending ID in this single-process demo.\n        items = rows[offset:offset+limit]\n        end = offset + len(items)\n        return items, end if end < len(rows) else None\n\n    @app.get(\"/v1/invoices\", response_model=PageV1)\n    async def list_v1(offset: int = Query(0, ge=0), limit: int = Query(2, ge=1, le=50)):\n        items, next_offset = page(offset, limit)\n        return PageV1(items=items, total=len(rows), next_offset=next_offset)\n\n    @app.get(\"/v2/invoices\", response_model=PageV2)\n    async def list_v2(offset: int = Query(0, ge=0), limit: int = Query(2, ge=1, le=50)):\n        items, next_offset = page(offset, limit)\n        return PageV2(data=[\n            InvoiceV2(id=row.id, amount=Amount(value_minor=row.amount_cents, currency=\"USD\"), memo=row.memo)\n            for row in items\n        ], page=PageMetadata(total=len(rows), next_offset=next_offset))\n\n    @app.get(\"/v1/invoices/{invoice_id}\", response_model=InvoiceV1)\n    async def detail(request: Request, invoice_id: int):\n        row = next((row for row in rows if row.id == invoice_id), None)\n        if row is None:\n            return problem(request, 404, \"not_found\", \"Invoice not found\")\n        return row\n\n    @app.post(\"/v1/invoices\", response_model=InvoiceV1, status_code=201)\n    async def create(body: InvoiceInput, response: Response):\n        row = InvoiceV1(id=len(rows)+1, **body.model_dump())\n        rows.append(row)\n        response.headers[\"Location\"] = f\"/v1/invoices/{row.id}\"\n        return row\n\n    return app\n\n\nasync def demo():\n    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()),\n                                 base_url=\"http://test\",\n                                 headers={\"X-Request-ID\":\"req-123\",\"Accept\":\"application/json\"}) as client:\n        first = await client.get(\"/v1/invoices\", params={\"offset\":0,\"limit\":2})\n        data = first.json()\n        print(\"v1 ids:\", [row[\"id\"] for row in data[\"items\"]], \"| next:\", data[\"next_offset\"])\n        second = (await client.get(\"/v1/invoices\", params={\"offset\":2,\"limit\":2})).json()\n        print(\"v1 next ids:\", [row[\"id\"] for row in second[\"items\"]], \"| next:\", second[\"next_offset\"])\n        newer = (await client.get(\"/v2/invoices\")).json()\n        print(\"v2 first amount:\", newer[\"data\"][0][\"amount\"])\n        print(\"request-id:\", first.headers[\"x-request-id\"])\n        for kwargs in (\n            {\"content\": \"not json\", \"headers\":{\"Content-Type\":\"text/plain\"}},\n            {\"content\": \"{\", \"headers\":{\"Content-Type\":\"application/json\"}},\n            {\"json\":{\"amount_cents\":\"5000\",\"memo\":\"Invalid\"}},\n        ):\n            response = await client.post(\"/v1/invoices\", **kwargs)\n            print(\"error:\", response.status_code, \"|\", response.json()[\"error\"][\"code\"])\n        created = await client.post(\"/v1/invoices\", json={\"amount_cents\":5000,\"memo\":\"New\"})\n        assert created.status_code == 201\n        print(\"created:\", created.status_code, \"| Location:\", created.headers[\"location\"])\n        assert (await client.get(created.headers[\"location\"])).json() == created.json()\n        print(\"total:\", (await client.get(\"/v1/invoices\")).json()[\"total\"])\n\n\nif __name__ == \"__main__\":\n    asyncio.run(demo())\n"
+    },
+    "teaching": {
+      "intro": [
+        "A stable API contract specifies headers, content types, schemas, success/error responses, pagination and compatibility. Content-Type describes the representation being sent; Accept expresses the client's preferred response representation. A correlation/request ID supports diagnostics, not authorization.",
+        "Versioning allows breaking changes to evolve separately. An additive optional field may be compatible if consumers tolerate unknown fields; removing/renaming a required field or changing its type can break clients. Pagination needs predictable limits and stable ordering."
+      ],
+      "why": "Enterprise React/TypeScript and Python clients must survive independent deployments. The FDE designs explicit versioned API contracts, validates customer inputs and returns machine-readable errors with safe trace labels; no accidental type coercion or unbounded list retrieval.",
+      "diagram": [
+        "Choose /v1 or /v2 and bounded offset/limit",
+        "Validate incoming Content-Type and strict JSON schema",
+        "Route to versioned response model",
+        "Return data plus pagination metadata",
+        "Return structured error or success with X-Request-ID"
+      ],
+      "comparison": {
+        "title": "Header and contract roles",
+        "headers": [
+          "Item",
+          "Example",
+          "Role"
+        ],
+        "rows": [
+          [
+            "Content-Type",
+            "application/json",
+            "Representation sent"
+          ],
+          [
+            "Accept",
+            "application/json",
+            "Preferred representation returned"
+          ],
+          [
+            "X-Request-ID",
+            "req-123",
+            "Diagnostic correlation"
+          ],
+          [
+            "Location",
+            "/v1/invoices/4",
+            "Created resource URI"
+          ],
+          [
+            "Pagination",
+            "offset=2&limit=2",
+            "Bounded resource retrieval"
+          ],
+          [
+            "Version",
+            "/v1 vs /v2",
+            "Compatible evolution boundary"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Contract-first thinking",
+          "text": "Specify request/response fields, types, constraints, required fields, error codes and status, authentication, rate limits, pagination and retry behavior. OpenAPI can document schemas and routes; custom error bodies should also be documented in a real contract."
+        },
+        {
+          "title": "Headers and negotiation",
+          "text": "Content-Type declares sent media type; Accept is response preference. Unsupported request content may yield 415; if response negotiation cannot satisfy a client, 406 may be appropriate. This lab enforces JSON request media and returns JSON without full Accept negotiation."
+        },
+        {
+          "title": "Structured errors",
+          "text": "Use stable machine-readable code and safe human message with correlation ID. Map known failures consistently. Demo error envelope covers explicit media, validation and missing-resource cases, not every possible middleware/routing/500 error."
+        },
+        {
+          "title": "Versioning and compatibility",
+          "text": "Path-based /v1 and /v2 are one choice. Keep both during migration; version incompatible changes. Additive changes are not universally compatible for strict consumers; communicate contract changes and add tests."
+        },
+        {
+          "title": "Pagination",
+          "text": "Limit caps returned items; offset chooses position, next_offset indicates more items. Stable ordering is required. Concurrent inserts/deletes may shift offset pages; cursors or snapshots can help, depending on contract."
+        },
+        {
+          "title": "Correlation and safety",
+          "text": "Trace IDs help identify requests in logs across services. Validate or generate diagnostic labels; they are not identity or authorization. Avoid logging tokens/raw invoice payloads; production must add authentication and appropriate request size and operational limits."
+        }
+      ],
+      "interviews": [
+        [
+          "Content-Type vs Accept?",
+          "Content-Type describes what is sent; Accept describes desired response representation."
+        ],
+        [
+          "How do 400, 415 and 422 differ in this API?",
+          "Malformed JSON, unsupported media type, and validly parsed input that violates the request schema respectively."
+        ],
+        [
+          "Why version APIs?",
+          "Allow incompatible contract changes without suddenly breaking existing clients."
+        ],
+        [
+          "Why limit pagination?",
+          "Bound response size, work and resource consumption; provide continuation metadata and stable ordering."
+        ]
+      ],
+      "assignment": [
+        "Run the example and inspect v1/v2 responses and pagination.",
+        "Try limit=0, limit=51 and offset=-1; verify 422 and structured error.",
+        "POST numeric string, invalid JSON and wrong media type; verify 422, 400 and 415 respectively; verify total remains unchanged.",
+        "Draft TypeScript interfaces for PageV1/PageV2; explain compatibility strategy and client migration when amount_cents becomes nested amount."
+      ],
+      "assignment_answer": "All out-of-range page inputs -> 422. Wrong media -> 415, malformed text as JSON -> 400, strict numeric string -> 422; rejected creates do not increase total. Preserve v1 through planned client migration, validate both contract versions.",
+      "quiz": [
+        [
+          "Which header describes the media type of a POST request body?",
+          [
+            "Accept",
+            "Content-Type",
+            "Location",
+            "X-Request-ID"
+          ],
+          1,
+          "Content-Type describes the representation sent."
+        ],
+        [
+          "In the lab, strict JSON amount_cents receives a string. What is the status?",
+          [
+            "200",
+            "415",
+            "422",
+            "304"
+          ],
+          2,
+          "The parsed JSON violates the strict integer schema."
+        ],
+        [
+          "Three rows, offset 0, limit 2. What is next_offset?",
+          [
+            "2",
+            "0",
+            "3",
+            "null"
+          ],
+          0,
+          "Two items consumed; one remains."
+        ],
+        [
+          "Changing amount_cents to nested amount can break clients. What is the safest planned policy?",
+          [
+            "Silently replace v1",
+            "Return arbitrary structures",
+            "Remove all schemas",
+            "Provide v2 while maintaining a documented migration for v1"
+          ],
+          3,
+          "Keep established contracts during migration."
+        ],
+        [
+          "What is X-Request-ID's purpose here?",
+          [
+            "Grant permission",
+            "Correlate requests and errors",
+            "Specify body media type",
+            "Replace pagination"
+          ],
+          1,
+          "It is a diagnostic label, not credentials."
+        ]
+      ],
+      "lab": "hc-3",
+      "expected_code_output": "v1 ids: [1, 2] | next: 2\nv1 next ids: [3] | next: None\nv2 first amount: {'value_minor': 1000, 'currency': 'USD'}\nrequest-id: req-123\nerror: 415 | unsupported_media_type\nerror: 400 | invalid_json\nerror: 422 | invalid_request\ncreated: 201 | Location: /v1/invoices/4\ntotal: 4"
+    }
+  },
+  "4/1.4": {
+    "section": {
+      "id": "4/1.4",
+      "number": "1.4",
+      "title": "Idempotent HTTP semantics and conditional requests",
+      "status": "upcoming",
+      "concepts": [
+        "Idempotent method semantics are about intended effect, not identical status codes or guaranteed exactly-once execution. Conditional requests attach a validator to a read or write; an ETag is an opaque representation validator. If-None-Match supports cache validation, while If-Match can protect a write against stale state.",
+        "If-Match uses strong tag comparison; If-None-Match uses weak comparison. Matching If-None-Match on GET can produce 304 without content. A failed If-Match produces 412; this API requires If-Match for PUT and returns 428 when missing. Conditional writes require an atomic check/update in production."
+      ],
+      "example": "Both clients read \"v1\"; conditional GET 304, 0 bytes; missing If-Match 428; A PUT 200, GET \"v2\"; B stale PUT 412; same memo with current tag leaves version 2; final memo A.",
+      "tasks": [
+        "Run the two-client example and explain why B loses the ability to overwrite A silently.",
+        "Try If-None-Match: W/\"v1\" then If-Match: W/\"v1\" before update; compare statuses.",
+        "Try a matching tag in a list and If-Match:*; explain how existence differs from exact-version protection.",
+        "Design a SQL versioned UPDATE with WHERE id=? AND version=?; explain how zero updated rows indicates stale version or missing resource and how client reconciliation differs from retrying with a fresh idempotency key."
+      ],
+      "check": [
+        "Run the two-client example and explain why B loses the ability to overwrite A silently.",
+        "Matching weak If-None-Match -> 304; weak If-Match -> 412. A list containing the strong current tag matches. Wildcard checks existence only. Production uses atomic persistence comparison; a failed precondition triggers fetch/merge/review rather than blind overwrite."
+      ],
+      "interview": [
+        "What is an ETag?",
+        "An opaque validator associated with a representation that clients can use in conditional requests."
+      ],
+      "detail": {
+        "diagram": [
+          "Two clients GET invoice; both receive ETag \"v1\"",
+          "Matching If-None-Match on GET -> 304 empty",
+          "Client A PUT If-Match \"v1\" -> 200; GET reveals \"v2\"",
+          "Client B PUT old If-Match \"v1\" -> 412, no mutation",
+          "Refresh, reconcile and retry with the correct version if appropriate"
+        ],
+        "walkthrough": [
+          "The actual ASGI demo starts one resource {id:1,memo:Initial,version:1}; ETag is a strong quoted version tag scoped to this single representation process. The tag parser handles strong/weak tags, wildcard and comma-separated tag lists (including quoted commas).",
+          "GET with matching If-None-Match returns 304 and ETag, no body. Weak tags match for If-None-Match; weak tags do not satisfy If-Match against a strong tag. If both are sent, this lab evaluates If-Match first.",
+          "PUT without If-Match -> 428 no-store; stale validator -> 412; malformed tag -> 400. Matching tag permits update and increments version only when memo changes.",
+          "Because this teaching PUT adds server-controlled id/version, the response omits ETag; a fresh GET obtains the new validator. Client B's old v1 is rejected; submitting the same desired memo with current v2 does not increment the version.",
+          "Wildcard If-Match: * checks that the resource exists, not that a client saw the latest version. For versioned updates use the specific tag and a durable atomic compare-and-update (SQL WHERE version=? or equivalent). This single-process in-memory lab is not complete cache/date/range precondition middleware or distributed locking."
+        ],
+        "mistake": "Do not treat ETag as authentication, compare weak tags as strong, parse 304 as JSON, silently overwrite after 412, send If-Match:* as version protection, or split version checking and writing into a race-prone production sequence.",
+        "practice_check": "Matching weak If-None-Match -> 304; weak If-Match -> 412. A list containing the strong current tag matches. Wildcard checks existence only. Production uses atomic persistence comparison; a failed precondition triggers fetch/merge/review rather than blind overwrite."
+      },
+      "code": "import asyncio\nimport re\n\nimport httpx\nfrom fastapi import FastAPI, Request, Response\nfrom fastapi.responses import JSONResponse\nfrom pydantic import BaseModel, ConfigDict, Field\n\n\n# An entity tag can contain a comma INSIDE its quoted opaque value.\n# This teaching parser supports wildcard, strong/weak tags, and tag lists.\nENTITY_TAG = re.compile(r'(?:W/)?\"[\\x21\\x23-\\x7e\\x80-\\xff]*\"')\n\n\ndef parse_tags(value):\n    value = value.strip(\" \\t\")\n    if value == \"*\":\n        return [\"*\"]\n    if len(value) > 4096:\n        raise ValueError(\"header too long\")\n    tags = []\n    pos = 0\n    while pos < len(value):\n        # Tolerate empty list members and optional whitespace.\n        while pos < len(value) and value[pos] in \" \\t,\":\n            pos += 1\n        if pos == len(value):\n            break\n        match = ENTITY_TAG.match(value, pos)\n        if not match:\n            raise ValueError(\"invalid entity tag\")\n        tags.append(match.group())\n        pos = match.end()\n        while pos < len(value) and value[pos] in \" \\t\":\n            pos += 1\n        if pos < len(value) and value[pos] != \",\":\n            raise ValueError(\"invalid entity tag list\")\n    if not tags:\n        raise ValueError(\"empty entity tag list\")\n    return tags\n\n\ndef strong_match(tags, current):\n    return \"*\" in tags or current in tags  # current is always strong in this lab\n\n\ndef weak_match(tags, current):\n    return \"*\" in tags or any(tag.removeprefix(\"W/\") == current.removeprefix(\"W/\") for tag in tags)\n\n\nclass InvoiceData(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    memo: str = Field(strict=True, min_length=1, max_length=80)\n\n\ndef create_app():\n    app = FastAPI()\n    # One fixed resource, one representation, version lifetime = app lifetime.\n    # Async handlers do not await between checking and updating this demo state.\n    state = {\"id\": 1, \"memo\": \"Initial\", \"version\": 1}\n\n    def etag():\n        return f'\"v{state[\"version\"]}\"'\n\n    def error(status, code):\n        return JSONResponse(status_code=status, content={\"error\":{\"code\":code}},\n                            headers={\"Cache-Control\":\"no-store\"})\n\n    def header(request, name):\n        values = request.headers.getlist(name)\n        return \",\".join(values) if values else None\n\n    @app.get(\"/invoices/1\")\n    async def read(request: Request):\n        current = etag()\n        # If-Match is evaluated before If-None-Match when both are supplied.\n        try:\n            match = header(request, \"if-match\")\n            if match is not None and not strong_match(parse_tags(match), current):\n                return error(412, \"precondition_failed\")\n            none = header(request, \"if-none-match\")\n            if none is not None and weak_match(parse_tags(none), current):\n                return Response(status_code=304, headers={\"ETag\":current})\n        except ValueError:\n            return error(400, \"invalid_etag\")\n        return JSONResponse(dict(state), headers={\"ETag\":current})\n\n    @app.put(\"/invoices/1\")\n    async def replace(request: Request, body: InvoiceData):\n        current = etag()\n        match = header(request, \"if-match\")\n        if match is None:\n            return error(428, \"if_match_required\")\n        try:\n            if not strong_match(parse_tags(match), current):\n                return error(412, \"precondition_failed\")\n            none = header(request, \"if-none-match\")\n            if none is not None and weak_match(parse_tags(none), current):\n                return error(412, \"precondition_failed\")\n        except ValueError:\n            return error(400, \"invalid_etag\")\n        if state[\"memo\"] != body.memo:\n            state[\"memo\"] = body.memo\n            state[\"version\"] += 1\n        # RFC 9110 restricts validators on successful PUT when the submitted\n        # representation was transformed. This endpoint returns a transformed\n        # resource (adds id/version), so obtain the next ETag with GET.\n        return JSONResponse(dict(state))\n\n    return app\n\n\nasync def demo():\n    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_app()),\n                                 base_url=\"http://test\") as client:\n        path = \"/invoices/1\"\n        a = await client.get(path)\n        b = await client.get(path)\n        tag = a.headers[\"etag\"]\n        assert b.headers[\"etag\"] == tag\n        print(\"both clients read:\", tag)\n        cached = await client.get(path, headers={\"If-None-Match\":tag})\n        print(\"conditional GET:\", cached.status_code, \"| body bytes:\", len(cached.content))\n        missing = await client.put(path, json={\"memo\":\"A\"})\n        print(\"missing If-Match:\", missing.status_code)\n        updated = await client.put(path, headers={\"If-Match\":tag}, json={\"memo\":\"A\"})\n        assert updated.status_code == 200\n        current = await client.get(path)\n        print(\"A update:\", updated.status_code, \"| new GET ETag:\", current.headers[\"etag\"])\n        stale = await client.put(path, headers={\"If-Match\":tag}, json={\"memo\":\"B\"})\n        assert stale.status_code == 412\n        print(\"B stale update:\", stale.status_code)\n        retry = await client.put(path, headers={\"If-Match\":current.headers[\"etag\"]}, json={\"memo\":\"A\"})\n        assert retry.status_code == 200\n        print(\"same desired state:\", retry.status_code, \"| version:\", retry.json()[\"version\"])\n        final = await client.get(path)\n        print(\"final memo:\", final.json()[\"memo\"], \"| ETag:\", final.headers[\"etag\"])\n\n\nif __name__ == \"__main__\":\n    asyncio.run(demo())\n"
+    },
+    "teaching": {
+      "intro": [
+        "Idempotent method semantics are about intended effect, not identical status codes or guaranteed exactly-once execution. Conditional requests attach a validator to a read or write; an ETag is an opaque representation validator. If-None-Match supports cache validation, while If-Match can protect a write against stale state.",
+        "If-Match uses strong tag comparison; If-None-Match uses weak comparison. Matching If-None-Match on GET can produce 304 without content. A failed If-Match produces 412; this API requires If-Match for PUT and returns 428 when missing. Conditional writes require an atomic check/update in production."
+      ],
+      "why": "An FDE must protect shared customer records when React tabs, backend workers and automated jobs edit them concurrently. Optimistic concurrency controls prevent lost updates, and cache validation reduces unnecessary representation transfers.",
+      "diagram": [
+        "Two clients GET invoice; both receive ETag \"v1\"",
+        "Matching If-None-Match on GET -> 304 empty",
+        "Client A PUT If-Match \"v1\" -> 200; GET reveals \"v2\"",
+        "Client B PUT old If-Match \"v1\" -> 412, no mutation",
+        "Refresh, reconcile and retry with the correct version if appropriate"
+      ],
+      "comparison": {
+        "title": "Conditional HTTP",
+        "headers": [
+          "Request",
+          "Condition",
+          "Example result"
+        ],
+        "rows": [
+          [
+            "GET + If-None-Match",
+            "Current validator matches (weak comparison)",
+            "304, no content"
+          ],
+          [
+            "PUT + If-Match",
+            "Strong current tag matches",
+            "200; updated representation"
+          ],
+          [
+            "PUT + stale If-Match",
+            "Current tag differs",
+            "412"
+          ],
+          [
+            "PUT without If-Match",
+            "Policy requires condition",
+            "428"
+          ],
+          [
+            "PUT + If-Match:*",
+            "Representation exists",
+            "Existence guard, not exact version"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Revisit idempotency",
+          "text": "PUT and DELETE describe idempotent intended effects, not identical responses, audit logs or exactly-once remote execution. Conditional requests complement operation-level idempotency keys, which are still useful for unsafe creation or external side effects."
+        },
+        {
+          "title": "ETag basics",
+          "text": "An ETag is an opaque validator for a selected representation. Strong validators distinguish representation data; weak validators prefixed W/ may represent semantic equivalence. Treat tags as opaque quoted strings, not numeric client-side counters. Demo version tags reset with disposable app state and cover one representation only."
+        },
+        {
+          "title": "Cache validation",
+          "text": "If-None-Match uses weak comparison. For GET/HEAD, a matching validator allows 304 instead of transferring the representation; reuse a suitable cached representation. 304 contains no content and still carries relevant metadata."
+        },
+        {
+          "title": "Optimistic concurrency",
+          "text": "If-Match uses strong comparison; stale tag -> 412. This API additionally requires If-Match -> 428 if omitted; wildcard checks existence only. Client should refresh, reconcile and ask for appropriate approval before resubmitting changed intent."
+        },
+        {
+          "title": "Atomicity and PUT response",
+          "text": "The lab async check/update has no await and runs in one app process. Real multi-worker storage needs atomic compare-and-set, for example UPDATE with version predicate. Successful PUT cannot send a validator for a transformed request representation under RFC 9110; get current ETag with GET in this example."
+        },
+        {
+          "title": "Standards references",
+          "text": "RFC 9110 sections 8.8, 9.2, 9.3.4, 13 and 15 (https://www.rfc-editor.org/rfc/rfc9110.html); RFC 6585 section 3 (https://www.rfc-editor.org/rfc/rfc6585.html) defines 428. The conditional demo supports ETag preconditions, not a complete HTTP caching implementation."
+        }
+      ],
+      "interviews": [
+        [
+          "What is an ETag?",
+          "An opaque validator associated with a representation that clients can use in conditional requests."
+        ],
+        [
+          "If-Match vs If-None-Match?",
+          "If-Match uses strong comparison to require an observed version for a write; If-None-Match uses weak comparison, commonly for cache revalidation."
+        ],
+        [
+          "409 vs 412 vs 428?",
+          "409 generally signals conflict with current resource state; 412 means a supplied HTTP precondition failed; 428 means the server requires a conditional request."
+        ],
+        [
+          "How would you prevent lost updates across workers?",
+          "Use durable atomic compare-and-update based on a version or validator, then respond with the appropriate success or precondition failure; reconcile stale clients."
+        ]
+      ],
+      "assignment": [
+        "Run the two-client example and explain why B loses the ability to overwrite A silently.",
+        "Try If-None-Match: W/\"v1\" then If-Match: W/\"v1\" before update; compare statuses.",
+        "Try a matching tag in a list and If-Match:*; explain how existence differs from exact-version protection.",
+        "Design a SQL versioned UPDATE with WHERE id=? AND version=?; explain how zero updated rows indicates stale version or missing resource and how client reconciliation differs from retrying with a fresh idempotency key."
+      ],
+      "assignment_answer": "Matching weak If-None-Match -> 304; weak If-Match -> 412. A list containing the strong current tag matches. Wildcard checks existence only. Production uses atomic persistence comparison; a failed precondition triggers fetch/merge/review rather than blind overwrite.",
+      "quiz": [
+        [
+          "Both clients GET ETag \"v1\". A updates to \"v2\". B sends If-Match \"v1\". What should happen?",
+          [
+            "200 overwrite",
+            "412 no mutation",
+            "304 cache hit",
+            "201 create"
+          ],
+          1,
+          "A stale exact validator fails the write precondition."
+        ],
+        [
+          "Which status follows a matching If-None-Match on GET?",
+          [
+            "412",
+            "201",
+            "304",
+            "428"
+          ],
+          2,
+          "A matching cached representation allows 304 without content."
+        ],
+        [
+          "How does If-Match compare entity tags?",
+          [
+            "Strong comparison",
+            "Weak comparison always",
+            "Case-insensitive prefix match",
+            "Ignore quotes"
+          ],
+          0,
+          "Strong comparison requires matching strong tags."
+        ],
+        [
+          "What is the meaning of If-Match:*?",
+          [
+            "Match only version 1",
+            "Skip resource existence",
+            "Prove prior observed version",
+            "Require an existing representation"
+          ],
+          3,
+          "Wildcard is an existence guard, not a version check."
+        ],
+        [
+          "Which production technique avoids check-then-write races?",
+          [
+            "Read then sleep then write",
+            "Atomic update with a version predicate",
+            "Disable ETags on shared writes",
+            "Treat 412 as success"
+          ],
+          1,
+          "Database compare-and-update protects the check and mutation together."
+        ]
+      ],
+      "lab": "hc-4",
+      "expected_code_output": "both clients read: \"v1\"\nconditional GET: 304 | body bytes: 0\nmissing If-Match: 428\nA update: 200 | new GET ETag: \"v2\"\nB stale update: 412\nsame desired state: 200 | version: 2\nfinal memo: A | ETag: \"v2\""
+    }
+  }
+}

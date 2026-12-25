@@ -139,6 +139,7 @@ deepen_module("validation_logging.json", 3, 2)
 deepen_module("concurrent_workflows.json", 3, 3)
 deepen_module("reliable_operations.json", 3, 4)
 deepen_module("testing_reliability.json", 3, 5)
+deepen_module("http_contracts.json", 4, 1)
 
 from .teaching import build_teaching
 TEACHING = build_teaching(COURSE, SECTIONS, expanded_teaching)
