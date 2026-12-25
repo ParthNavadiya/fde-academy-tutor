@@ -1,0 +1,1892 @@
+{
+  "1/5.15.1": {
+    "section": {
+      "id": "1/5.15.1",
+      "number": "5.15.1",
+      "title": "Unit tests and pytest thinking",
+      "unit": "Unit testing with pytest",
+      "status": "upcoming",
+      "concepts": [
+        "A test is executable evidence that a piece of behavior meets a stated expectation for selected inputs. A unit test checks a small isolated function; integration tests exercise multiple real components or their contracts; end-to-end tests exercise a user-facing workflow. None proves the absence of every bug.",
+        "Pytest discovers test_*.py or *_test.py and test_* functions by default. A plain assert checks the expected outcome; pytest rewrites assertions for useful failure information. Arrange, Act, Assert (AAA) separates setup, execution and the verification."
+      ],
+      "example": "An invoice quantity of 3 and unit price of 2500 cents should total 7500 cents. A second test covers a free item without special floating-point handling.",
+      "check": [
+        "Run both real pytest cases.",
+        "Two baseline tests pass; the intentionally incorrect expected value fails. One item at 125 cents returns 125."
+      ],
+      "interview": [
+        "What is a unit test?",
+        "A test of a small observable behavior with dependencies controlled."
+      ],
+      "tasks": [
+        "Run both real pytest cases.",
+        "Change the expected total to 7400, observe the failure, then restore the correct value.",
+        "Add a test for 1 item priced at 125 cents.",
+        "Explain which checks belong at unit, integration and end-to-end levels."
+      ],
+      "detail": {
+        "diagram": [
+          "Specify a business acceptance rule",
+          "Arrange explicit input and expected output",
+          "Act: call the unit under test",
+          "Assert the observable result",
+          "Run pytest and inspect failure/exit status"
+        ],
+        "walkthrough": [
+          "Use integer cents for this simplified invoice example; 3 × 2500 = 7500.",
+          "Write a function named test_invoice_total and arrange known data.",
+          "Assert that the exact value equals the independent business expectation.",
+          "Use python -m pytest -q; a nonzero exit status must not be treated as a successful check."
+        ],
+        "mistake": "Only printing the result does not assert correctness; an incorrectly worded test can pass despite a bug.",
+        "practice_check": "Two baseline tests pass; the intentionally incorrect expected value fails. One item at 125 cents returns 125."
+      },
+      "code": "import os\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nos.environ[\"PYTEST_DISABLE_PLUGIN_AUTOLOAD\"] = \"1\"\nimport pytest\n\ntest_source = r'''def invoice_total(quantity, unit_cents):\n    if type(quantity) is not int or quantity <= 0:\n        raise ValueError(\"quantity must be positive integer\")\n    if type(unit_cents) is not int or unit_cents < 0:\n        raise ValueError(\"unit price must be non-negative integer cents\")\n    return quantity * unit_cents\n\n\ndef test_invoice_total():\n    # Arrange\n    quantity, unit_cents = 3, 2500\n    # Act\n    actual = invoice_total(quantity, unit_cents)\n    # Assert\n    assert actual == 7500\n\n\ndef test_free_item():\n    assert invoice_total(2, 0) == 0\n'''\n\nclass Summary:\n    def __init__(self):\n        self.collected = 0\n        self.passed = 0\n\n    def pytest_collection_finish(self, session):\n        self.collected = len(session.items)\n\n    def pytest_runtest_logreport(self, report):\n        if report.when == \"call\" and report.passed:\n            self.passed += 1\n\nsummary = Summary()\n\nwith TemporaryDirectory() as folder:\n    path = Path(folder) / \"test_01_basics.py\"\n    path.write_text(test_source, encoding=\"utf-8\")\n    result = pytest.main([str(path), \"-q\", \"-p\", \"no:cacheprovider\",\n                          \"-p\", \"pytest_asyncio.plugin\", \"--disable-warnings\",\n                          \"--rootdir\", folder, \"--confcutdir\", folder], plugins=[summary])\n    if result != pytest.ExitCode.OK:\n        raise SystemExit(int(result))\nif summary.passed != summary.collected or summary.collected == 0:\n    raise SystemExit(\"Not all collected tests passed\")\nprint(f\"pytest passed: {summary.passed}\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "A test is executable evidence that a piece of behavior meets a stated expectation for selected inputs. A unit test checks a small isolated function; integration tests exercise multiple real components or their contracts; end-to-end tests exercise a user-facing workflow. None proves the absence of every bug.",
+        "Pytest discovers test_*.py or *_test.py and test_* functions by default. A plain assert checks the expected outcome; pytest rewrites assertions for useful failure information. Arrange, Act, Assert (AAA) separates setup, execution and the verification."
+      ],
+      "why": "Your Jest/Vitest experience transfers well: describe a behavior, control its inputs, execute it and assert observable output. FDEs need deterministic tests before integrating live enterprise data or LLM providers.",
+      "diagram": [
+        "Specify a business acceptance rule",
+        "Arrange explicit input and expected output",
+        "Act: call the unit under test",
+        "Assert the observable result",
+        "Run pytest and inspect failure/exit status"
+      ],
+      "comparison": {
+        "title": "Important distinctions",
+        "headers": [
+          "Type",
+          "Focus",
+          "FDE example"
+        ],
+        "rows": [
+          [
+            "Unit",
+            "Small isolated behavior",
+            "Calculate invoice total"
+          ],
+          [
+            "Integration",
+            "Contract between components",
+            "FastAPI plus database/adapter"
+          ],
+          [
+            "End-to-end",
+            "User-visible workflow",
+            "React → API → persistence"
+          ],
+          [
+            "Regression",
+            "Prevent a known bug returning",
+            "Previously mishandled invoice"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Install and run",
+          "text": "The tutor installs pytest and pytest-asyncio as lightweight local Python dependencies. Existing environments need .venv/bin/python -m pip install -r backend/requirements.txt. No paid API or model is required. Use python -m pytest -q PATH and keep test files named for discovery."
+        },
+        {
+          "title": "AAA pattern",
+          "text": "Arrange known quantities and expected totals, Act by calling invoice_total, Assert the return value. Avoid calculating the expected result by calling the tested algorithm again."
+        },
+        {
+          "title": "Test levels",
+          "text": "Use many fast unit tests, focused integration tests, and a smaller set of browser end-to-end tests. Choose boundaries by the risks of the application rather than pursuing a rigid test-count ratio."
+        },
+        {
+          "title": "Reading a failing assertion",
+          "text": "Temporarily change the expected total to 7400 and run the single test with -v. Observe the failing assertion, then restore 7500. A failing test should block a release until resolved."
+        },
+        {
+          "title": "Real pytest source file and terminal command",
+          "text": "Save the following as test_01_basics.py or use the existing labs/pytest_masterclass/test_01_basics.py. From the repository root use .venv/bin/python -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass/test_01_basics.py (set PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 to avoid unrelated plugins). The runnable example below executes this exact file in a temporary directory and verifies the exit code. Output timing varies; the final stable line is shown.",
+          "files": [
+            {
+              "name": "test_01_basics.py",
+              "code": "def invoice_total(quantity, unit_cents):\n    if type(quantity) is not int or quantity <= 0:\n        raise ValueError(\"quantity must be positive integer\")\n    if type(unit_cents) is not int or unit_cents < 0:\n        raise ValueError(\"unit price must be non-negative integer cents\")\n    return quantity * unit_cents\n\n\ndef test_invoice_total():\n    # Arrange\n    quantity, unit_cents = 3, 2500\n    # Act\n    actual = invoice_total(quantity, unit_cents)\n    # Assert\n    assert actual == 7500\n\n\ndef test_free_item():\n    assert invoice_total(2, 0) == 0\n"
+            }
+          ],
+          "output": "2 tests passed; final playground line: pytest passed: 2"
+        }
+      ],
+      "interviews": [
+        [
+          "What is a unit test?",
+          "A test of a small observable behavior with dependencies controlled."
+        ],
+        [
+          "What is AAA?",
+          "Arrange, Act, Assert."
+        ],
+        [
+          "How does pytest discover tests?",
+          "By default test_*.py or *_test.py and test_* functions."
+        ],
+        [
+          "Difference between a print and assert?",
+          "Assert explicitly verifies a condition and can fail the test."
+        ],
+        [
+          "Does a green suite prove no bugs?",
+          "No, it only checks the selected behaviors and conditions."
+        ]
+      ],
+      "assignment": [
+        "Run both real pytest cases.",
+        "Change the expected total to 7400, observe the failure, then restore the correct value.",
+        "Add a test for 1 item priced at 125 cents.",
+        "Explain which checks belong at unit, integration and end-to-end levels."
+      ],
+      "assignment_answer": "Two baseline tests pass; the intentionally incorrect expected value fails. One item at 125 cents returns 125.",
+      "quiz": [
+        [
+          "Which test primarily verifies invoice_total alone?",
+          [
+            "End-to-end test",
+            "Load test",
+            "Integration test",
+            "Unit test"
+          ],
+          3,
+          "A unit test checks isolated behavior."
+        ],
+        [
+          "What does the Act step do?",
+          [
+            "Install the database",
+            "Collect test files",
+            "Compare only expected values",
+            "Execute the behavior under test"
+          ],
+          3,
+          "Act invokes the tested behavior."
+        ],
+        [
+          "Which filename matches default pytest discovery?",
+          [
+            "invoice_demo.py",
+            "invoice_tests.txt",
+            "test_invoice.py",
+            "notes.py"
+          ],
+          2,
+          "test_*.py is a default pattern."
+        ],
+        [
+          "What indicates that pytest did not complete successfully?",
+          [
+            "Python source code exists",
+            "A fixture returns a dictionary",
+            "A nonzero exit status",
+            "A test name contains an underscore"
+          ],
+          2,
+          "Pytest uses nonzero exit status for failures or other unsuccessful outcomes."
+        ],
+        [
+          "What should an assertion use?",
+          [
+            "An independently known expected result",
+            "A second call to exactly the same implementation",
+            "Only print output",
+            "A random value with no seed"
+          ],
+          0,
+          "Expectations should reflect the contract, not duplicate the implementation."
+        ]
+      ],
+      "lab": "pt-1",
+      "expected_code_output": "pytest passed: 2"
+    }
+  },
+  "1/5.15.2": {
+    "section": {
+      "id": "1/5.15.2",
+      "number": "5.15.2",
+      "title": "Assertions, parametrization and exception testing",
+      "unit": "Unit testing with pytest",
+      "status": "upcoming",
+      "concepts": [
+        "A boundary is where business behavior changes. Test values just below, exactly at, and just above a threshold; also test invalid types, empty data and other relevant extremes.",
+        "pytest.mark.parametrize runs one test function independently for each row of inputs. pytest.raises verifies the expected exception type and can match an error-message pattern. The context block should contain the operation expected to raise."
+      ],
+      "example": "Four valid shipping scenarios and three invalid values create seven collected tests. Changing >= to > breaks the exact-boundary case.",
+      "check": [
+        "Run all seven boundary tests.",
+        "Four valid inputs return 400, 400, 0, 0. Three invalid values raise ValueError; changing >= to > fails the 5000 case."
+      ],
+      "interview": [
+        "Why test boundaries?",
+        "Off-by-one defects often occur where behavior changes."
+      ],
+      "tasks": [
+        "Run all seven boundary tests.",
+        "Change >= 5000 to > 5000 and identify the failing row.",
+        "Add a valid 10000-cent case and an invalid float 12.5.",
+        "Explain why True must not count as an integer cent amount in this contract."
+      ],
+      "detail": {
+        "diagram": [
+          "Define threshold and valid type",
+          "Build equivalence classes and boundary cases",
+          "Parametrize data and expected results",
+          "Verify invalid input with raises",
+          "Inspect each independently collected case"
+        ],
+        "walkthrough": [
+          "Apply free shipping for totals at least 5000 cents.",
+          "Parametrize four value cases, including exactly 5000.",
+          "Strictly reject boolean and string inputs as well as negative totals.",
+          "Use pytest.raises(ValueError, match=...) and avoid swallowing unexpected errors."
+        ],
+        "mistake": "Testing only happy paths or asserting an exception raised somewhere in a long setup hides defects.",
+        "practice_check": "Four valid inputs return 400, 400, 0, 0. Three invalid values raise ValueError; changing >= to > fails the 5000 case."
+      },
+      "code": "import os\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nos.environ[\"PYTEST_DISABLE_PLUGIN_AUTOLOAD\"] = \"1\"\nimport pytest\n\ntest_source = r'''import pytest\n\n\ndef shipping_fee(total_cents):\n    if type(total_cents) is not int or total_cents < 0:\n        raise ValueError(\"non-negative integer cents required\")\n    return 0 if total_cents >= 5000 else 400\n\n\n@pytest.mark.parametrize(\"total, expected\", [\n    (0, 400), (4999, 400), (5000, 0), (5001, 0)\n])\ndef test_shipping_boundary(total, expected):\n    assert shipping_fee(total) == expected\n\n\n@pytest.mark.parametrize(\"bad\", [-1, \"5000\", True])\ndef test_invalid_total(bad):\n    with pytest.raises(ValueError, match=\"non-negative integer cents\"):\n        shipping_fee(bad)\n'''\n\nclass Summary:\n    def __init__(self):\n        self.collected = 0\n        self.passed = 0\n\n    def pytest_collection_finish(self, session):\n        self.collected = len(session.items)\n\n    def pytest_runtest_logreport(self, report):\n        if report.when == \"call\" and report.passed:\n            self.passed += 1\n\nsummary = Summary()\n\nwith TemporaryDirectory() as folder:\n    path = Path(folder) / \"test_02_boundaries.py\"\n    path.write_text(test_source, encoding=\"utf-8\")\n    result = pytest.main([str(path), \"-q\", \"-p\", \"no:cacheprovider\",\n                          \"-p\", \"pytest_asyncio.plugin\", \"--disable-warnings\",\n                          \"--rootdir\", folder, \"--confcutdir\", folder], plugins=[summary])\n    if result != pytest.ExitCode.OK:\n        raise SystemExit(int(result))\nif summary.passed != summary.collected or summary.collected == 0:\n    raise SystemExit(\"Not all collected tests passed\")\nprint(f\"pytest passed: {summary.passed}\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "A boundary is where business behavior changes. Test values just below, exactly at, and just above a threshold; also test invalid types, empty data and other relevant extremes.",
+        "pytest.mark.parametrize runs one test function independently for each row of inputs. pytest.raises verifies the expected exception type and can match an error-message pattern. The context block should contain the operation expected to raise."
+      ],
+      "why": "Customer invoice and pricing rules depend on precise boundaries. A test at 5000 cents can detect an off-by-one error that tests at 1000 and 9000 miss.",
+      "diagram": [
+        "Define threshold and valid type",
+        "Build equivalence classes and boundary cases",
+        "Parametrize data and expected results",
+        "Verify invalid input with raises",
+        "Inspect each independently collected case"
+      ],
+      "comparison": {
+        "title": "Important distinctions",
+        "headers": [
+          "Case",
+          "Input cents",
+          "Expected shipping cents"
+        ],
+        "rows": [
+          [
+            "Minimum valid",
+            "0",
+            "400"
+          ],
+          [
+            "Just below",
+            "4999",
+            "400"
+          ],
+          [
+            "Boundary",
+            "5000",
+            "0"
+          ],
+          [
+            "Just above",
+            "5001",
+            "0"
+          ],
+          [
+            "Invalid",
+            "-1 / string / bool",
+            "ValueError"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Assert values and exceptions",
+          "text": "Use assert actual == expected for deterministic outputs. Use pytest.approx for appropriate floating-point comparisons with justified tolerance; integer cents avoid floating point for this toy pricing rule."
+        },
+        {
+          "title": "Parametrized cases",
+          "text": "Each row produces a separately reported test. Include business-required boundary cases, normal cases and invalid inputs."
+        },
+        {
+          "title": "Negative tests",
+          "text": "Use pytest.raises around only the operation expected to fail. A bare except can mistakenly hide unrelated failures. Check type and meaningful error details, not fragile entire messages."
+        },
+        {
+          "title": "Test data design",
+          "text": "Python bool is a subclass of int; the toy function checks type(x) is int for strict cents. Real APIs may choose a different documented input contract."
+        },
+        {
+          "title": "Real pytest source file and terminal command",
+          "text": "Save the following as test_02_boundaries.py or use the existing labs/pytest_masterclass/test_02_boundaries.py. From the repository root use .venv/bin/python -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass/test_02_boundaries.py (set PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 to avoid unrelated plugins). The runnable example below executes this exact file in a temporary directory and verifies the exit code. Output timing varies; the final stable line is shown.",
+          "files": [
+            {
+              "name": "test_02_boundaries.py",
+              "code": "import pytest\n\n\ndef shipping_fee(total_cents):\n    if type(total_cents) is not int or total_cents < 0:\n        raise ValueError(\"non-negative integer cents required\")\n    return 0 if total_cents >= 5000 else 400\n\n\n@pytest.mark.parametrize(\"total, expected\", [\n    (0, 400), (4999, 400), (5000, 0), (5001, 0)\n])\ndef test_shipping_boundary(total, expected):\n    assert shipping_fee(total) == expected\n\n\n@pytest.mark.parametrize(\"bad\", [-1, \"5000\", True])\ndef test_invalid_total(bad):\n    with pytest.raises(ValueError, match=\"non-negative integer cents\"):\n        shipping_fee(bad)\n"
+            }
+          ],
+          "output": "7 tests passed; final playground line: pytest passed: 7"
+        }
+      ],
+      "interviews": [
+        [
+          "Why test boundaries?",
+          "Off-by-one defects often occur where behavior changes."
+        ],
+        [
+          "Why parametrize?",
+          "Express a table of independent cases without duplicated code."
+        ],
+        [
+          "What does pytest.raises verify?",
+          "The expected exception and optionally its message pattern."
+        ],
+        [
+          "When use pytest.approx?",
+          "When a numeric contract permits a stated floating-point tolerance."
+        ],
+        [
+          "What happens when a param row fails?",
+          "That collected case fails independently."
+        ]
+      ],
+      "assignment": [
+        "Run all seven boundary tests.",
+        "Change >= 5000 to > 5000 and identify the failing row.",
+        "Add a valid 10000-cent case and an invalid float 12.5.",
+        "Explain why True must not count as an integer cent amount in this contract."
+      ],
+      "assignment_answer": "Four valid inputs return 400, 400, 0, 0. Three invalid values raise ValueError; changing >= to > fails the 5000 case.",
+      "quiz": [
+        [
+          "For free shipping at total >= 5000, which input specifically catches > instead of >=?",
+          [
+            "100",
+            "5001",
+            "5000",
+            "9000"
+          ],
+          2,
+          "The exact threshold differentiates the operators."
+        ],
+        [
+          "Which tool runs a test for several input rows?",
+          [
+            "pytest.mark.parametrize",
+            "unittest.mock.Mock",
+            "pytest.raises",
+            "pytest.fixture"
+          ],
+          0,
+          "Parametrize expands input rows into cases."
+        ],
+        [
+          "What should pytest.raises wrap?",
+          [
+            "The entire API server",
+            "A print statement only",
+            "The operation expected to raise",
+            "All setup and unrelated calls"
+          ],
+          2,
+          "Narrow scope ties the failure to the intended operation."
+        ],
+        [
+          "Which input is rejected by the strict integer cents contract?",
+          [
+            "5000",
+            "4999",
+            "True",
+            "0"
+          ],
+          2,
+          "bool must not be interpreted as a monetary amount."
+        ],
+        [
+          "Why is a ValueError-message match useful?",
+          [
+            "It makes exceptions succeed in production",
+            "It ignores unexpected errors",
+            "It checks the intended validation reason",
+            "It disables assertions"
+          ],
+          2,
+          "A meaningful match helps distinguish the expected error."
+        ]
+      ],
+      "lab": "pt-2",
+      "expected_code_output": "pytest passed: 7"
+    }
+  },
+  "1/5.15.3": {
+    "section": {
+      "id": "1/5.15.3",
+      "number": "5.15.3",
+      "title": "Pytest fixtures, setup, teardown and SQLite isolation",
+      "unit": "Unit testing with pytest",
+      "status": "upcoming",
+      "concepts": [
+        "A fixture supplies reusable test setup through a function argument whose name matches the fixture. By default a fixture is function-scoped; each test receives a fresh instance. Yield fixtures supply a value and execute cleanup afterward.",
+        "Use the built-in tmp_path fixture for an isolated temporary path. For a database, create a disposable schema and close the connection in finally. Never run tests against a learner's real progress DB or production data."
+      ],
+      "example": "Two tests may both use order ID 101 without interacting, because each fixture builds its own file-backed database.",
+      "check": [
+        "Run the three SQLite fixture tests.",
+        "Three tests pass: inserted total 7500, independent count 0, duplicate primary key rejected while original value remains 7500."
+      ],
+      "interview": [
+        "What is a fixture?",
+        "Reusable controlled setup injected via a test argument."
+      ],
+      "tasks": [
+        "Run the three SQLite fixture tests.",
+        "Observe that the second test sees zero orders even after the first inserts data.",
+        "Add an independent test that writes two records.",
+        "Explain how function-scope and yield teardown avoid order dependence."
+      ],
+      "detail": {
+        "diagram": [
+          "Request fixture by argument name",
+          "Create temporary database and schema",
+          "Yield live connection",
+          "Execute test and verify state",
+          "Close connection even when test fails"
+        ],
+        "walkthrough": [
+          "tmp_path / orders.sqlite3 is unrelated to the application database.",
+          "Fixture opens the file, creates the orders table, commits setup and yields conn.",
+          "The first test inserts a record; another test independently starts with zero rows.",
+          "A duplicate primary key raises IntegrityError and the transaction is rolled back."
+        ],
+        "mistake": "Sharing a mutable global database or running destructive setup on a real customer DB breaks isolation and risks data loss.",
+        "practice_check": "Three tests pass: inserted total 7500, independent count 0, duplicate primary key rejected while original value remains 7500."
+      },
+      "code": "import os\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nos.environ[\"PYTEST_DISABLE_PLUGIN_AUTOLOAD\"] = \"1\"\nimport pytest\n\ntest_source = r'''import sqlite3\nimport pytest\n\n\n@pytest.fixture\ndef db(tmp_path):\n    conn = sqlite3.connect(tmp_path / \"orders.sqlite3\")\n    try:\n        conn.execute(\"CREATE TABLE orders(id INTEGER PRIMARY KEY, total INTEGER)\")\n        conn.commit()\n        yield conn\n    finally:\n        conn.close()\n\n\ndef test_write_order(db):\n    with db:\n        db.execute(\"INSERT INTO orders VALUES (?, ?)\", (101, 7500))\n    assert db.execute(\"SELECT total FROM orders WHERE id=101\").fetchone() == (7500,)\n\n\ndef test_independent_database(db):\n    assert db.execute(\"SELECT COUNT(*) FROM orders\").fetchone() == (0,)\n\n\ndef test_duplicate_rejected(db):\n    with db:\n        db.execute(\"INSERT INTO orders VALUES (?, ?)\", (101, 7500))\n    with pytest.raises(sqlite3.IntegrityError):\n        with db:\n            db.execute(\"INSERT INTO orders VALUES (?, ?)\", (101, 9999))\n    assert db.execute(\"SELECT total FROM orders\").fetchone() == (7500,)\n'''\n\nclass Summary:\n    def __init__(self):\n        self.collected = 0\n        self.passed = 0\n\n    def pytest_collection_finish(self, session):\n        self.collected = len(session.items)\n\n    def pytest_runtest_logreport(self, report):\n        if report.when == \"call\" and report.passed:\n            self.passed += 1\n\nsummary = Summary()\n\nwith TemporaryDirectory() as folder:\n    path = Path(folder) / \"test_03_fixtures.py\"\n    path.write_text(test_source, encoding=\"utf-8\")\n    result = pytest.main([str(path), \"-q\", \"-p\", \"no:cacheprovider\",\n                          \"-p\", \"pytest_asyncio.plugin\", \"--disable-warnings\",\n                          \"--rootdir\", folder, \"--confcutdir\", folder], plugins=[summary])\n    if result != pytest.ExitCode.OK:\n        raise SystemExit(int(result))\nif summary.passed != summary.collected or summary.collected == 0:\n    raise SystemExit(\"Not all collected tests passed\")\nprint(f\"pytest passed: {summary.passed}\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "A fixture supplies reusable test setup through a function argument whose name matches the fixture. By default a fixture is function-scoped; each test receives a fresh instance. Yield fixtures supply a value and execute cleanup afterward.",
+        "Use the built-in tmp_path fixture for an isolated temporary path. For a database, create a disposable schema and close the connection in finally. Never run tests against a learner's real progress DB or production data."
+      ],
+      "why": "FDEs need repeatable tests that create and discard their own customer data. Your real SQLite progress must remain untouched when tests run.",
+      "diagram": [
+        "Request fixture by argument name",
+        "Create temporary database and schema",
+        "Yield live connection",
+        "Execute test and verify state",
+        "Close connection even when test fails"
+      ],
+      "comparison": {
+        "title": "Important distinctions",
+        "headers": [
+          "Fixture feature",
+          "Purpose"
+        ],
+        "rows": [
+          [
+            "function scope",
+            "Fresh resource per test"
+          ],
+          [
+            "module/session scope",
+            "Share expensive resources cautiously"
+          ],
+          [
+            "tmp_path",
+            "Unique temporary path for a test"
+          ],
+          [
+            "yield + finally",
+            "Teardown resources"
+          ],
+          [
+            "conftest.py",
+            "Share fixtures within a test directory tree"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Dependency resolution",
+          "text": "A test function def test_write_order(db) automatically requests the db fixture. Fixtures can also request other fixtures such as tmp_path."
+        },
+        {
+          "title": "Scopes",
+          "text": "Function scope is the default. Session scope can speed expensive read-only setup but mutable shared state can make tests order-dependent."
+        },
+        {
+          "title": "Cleanup and transaction boundaries",
+          "text": "Use try/finally for the database close and with conn for SQLite transaction commit/rollback. A connection context manager does not itself close the connection."
+        },
+        {
+          "title": "Use isolated data",
+          "text": "A fixture is not simply a global variable. Do not reset the real customer database as test setup. tmp_path files belong to tests; pytest manages base temp directories and may retain recent runs."
+        },
+        {
+          "title": "Real pytest source file and terminal command",
+          "text": "Save the following as test_03_fixtures.py or use the existing labs/pytest_masterclass/test_03_fixtures.py. From the repository root use .venv/bin/python -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass/test_03_fixtures.py (set PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 to avoid unrelated plugins). The runnable example below executes this exact file in a temporary directory and verifies the exit code. Output timing varies; the final stable line is shown.",
+          "files": [
+            {
+              "name": "test_03_fixtures.py",
+              "code": "import sqlite3\nimport pytest\n\n\n@pytest.fixture\ndef db(tmp_path):\n    conn = sqlite3.connect(tmp_path / \"orders.sqlite3\")\n    try:\n        conn.execute(\"CREATE TABLE orders(id INTEGER PRIMARY KEY, total INTEGER)\")\n        conn.commit()\n        yield conn\n    finally:\n        conn.close()\n\n\ndef test_write_order(db):\n    with db:\n        db.execute(\"INSERT INTO orders VALUES (?, ?)\", (101, 7500))\n    assert db.execute(\"SELECT total FROM orders WHERE id=101\").fetchone() == (7500,)\n\n\ndef test_independent_database(db):\n    assert db.execute(\"SELECT COUNT(*) FROM orders\").fetchone() == (0,)\n\n\ndef test_duplicate_rejected(db):\n    with db:\n        db.execute(\"INSERT INTO orders VALUES (?, ?)\", (101, 7500))\n    with pytest.raises(sqlite3.IntegrityError):\n        with db:\n            db.execute(\"INSERT INTO orders VALUES (?, ?)\", (101, 9999))\n    assert db.execute(\"SELECT total FROM orders\").fetchone() == (7500,)\n"
+            }
+          ],
+          "output": "3 tests passed; final playground line: pytest passed: 3"
+        }
+      ],
+      "interviews": [
+        [
+          "What is a fixture?",
+          "Reusable controlled setup injected via a test argument."
+        ],
+        [
+          "Why use tmp_path?",
+          "Provide an isolated temporary file-system location."
+        ],
+        [
+          "What is the default scope?",
+          "Function scope."
+        ],
+        [
+          "What is yield teardown?",
+          "Cleanup after the test finishes, normally even when the test fails."
+        ],
+        [
+          "Does with conn close SQLite?",
+          "No; it manages transaction behavior. Explicitly close or use a closing context."
+        ]
+      ],
+      "assignment": [
+        "Run the three SQLite fixture tests.",
+        "Observe that the second test sees zero orders even after the first inserts data.",
+        "Add an independent test that writes two records.",
+        "Explain how function-scope and yield teardown avoid order dependence."
+      ],
+      "assignment_answer": "Three tests pass: inserted total 7500, independent count 0, duplicate primary key rejected while original value remains 7500.",
+      "quiz": [
+        [
+          "Which built-in fixture gives a unique temporary directory?",
+          [
+            "tmp_path",
+            "request",
+            "capsys",
+            "monkeypatch"
+          ],
+          0,
+          "tmp_path isolates file data."
+        ],
+        [
+          "How does test_write_order(db) get the db fixture?",
+          [
+            "Argument name resolves the fixture",
+            "The test opens production SQLite",
+            "Global variable must be imported",
+            "A random fixture is chosen"
+          ],
+          0,
+          "Pytest injects requested fixtures."
+        ],
+        [
+          "What is the default fixture scope?",
+          [
+            "Package",
+            "Function",
+            "Module",
+            "Session"
+          ],
+          1,
+          "Function scope provides separate setup for each test."
+        ],
+        [
+          "What protects a SQLite connection when assertions fail?",
+          [
+            "A print statement",
+            "Cleanup in finally",
+            "Only a commit",
+            "A session-global variable"
+          ],
+          1,
+          "finally closes the resource even on error."
+        ],
+        [
+          "Why should independent tests not use the real academy DB?",
+          [
+            "To preserve test ordering",
+            "Avoid data damage and order-dependent tests",
+            "To avoid running tests at all",
+            "To skip SQL validation"
+          ],
+          1,
+          "Isolated data protects learning progress and reproducibility."
+        ]
+      ],
+      "lab": "pt-3",
+      "expected_code_output": "pytest passed: 3"
+    }
+  },
+  "1/5.15.4": {
+    "section": {
+      "id": "1/5.15.4",
+      "number": "5.15.4",
+      "title": "Mocking, fakes, monkeypatch and dependency injection",
+      "unit": "Unit testing with pytest",
+      "status": "upcoming",
+      "concepts": [
+        "Test doubles replace dependencies to make selected behaviors reproducible. A fake has a simplified working implementation; a stub supplies predetermined results; a mock can record and verify calls. Use the simplest double that tests the relevant behavior.",
+        "unittest.mock.Mock supplies return_value, side_effect and call assertions. pytest's monkeypatch fixture temporarily changes attributes, mappings or environment variables and restores them after the test. Prefer dependency injection over global patching; patch the name looked up by the code when necessary."
+      ],
+      "example": "Offline failure returns review_required with no total, so a downstream workflow never treats a timeout as a confirmed order value.",
+      "check": [
+        "Run all four double/config tests.",
+        "Fake returns ok/7500; timeout returns review_required/None; mismatch raises; monkeypatch temporarily sets CRM_MODE."
+      ],
+      "interview": [
+        "What is a fake?",
+        "A simplified working implementation of a dependency."
+      ],
+      "tasks": [
+        "Run all four double/config tests.",
+        "Change a mock return to the wrong ID and verify ValueError.",
+        "Assert fetch is called once for a simulated timeout.",
+        "Add a test proving config changes are restored after a monkeypatch context."
+      ],
+      "detail": {
+        "diagram": [
+          "Define dependency contract",
+          "Inject fake or mock",
+          "Set return value or exception",
+          "Execute business behavior",
+          "Assert outcome and important interaction"
+        ],
+        "walkthrough": [
+          "Inject gateway into lookup_total instead of constructing a live client inside it.",
+          "Use a fake for the happy path and a mock for TimeoutError.",
+          "Check that fetch is called once with order ID 101.",
+          "Reject a mismatched resource ID; temporarily change CRM_MODE with monkeypatch."
+        ],
+        "mistake": "Mocking the entire service or accepting every mock response can create a green test suite that does not check business logic.",
+        "practice_check": "Fake returns ok/7500; timeout returns review_required/None; mismatch raises; monkeypatch temporarily sets CRM_MODE."
+      },
+      "code": "import os\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nos.environ[\"PYTEST_DISABLE_PLUGIN_AUTOLOAD\"] = \"1\"\nimport pytest\n\ntest_source = r'''import os\nfrom unittest.mock import Mock\nimport pytest\n\n\ndef lookup_total(gateway, order_id):\n    try:\n        order = gateway.fetch(order_id)\n    except TimeoutError:\n        return {\"status\": \"review_required\", \"total\": None}\n    if order[\"id\"] != order_id:\n        raise ValueError(\"order ID mismatch\")\n    return {\"status\": \"ok\", \"total\": order[\"total\"]}\n\n\nclass FakeGateway:\n    def fetch(self, order_id):\n        return {\"id\": order_id, \"total\": 7500}\n\n\ndef test_fake_gateway():\n    assert lookup_total(FakeGateway(), 101) == {\"status\": \"ok\", \"total\": 7500}\n\n\ndef test_provider_timeout():\n    gateway = Mock(spec=FakeGateway)\n    gateway.fetch.side_effect = TimeoutError(\"offline\")\n    assert lookup_total(gateway, 101) == {\"status\": \"review_required\", \"total\": None}\n    gateway.fetch.assert_called_once_with(101)\n\n\ndef test_wrong_order():\n    gateway = Mock(spec=FakeGateway)\n    gateway.fetch.return_value = {\"id\": 999, \"total\": 7500}\n    with pytest.raises(ValueError, match=\"order ID mismatch\"):\n        lookup_total(gateway, 101)\n\n\ndef test_config(monkeypatch):\n    monkeypatch.setenv(\"CRM_MODE\", \"fake\")\n    assert os.environ[\"CRM_MODE\"] == \"fake\"\n'''\n\nclass Summary:\n    def __init__(self):\n        self.collected = 0\n        self.passed = 0\n\n    def pytest_collection_finish(self, session):\n        self.collected = len(session.items)\n\n    def pytest_runtest_logreport(self, report):\n        if report.when == \"call\" and report.passed:\n            self.passed += 1\n\nsummary = Summary()\n\nwith TemporaryDirectory() as folder:\n    path = Path(folder) / \"test_04_doubles.py\"\n    path.write_text(test_source, encoding=\"utf-8\")\n    result = pytest.main([str(path), \"-q\", \"-p\", \"no:cacheprovider\",\n                          \"-p\", \"pytest_asyncio.plugin\", \"--disable-warnings\",\n                          \"--rootdir\", folder, \"--confcutdir\", folder], plugins=[summary])\n    if result != pytest.ExitCode.OK:\n        raise SystemExit(int(result))\nif summary.passed != summary.collected or summary.collected == 0:\n    raise SystemExit(\"Not all collected tests passed\")\nprint(f\"pytest passed: {summary.passed}\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Test doubles replace dependencies to make selected behaviors reproducible. A fake has a simplified working implementation; a stub supplies predetermined results; a mock can record and verify calls. Use the simplest double that tests the relevant behavior.",
+        "unittest.mock.Mock supplies return_value, side_effect and call assertions. pytest's monkeypatch fixture temporarily changes attributes, mappings or environment variables and restores them after the test. Prefer dependency injection over global patching; patch the name looked up by the code when necessary."
+      ],
+      "why": "Connect to the same business service through a fake CRM in tests and a real CRM adapter in deployment. Exercise outages and mismatched resource IDs without live calls or paid APIs.",
+      "diagram": [
+        "Define dependency contract",
+        "Inject fake or mock",
+        "Set return value or exception",
+        "Execute business behavior",
+        "Assert outcome and important interaction"
+      ],
+      "comparison": {
+        "title": "Important distinctions",
+        "headers": [
+          "Double",
+          "Use"
+        ],
+        "rows": [
+          [
+            "FakeGateway",
+            "Deterministic in-memory behavior"
+          ],
+          [
+            "Mock(spec=...)",
+            "Record calls and constrain attribute names"
+          ],
+          [
+            "return_value",
+            "Controlled successful response"
+          ],
+          [
+            "side_effect",
+            "Raise simulated failure"
+          ],
+          [
+            "monkeypatch",
+            "Temporary config/name replacement"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Mock versus fake",
+          "text": "A fake is convenient for layered tests; a mock helps verify a key interaction such as 'do not call provider after authorization fails'. Mock only the boundary, not the function under test."
+        },
+        {
+          "title": "Return values and side effects",
+          "text": "Set gateway.fetch.return_value to a known payload, or side_effect to TimeoutError. Spec limits attribute names but is not full validation of returned data; autospec can check call signatures."
+        },
+        {
+          "title": "Monkeypatch and namespace",
+          "text": "monkeypatch.setenv changes an environment variable temporarily. To replace an imported function, target the name actually looked up in the module being tested, not blindly the original definition."
+        },
+        {
+          "title": "Contract testing",
+          "text": "A fake passing tests does not prove the real vendor contract. Add representative recorded/synthetic contract cases and approved vendor sandbox testing before deployment."
+        },
+        {
+          "title": "Real pytest source file and terminal command",
+          "text": "Save the following as test_04_doubles.py or use the existing labs/pytest_masterclass/test_04_doubles.py. From the repository root use .venv/bin/python -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass/test_04_doubles.py (set PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 to avoid unrelated plugins). The runnable example below executes this exact file in a temporary directory and verifies the exit code. Output timing varies; the final stable line is shown.",
+          "files": [
+            {
+              "name": "test_04_doubles.py",
+              "code": "import os\nfrom unittest.mock import Mock\nimport pytest\n\n\ndef lookup_total(gateway, order_id):\n    try:\n        order = gateway.fetch(order_id)\n    except TimeoutError:\n        return {\"status\": \"review_required\", \"total\": None}\n    if order[\"id\"] != order_id:\n        raise ValueError(\"order ID mismatch\")\n    return {\"status\": \"ok\", \"total\": order[\"total\"]}\n\n\nclass FakeGateway:\n    def fetch(self, order_id):\n        return {\"id\": order_id, \"total\": 7500}\n\n\ndef test_fake_gateway():\n    assert lookup_total(FakeGateway(), 101) == {\"status\": \"ok\", \"total\": 7500}\n\n\ndef test_provider_timeout():\n    gateway = Mock(spec=FakeGateway)\n    gateway.fetch.side_effect = TimeoutError(\"offline\")\n    assert lookup_total(gateway, 101) == {\"status\": \"review_required\", \"total\": None}\n    gateway.fetch.assert_called_once_with(101)\n\n\ndef test_wrong_order():\n    gateway = Mock(spec=FakeGateway)\n    gateway.fetch.return_value = {\"id\": 999, \"total\": 7500}\n    with pytest.raises(ValueError, match=\"order ID mismatch\"):\n        lookup_total(gateway, 101)\n\n\ndef test_config(monkeypatch):\n    monkeypatch.setenv(\"CRM_MODE\", \"fake\")\n    assert os.environ[\"CRM_MODE\"] == \"fake\"\n"
+            }
+          ],
+          "output": "4 tests passed; final playground line: pytest passed: 4"
+        }
+      ],
+      "interviews": [
+        [
+          "What is a fake?",
+          "A simplified working implementation of a dependency."
+        ],
+        [
+          "What is side_effect?",
+          "A mock behavior such as raising an exception."
+        ],
+        [
+          "What does assert_called_once_with do?",
+          "Checks exactly one recorded call with specified arguments."
+        ],
+        [
+          "Why inject dependencies?",
+          "Swap implementations and control behavior without changing the service."
+        ],
+        [
+          "Where patch an imported name?",
+          "Where the implementation actually resolves the name."
+        ]
+      ],
+      "assignment": [
+        "Run all four double/config tests.",
+        "Change a mock return to the wrong ID and verify ValueError.",
+        "Assert fetch is called once for a simulated timeout.",
+        "Add a test proving config changes are restored after a monkeypatch context."
+      ],
+      "assignment_answer": "Fake returns ok/7500; timeout returns review_required/None; mismatch raises; monkeypatch temporarily sets CRM_MODE.",
+      "quiz": [
+        [
+          "Which double provides a small working implementation?",
+          [
+            "Mock call history",
+            "Fixture scope",
+            "Fake",
+            "Assertion"
+          ],
+          2,
+          "A fake has simplified functional behavior."
+        ],
+        [
+          "Which mock attribute simulates a TimeoutError?",
+          [
+            "call_count",
+            "spec",
+            "assert_called_once_with",
+            "side_effect"
+          ],
+          3,
+          "side_effect can be set to an exception."
+        ],
+        [
+          "Which verifies exact one fetch(101) call?",
+          [
+            "fetch.return_value",
+            "fetch.spec",
+            "fetch.assert_called_once_with(101)",
+            "fetch.called"
+          ],
+          2,
+          "It verifies count and arguments."
+        ],
+        [
+          "What does monkeypatch restore?",
+          [
+            "Changes made through the fixture",
+            "Every external API",
+            "Production database data",
+            "Arbitrary unsaved files"
+          ],
+          0,
+          "Monkeypatch reverses its temporary changes."
+        ],
+        [
+          "What should remain real in a unit test of decision policy?",
+          [
+            "Production database",
+            "All paid providers",
+            "The policy logic itself",
+            "Live network always"
+          ],
+          2,
+          "Only substitute dependencies, not the behavior being verified."
+        ]
+      ],
+      "lab": "pt-4",
+      "expected_code_output": "pytest passed: 4"
+    }
+  },
+  "1/5.15.5": {
+    "section": {
+      "id": "1/5.15.5",
+      "number": "5.15.5",
+      "title": "FastAPI endpoint testing with TestClient and dependency overrides",
+      "unit": "Unit testing with pytest",
+      "status": "upcoming",
+      "concepts": [
+        "API integration tests check request validation, status, response contract and authorization behavior. FastAPI TestClient invokes an ASGI application in process; it does not require a running HTTP server. Use it as a context manager to run startup and shutdown behavior.",
+        "A dependency override replaces a specific Depends dependency for tests. Provide a fresh app or clean overrides after use. Test valid and invalid requests, allowed and denied roles, missing identity and missing resources."
+      ],
+      "example": "A viewer can retrieve ticket 101 but cannot create a new ticket; an editor can create a valid ticket. No actual database write is included in this toy endpoint.",
+      "check": [
+        "Run all six endpoint tests.",
+        "Existing ticket 200 with exact JSON; missing 404; invalid path 422; viewer POST 403; no identity 401; editor POST 201 and invalid body 422."
+      ],
+      "interview": [
+        "Why use TestClient?",
+        "Exercise ASGI routing/body validation/dependencies and status without launching a server."
+      ],
+      "tasks": [
+        "Run all six endpoint tests.",
+        "Add a denied unknown-role test.",
+        "Add a test asserting missing authentication returns 401.",
+        "Explain why in-process API tests are not equivalent to full browser E2E tests."
+      ],
+      "detail": {
+        "diagram": [
+          "Create app factory",
+          "Override identity dependency in fixture",
+          "Send in-process HTTP requests",
+          "Assert status AND meaningful JSON",
+          "Clean override / close client"
+        ],
+        "walkthrough": [
+          "Create a fresh FastAPI app for the tests.",
+          "Use dependency_overrides to inject a viewer role without live login.",
+          "Verify real routing, request validation and role checks using TestClient.",
+          "Test editor creation and assert missing or invalid credentials do not grant access."
+        ],
+        "mistake": "Calling only the endpoint function directly bypasses request parsing, dependencies and HTTP status handling.",
+        "practice_check": "Existing ticket 200 with exact JSON; missing 404; invalid path 422; viewer POST 403; no identity 401; editor POST 201 and invalid body 422."
+      },
+      "code": "import os\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nos.environ[\"PYTEST_DISABLE_PLUGIN_AUTOLOAD\"] = \"1\"\nimport pytest\n\ntest_source = r'''import pytest\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel, Field\n\n\nclass TicketInput(BaseModel):\n    title: str = Field(min_length=3)\n\n\ndef current_role():\n    raise HTTPException(401, \"Authentication required\")\n\n\ndef create_app():\n    app = FastAPI()\n\n    @app.get(\"/tickets/{ticket_id}\")\n    def get_ticket(ticket_id: int, role: str = Depends(current_role)):\n        if role not in (\"viewer\", \"editor\"):\n            raise HTTPException(403, \"Forbidden\")\n        if ticket_id != 101:\n            raise HTTPException(404, \"Not found\")\n        return {\"id\": 101, \"title\": \"Server down\"}\n\n    @app.post(\"/tickets\", status_code=201)\n    def create_ticket(body: TicketInput, role: str = Depends(current_role)):\n        if role != \"editor\":\n            raise HTTPException(403, \"Forbidden\")\n        return {\"id\": 102, \"title\": body.title}\n\n    return app\n\n\n@pytest.fixture\ndef client():\n    app = create_app()\n    app.dependency_overrides[current_role] = lambda: \"viewer\"\n    try:\n        with TestClient(app) as test_client:\n            yield test_client\n    finally:\n        app.dependency_overrides.clear()\n\n\ndef test_get_success(client):\n    response = client.get(\"/tickets/101\")\n    assert response.status_code == 200\n    assert response.json() == {\"id\": 101, \"title\": \"Server down\"}\n\n\ndef test_not_found(client):\n    assert client.get(\"/tickets/999\").status_code == 404\n\n\ndef test_invalid_path(client):\n    assert client.get(\"/tickets/not-a-number\").status_code == 422\n\n\ndef test_viewer_cannot_create(client):\n    assert client.post(\"/tickets\", json={\"title\": \"New ticket\"}).status_code == 403\n\n\ndef test_missing_identity():\n    with TestClient(create_app()) as client:\n        assert client.get(\"/tickets/101\").status_code == 401\n\n\ndef test_editor_create():\n    app = create_app()\n    app.dependency_overrides[current_role] = lambda: \"editor\"\n    with TestClient(app) as client:\n        response = client.post(\"/tickets\", json={\"title\": \"New ticket\"})\n        assert response.status_code == 201\n        assert response.json()[\"title\"] == \"New ticket\"\n        assert client.post(\"/tickets\", json={\"title\": \"\"}).status_code == 422\n'''\n\nclass Summary:\n    def __init__(self):\n        self.collected = 0\n        self.passed = 0\n\n    def pytest_collection_finish(self, session):\n        self.collected = len(session.items)\n\n    def pytest_runtest_logreport(self, report):\n        if report.when == \"call\" and report.passed:\n            self.passed += 1\n\nsummary = Summary()\n\nwith TemporaryDirectory() as folder:\n    path = Path(folder) / \"test_05_fastapi.py\"\n    path.write_text(test_source, encoding=\"utf-8\")\n    result = pytest.main([str(path), \"-q\", \"-p\", \"no:cacheprovider\",\n                          \"-p\", \"pytest_asyncio.plugin\", \"--disable-warnings\",\n                          \"--rootdir\", folder, \"--confcutdir\", folder], plugins=[summary])\n    if result != pytest.ExitCode.OK:\n        raise SystemExit(int(result))\nif summary.passed != summary.collected or summary.collected == 0:\n    raise SystemExit(\"Not all collected tests passed\")\nprint(f\"pytest passed: {summary.passed}\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "API integration tests check request validation, status, response contract and authorization behavior. FastAPI TestClient invokes an ASGI application in process; it does not require a running HTTP server. Use it as a context manager to run startup and shutdown behavior.",
+        "A dependency override replaces a specific Depends dependency for tests. Provide a fresh app or clean overrides after use. Test valid and invalid requests, allowed and denied roles, missing identity and missing resources."
+      ],
+      "why": "FDE delivery needs more than testing business helpers: your API contract is what React, other teams and customer systems consume. A fake role is only a test seam, not real authentication.",
+      "diagram": [
+        "Create app factory",
+        "Override identity dependency in fixture",
+        "Send in-process HTTP requests",
+        "Assert status AND meaningful JSON",
+        "Clean override / close client"
+      ],
+      "comparison": {
+        "title": "Important distinctions",
+        "headers": [
+          "Scenario",
+          "Expected HTTP"
+        ],
+        "rows": [
+          [
+            "Viewer GET existing ticket",
+            "200"
+          ],
+          [
+            "Missing record",
+            "404"
+          ],
+          [
+            "Invalid numeric path or body",
+            "422"
+          ],
+          [
+            "Viewer POST",
+            "403"
+          ],
+          [
+            "No identity",
+            "401"
+          ],
+          [
+            "Editor valid POST",
+            "201"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "TestClient lifecycle",
+          "text": "with TestClient(app) as client exercises app startup/shutdown. It sends requests to the in-process ASGI app without a live Internet connection."
+        },
+        {
+          "title": "Dependency override",
+          "text": "Override current_role with a fake viewer or editor; clear overrides in finally or use fresh apps to avoid leaking test authorization into other cases."
+        },
+        {
+          "title": "Contract assertions",
+          "text": "Assert status code and response fields. A 200 alone does not guarantee the record matches the request. Test both validation and authorization outcomes."
+        },
+        {
+          "title": "Scope of tests",
+          "text": "A fake identity tests route policy but does not prove JWT verification or tenant isolation. Real production identity integration and resource authorization need their own controlled tests."
+        },
+        {
+          "title": "Real pytest source file and terminal command",
+          "text": "Save the following as test_05_fastapi.py or use the existing labs/pytest_masterclass/test_05_fastapi.py. From the repository root use .venv/bin/python -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass/test_05_fastapi.py (set PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 to avoid unrelated plugins). The runnable example below executes this exact file in a temporary directory and verifies the exit code. Output timing varies; the final stable line is shown.",
+          "files": [
+            {
+              "name": "test_05_fastapi.py",
+              "code": "import pytest\nfrom fastapi import Depends, FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel, Field\n\n\nclass TicketInput(BaseModel):\n    title: str = Field(min_length=3)\n\n\ndef current_role():\n    raise HTTPException(401, \"Authentication required\")\n\n\ndef create_app():\n    app = FastAPI()\n\n    @app.get(\"/tickets/{ticket_id}\")\n    def get_ticket(ticket_id: int, role: str = Depends(current_role)):\n        if role not in (\"viewer\", \"editor\"):\n            raise HTTPException(403, \"Forbidden\")\n        if ticket_id != 101:\n            raise HTTPException(404, \"Not found\")\n        return {\"id\": 101, \"title\": \"Server down\"}\n\n    @app.post(\"/tickets\", status_code=201)\n    def create_ticket(body: TicketInput, role: str = Depends(current_role)):\n        if role != \"editor\":\n            raise HTTPException(403, \"Forbidden\")\n        return {\"id\": 102, \"title\": body.title}\n\n    return app\n\n\n@pytest.fixture\ndef client():\n    app = create_app()\n    app.dependency_overrides[current_role] = lambda: \"viewer\"\n    try:\n        with TestClient(app) as test_client:\n            yield test_client\n    finally:\n        app.dependency_overrides.clear()\n\n\ndef test_get_success(client):\n    response = client.get(\"/tickets/101\")\n    assert response.status_code == 200\n    assert response.json() == {\"id\": 101, \"title\": \"Server down\"}\n\n\ndef test_not_found(client):\n    assert client.get(\"/tickets/999\").status_code == 404\n\n\ndef test_invalid_path(client):\n    assert client.get(\"/tickets/not-a-number\").status_code == 422\n\n\ndef test_viewer_cannot_create(client):\n    assert client.post(\"/tickets\", json={\"title\": \"New ticket\"}).status_code == 403\n\n\ndef test_missing_identity():\n    with TestClient(create_app()) as client:\n        assert client.get(\"/tickets/101\").status_code == 401\n\n\ndef test_editor_create():\n    app = create_app()\n    app.dependency_overrides[current_role] = lambda: \"editor\"\n    with TestClient(app) as client:\n        response = client.post(\"/tickets\", json={\"title\": \"New ticket\"})\n        assert response.status_code == 201\n        assert response.json()[\"title\"] == \"New ticket\"\n        assert client.post(\"/tickets\", json={\"title\": \"\"}).status_code == 422\n"
+            }
+          ],
+          "output": "6 tests passed; final playground line: pytest passed: 6"
+        }
+      ],
+      "interviews": [
+        [
+          "Why use TestClient?",
+          "Exercise ASGI routing/body validation/dependencies and status without launching a server."
+        ],
+        [
+          "How override a Depends dependency?",
+          "app.dependency_overrides[original] = replacement."
+        ],
+        [
+          "Why use fresh app fixtures?",
+          "Avoid leaked mutable state or dependency overrides."
+        ],
+        [
+          "Status code versus body assertions?",
+          "Both are necessary to check the API contract."
+        ],
+        [
+          "Does a fake role test JWT verification?",
+          "No; use dedicated real authentication contract tests."
+        ]
+      ],
+      "assignment": [
+        "Run all six endpoint tests.",
+        "Add a denied unknown-role test.",
+        "Add a test asserting missing authentication returns 401.",
+        "Explain why in-process API tests are not equivalent to full browser E2E tests."
+      ],
+      "assignment_answer": "Existing ticket 200 with exact JSON; missing 404; invalid path 422; viewer POST 403; no identity 401; editor POST 201 and invalid body 422.",
+      "quiz": [
+        [
+          "Which class tests FastAPI in-process from a synchronous test?",
+          [
+            "Mock",
+            "BaseModel",
+            "TestClient",
+            "sqlite3.Connection"
+          ],
+          2,
+          "TestClient invokes the ASGI app."
+        ],
+        [
+          "How supply a test viewer identity to Depends?",
+          [
+            "Edit the production password",
+            "Set HTTP 200 globally",
+            "Dependency override",
+            "Disable request validation"
+          ],
+          2,
+          "Override the dependency on the test app."
+        ],
+        [
+          "Which code should invalid numeric path parameter return in this example?",
+          [
+            "422",
+            "200",
+            "503",
+            "403"
+          ],
+          0,
+          "FastAPI request validation rejects invalid path data."
+        ],
+        [
+          "What is the role of finally around overrides?",
+          [
+            "Disable test discovery",
+            "Add database writes",
+            "Start a live network",
+            "Clear temporary dependency configuration"
+          ],
+          3,
+          "Cleanup prevents test state leakage."
+        ],
+        [
+          "What should you assert for GET /tickets/101?",
+          [
+            "Only that no exception was printed",
+            "Arbitrary order ID",
+            "Status and matching response data",
+            "Only duration"
+          ],
+          2,
+          "The response contract includes both HTTP status and payload."
+        ]
+      ],
+      "lab": "pt-5",
+      "expected_code_output": "pytest passed: 6"
+    }
+  },
+  "1/5.15.6": {
+    "section": {
+      "id": "1/5.15.6",
+      "number": "5.15.6",
+      "title": "Asynchronous tests, AsyncMock, cancellation and ASGITransport",
+      "unit": "Unit testing with pytest",
+      "status": "upcoming",
+      "concepts": [
+        "Async code needs an event loop and awaited calls. The pytest-asyncio plugin runs tests marked pytest.mark.asyncio; explicit markers work in strict mode. AsyncMock records awaited interactions, unlike a basic synchronous Mock.",
+        "Use deterministic synchronization rather than fragile sleep-duration assertions. Test timeout, cancellation and cleanup behavior. HTTPX AsyncClient with ASGITransport sends async requests in process, but ASGITransport does not trigger application lifespan automatically."
+      ],
+      "example": "An async provider can appear to be called even if the returned coroutine was never awaited. An awaited-call assertion detects this distinction.",
+      "check": [
+        "Run all three async tests.",
+        "Three tests pass: correct await and arguments; expected TimeoutError with cleanup; in-process async /health returns 200 and ok=True."
+      ],
+      "interview": [
+        "What enables async test functions?",
+        "pytest-asyncio with pytest.mark.asyncio (or supported mode)."
+      ],
+      "tasks": [
+        "Run all three async tests.",
+        "Add a mock async provider error case using side_effect.",
+        "Explain why awaited and called assertions differ.",
+        "Remove finally cleanup in a copy and confirm that the targeted cleanup check fails."
+      ],
+      "detail": {
+        "diagram": [
+          "Mark async pytest test",
+          "Inject AsyncMock or in-process transport",
+          "Await the application behavior",
+          "Assert returned result and awaited call",
+          "Verify timeout/cancellation cleanup"
+        ],
+        "walkthrough": [
+          "Await fetch_title with an AsyncMock and assert the fetched title.",
+          "Verify source.fetch was awaited exactly once with 101.",
+          "Use an asyncio.Event that never gets set; timeout cancels at suspension and finally executes.",
+          "Use AsyncClient/ASGITransport against an app without startup dependencies."
+        ],
+        "mistake": "Using time.sleep in an async test blocks the loop, and testing only calls without awaiting can miss coroutine bugs.",
+        "practice_check": "Three tests pass: correct await and arguments; expected TimeoutError with cleanup; in-process async /health returns 200 and ok=True."
+      },
+      "code": "import os\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nos.environ[\"PYTEST_DISABLE_PLUGIN_AUTOLOAD\"] = \"1\"\nimport pytest\n\ntest_source = r'''import asyncio\nfrom unittest.mock import AsyncMock\nimport httpx\nimport pytest\nfrom fastapi import FastAPI\n\n\nasync def fetch_title(source, ticket_id):\n    data = await source.fetch(ticket_id)\n    return data[\"title\"]\n\n\n@pytest.mark.asyncio\nasync def test_async_dependency():\n    source = AsyncMock()\n    source.fetch.return_value = {\"title\": \"Server down\"}\n    assert await fetch_title(source, 101) == \"Server down\"\n    source.fetch.assert_awaited_once_with(101)\n\n\n@pytest.mark.asyncio\nasync def test_timeout_cleanup():\n    cleaned = []\n\n    async def blocked():\n        try:\n            await asyncio.Event().wait()\n        finally:\n            cleaned.append(True)\n\n    with pytest.raises(TimeoutError):\n        async with asyncio.timeout(0):\n            await blocked()\n\n    assert cleaned == [True]\n\n\n@pytest.mark.asyncio\nasync def test_asgi_request():\n    app = FastAPI()\n\n    @app.get(\"/health\")\n    async def health():\n        return {\"ok\": True}\n\n    async with httpx.AsyncClient(\n        transport=httpx.ASGITransport(app=app),\n        base_url=\"http://test\"\n    ) as client:\n        response = await client.get(\"/health\")\n        assert response.status_code == 200\n        assert response.json() == {\"ok\": True}\n'''\n\nclass Summary:\n    def __init__(self):\n        self.collected = 0\n        self.passed = 0\n\n    def pytest_collection_finish(self, session):\n        self.collected = len(session.items)\n\n    def pytest_runtest_logreport(self, report):\n        if report.when == \"call\" and report.passed:\n            self.passed += 1\n\nsummary = Summary()\n\nwith TemporaryDirectory() as folder:\n    path = Path(folder) / \"test_06_async.py\"\n    path.write_text(test_source, encoding=\"utf-8\")\n    result = pytest.main([str(path), \"-q\", \"-p\", \"no:cacheprovider\",\n                          \"-p\", \"pytest_asyncio.plugin\", \"--disable-warnings\",\n                          \"--rootdir\", folder, \"--confcutdir\", folder], plugins=[summary])\n    if result != pytest.ExitCode.OK:\n        raise SystemExit(int(result))\nif summary.passed != summary.collected or summary.collected == 0:\n    raise SystemExit(\"Not all collected tests passed\")\nprint(f\"pytest passed: {summary.passed}\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Async code needs an event loop and awaited calls. The pytest-asyncio plugin runs tests marked pytest.mark.asyncio; explicit markers work in strict mode. AsyncMock records awaited interactions, unlike a basic synchronous Mock.",
+        "Use deterministic synchronization rather than fragile sleep-duration assertions. Test timeout, cancellation and cleanup behavior. HTTPX AsyncClient with ASGITransport sends async requests in process, but ASGITransport does not trigger application lifespan automatically."
+      ],
+      "why": "AI requests, streaming and external integrations are often asynchronous. Test failure paths and cleanup without opening real network connections. Use one event loop for resources that require it.",
+      "diagram": [
+        "Mark async pytest test",
+        "Inject AsyncMock or in-process transport",
+        "Await the application behavior",
+        "Assert returned result and awaited call",
+        "Verify timeout/cancellation cleanup"
+      ],
+      "comparison": {
+        "title": "Important distinctions",
+        "headers": [
+          "Tool",
+          "Purpose"
+        ],
+        "rows": [
+          [
+            "pytest.mark.asyncio",
+            "Run coroutine test"
+          ],
+          [
+            "AsyncMock",
+            "Simulate awaitable method"
+          ],
+          [
+            "assert_awaited_once_with",
+            "Check awaited arguments"
+          ],
+          [
+            "asyncio.timeout(0)",
+            "Deterministic cancellation at next suspension"
+          ],
+          [
+            "ASGITransport",
+            "Invoke async ASGI app in-process"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Async tests versus blocking calls",
+          "text": "Do not call asyncio.run inside an already-running async pytest test. Mark async def tests and use await. A normal synchronous test can instead run asyncio.run for an isolated coroutine."
+        },
+        {
+          "title": "AsyncMock assertions",
+          "text": "assert_called_once_with is not the same as assert_awaited_once_with. A coroutine-producing mock can be called without being awaited."
+        },
+        {
+          "title": "Deterministic timeout test",
+          "text": "The example uses asyncio.timeout(0) and a never-set Event to exercise cancellation and finally cleanup without depending on exact elapsed milliseconds. CancelledError should generally propagate after cleanup."
+        },
+        {
+          "title": "FastAPI async client lifecycle",
+          "text": "AsyncClient with ASGITransport does not run lifespan by itself. Apps needing lifespan require explicit lifecycle management (for example asgi-lifespan LifespanManager, optional), or TestClient context for synchronous tests."
+        },
+        {
+          "title": "Real pytest source file and terminal command",
+          "text": "Save the following as test_06_async.py or use the existing labs/pytest_masterclass/test_06_async.py. From the repository root use .venv/bin/python -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass/test_06_async.py (set PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 to avoid unrelated plugins). The runnable example below executes this exact file in a temporary directory and verifies the exit code. Output timing varies; the final stable line is shown.",
+          "files": [
+            {
+              "name": "test_06_async.py",
+              "code": "import asyncio\nfrom unittest.mock import AsyncMock\nimport httpx\nimport pytest\nfrom fastapi import FastAPI\n\n\nasync def fetch_title(source, ticket_id):\n    data = await source.fetch(ticket_id)\n    return data[\"title\"]\n\n\n@pytest.mark.asyncio\nasync def test_async_dependency():\n    source = AsyncMock()\n    source.fetch.return_value = {\"title\": \"Server down\"}\n    assert await fetch_title(source, 101) == \"Server down\"\n    source.fetch.assert_awaited_once_with(101)\n\n\n@pytest.mark.asyncio\nasync def test_timeout_cleanup():\n    cleaned = []\n\n    async def blocked():\n        try:\n            await asyncio.Event().wait()\n        finally:\n            cleaned.append(True)\n\n    with pytest.raises(TimeoutError):\n        async with asyncio.timeout(0):\n            await blocked()\n\n    assert cleaned == [True]\n\n\n@pytest.mark.asyncio\nasync def test_asgi_request():\n    app = FastAPI()\n\n    @app.get(\"/health\")\n    async def health():\n        return {\"ok\": True}\n\n    async with httpx.AsyncClient(\n        transport=httpx.ASGITransport(app=app),\n        base_url=\"http://test\"\n    ) as client:\n        response = await client.get(\"/health\")\n        assert response.status_code == 200\n        assert response.json() == {\"ok\": True}\n"
+            }
+          ],
+          "output": "3 tests passed; final playground line: pytest passed: 3"
+        }
+      ],
+      "interviews": [
+        [
+          "What enables async test functions?",
+          "pytest-asyncio with pytest.mark.asyncio (or supported mode)."
+        ],
+        [
+          "Why use AsyncMock?",
+          "It provides awaitable mock behavior with await assertions."
+        ],
+        [
+          "Why not assert exact elapsed time?",
+          "Scheduling and hardware differences make fragile timing tests."
+        ],
+        [
+          "Does ASGITransport run lifespan automatically?",
+          "No; explicitly manage lifespan when needed."
+        ],
+        [
+          "What should cancellation do?",
+          "Release resources and generally propagate cancellation rather than continuing as success."
+        ]
+      ],
+      "assignment": [
+        "Run all three async tests.",
+        "Add a mock async provider error case using side_effect.",
+        "Explain why awaited and called assertions differ.",
+        "Remove finally cleanup in a copy and confirm that the targeted cleanup check fails."
+      ],
+      "assignment_answer": "Three tests pass: correct await and arguments; expected TimeoutError with cleanup; in-process async /health returns 200 and ok=True.",
+      "quiz": [
+        [
+          "Which decorator explicitly marks an async pytest test?",
+          [
+            "pytest.raises",
+            "pytest.mark.asyncio",
+            "pytest.fixture",
+            "pytest.mark.parametrize only"
+          ],
+          1,
+          "The asyncio plugin runs marked coroutine tests."
+        ],
+        [
+          "Which assertion checks that the coroutine was awaited?",
+          [
+            "call_count only",
+            "assert is not None",
+            "assert_called_once_with only",
+            "assert_awaited_once_with"
+          ],
+          3,
+          "Await assertions distinguish calling from awaiting."
+        ],
+        [
+          "Which test demonstrates cleanup on timeout?",
+          [
+            "Ignore TimeoutError",
+            "Assert finally executed after expected TimeoutError",
+            "Assert exact wall-clock duration",
+            "Skip cancellation"
+          ],
+          1,
+          "Observable cleanup matters, not exact timing."
+        ],
+        [
+          "What does ASGITransport not automatically manage?",
+          [
+            "HTTP request invocation",
+            "Application lifespan",
+            "Mock response JSON",
+            "AsyncClient connection scope"
+          ],
+          1,
+          "Manage startup/shutdown separately for apps that need it."
+        ],
+        [
+          "Why avoid time.sleep in an async test?",
+          [
+            "It automatically starts lifespan",
+            "It blocks the event loop",
+            "It validates a schema",
+            "It awaits the coroutine"
+          ],
+          1,
+          "Blocking sleep prevents other event-loop tasks from running."
+        ]
+      ],
+      "lab": "pt-6",
+      "expected_code_output": "pytest passed: 3"
+    }
+  },
+  "1/5.15.7": {
+    "section": {
+      "id": "1/5.15.7",
+      "number": "5.15.7",
+      "title": "AI output testing, golden datasets and evaluation metrics",
+      "unit": "Unit testing with pytest",
+      "status": "upcoming",
+      "concepts": [
+        "AI-enabled systems need deterministic contract tests and empirical quality evaluation. Contract tests check format, allowed values, business policy and abstention even with fake model outputs. Real model quality requires labeled, representative examples and an agreed evaluation protocol.",
+        "A golden dataset contains inputs and reviewed reference outcomes; it should be separated from prompt tuning/test development and cover difficult and failure cases. Schema-valid output may be incorrect. Track accuracy, class precision/recall and coverage/abstention, defining denominators explicitly."
+      ],
+      "example": "Four cases yield one correct high, one abstained high, one false high and one correct low. Even a schema-valid low can be incorrect for a high reference label.",
+      "check": [
+        "Run all five evaluation tests.",
+        "Accuracy 50%, high precision 50%, high recall 50%, coverage 75%. Invalid predictions go to review. Zero predicted positives yields undefined precision (None)."
+      ],
+      "interview": [
+        "Does schema-valid mean correct?",
+        "No; compare with reviewed ground truth."
+      ],
+      "tasks": [
+        "Run all five evaluation tests.",
+        "Recalculate TP, predicted positive, actual positive, accuracy and coverage for the four cases.",
+        "Add an extra incorrect schema-valid prediction and recompute.",
+        "Describe a held-out customer evaluation set and a high-priority recall gate."
+      ],
+      "detail": {
+        "diagram": [
+          "Build reviewed labeled cases",
+          "Collect model proposal or fake output",
+          "Validate schema / abstain",
+          "Compare prediction to reference label",
+          "Compute metrics and assess release gates"
+        ],
+        "walkthrough": [
+          "Reference labels high, high, low, low; proposals high, unknown, high, low.",
+          "Validate priority; unknown output becomes None (review).",
+          "True positives=1, predicted high=2, actual high=2, correct=2.",
+          "Compute precision/recall separately and return None when a denominator is zero."
+        ],
+        "mistake": "Comparing entire generated natural-language output byte-for-byte is often brittle; reporting schema pass rate as factual accuracy is misleading.",
+        "practice_check": "Accuracy 50%, high precision 50%, high recall 50%, coverage 75%. Invalid predictions go to review. Zero predicted positives yields undefined precision (None)."
+      },
+      "code": "import os\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nos.environ[\"PYTEST_DISABLE_PLUGIN_AUTOLOAD\"] = \"1\"\nimport pytest\n\ntest_source = r'''from typing import Literal\nimport pytest\nfrom pydantic import BaseModel, ConfigDict, ValidationError\n\n\nclass Proposal(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    priority: Literal[\"low\", \"high\"]\n\n\ndef parse_proposal(raw):\n    try:\n        return Proposal.model_validate(raw).priority\n    except ValidationError:\n        return None  # abstain / review\n\n\ndef evaluate(labels, raw_predictions):\n    if not labels or len(labels) != len(raw_predictions):\n        raise ValueError(\"aligned nonempty examples required\")\n    if any(label not in (\"low\", \"high\") for label in labels):\n        raise ValueError(\"invalid reference label\")\n    predicted = [parse_proposal(raw) for raw in raw_predictions]\n    tp = sum(a == \"high\" and p == \"high\" for a, p in zip(labels, predicted))\n    positives = predicted.count(\"high\")\n    actual_positives = labels.count(\"high\")\n    return {\n        \"accuracy\": sum(a == p for a, p in zip(labels, predicted)) / len(labels),\n        \"precision_high\": tp / positives if positives else None,\n        \"recall_high\": tp / actual_positives if actual_positives else None,\n        \"coverage\": sum(p is not None for p in predicted) / len(labels),\n    }\n\n\ndef test_schema_invalid_requires_review():\n    assert parse_proposal({\"priority\": \"urgent\"}) is None\n    assert parse_proposal({\"priority\": \"low\", \"unexpected\": True}) is None\n\n\ndef test_valid_schema_not_necessarily_correct():\n    assert parse_proposal({\"priority\": \"low\"}) == \"low\"\n    assert evaluate([\"high\"], [{\"priority\": \"low\"}])[\"accuracy\"] == 0\n\n\ndef test_golden_dataset():\n    labels = [\"high\", \"high\", \"low\", \"low\"]\n    outputs = [{\"priority\": \"high\"}, {\"priority\": \"unknown\"},\n               {\"priority\": \"high\"}, {\"priority\": \"low\"}]\n    assert evaluate(labels, outputs) == {\n        \"accuracy\": 0.5, \"precision_high\": 0.5,\n        \"recall_high\": 0.5, \"coverage\": 0.75,\n    }\n\n\ndef test_undefined_precision():\n    assert evaluate([\"high\"], [{\"priority\": \"low\"}])[\"precision_high\"] is None\n\n\ndef test_alignment():\n    with pytest.raises(ValueError, match=\"aligned\"):\n        evaluate([\"high\"], [])\n'''\n\nclass Summary:\n    def __init__(self):\n        self.collected = 0\n        self.passed = 0\n\n    def pytest_collection_finish(self, session):\n        self.collected = len(session.items)\n\n    def pytest_runtest_logreport(self, report):\n        if report.when == \"call\" and report.passed:\n            self.passed += 1\n\nsummary = Summary()\n\nwith TemporaryDirectory() as folder:\n    path = Path(folder) / \"test_07_ai_eval.py\"\n    path.write_text(test_source, encoding=\"utf-8\")\n    result = pytest.main([str(path), \"-q\", \"-p\", \"no:cacheprovider\",\n                          \"-p\", \"pytest_asyncio.plugin\", \"--disable-warnings\",\n                          \"--rootdir\", folder, \"--confcutdir\", folder], plugins=[summary])\n    if result != pytest.ExitCode.OK:\n        raise SystemExit(int(result))\nif summary.passed != summary.collected or summary.collected == 0:\n    raise SystemExit(\"Not all collected tests passed\")\nprint(f\"pytest passed: {summary.passed}\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "AI-enabled systems need deterministic contract tests and empirical quality evaluation. Contract tests check format, allowed values, business policy and abstention even with fake model outputs. Real model quality requires labeled, representative examples and an agreed evaluation protocol.",
+        "A golden dataset contains inputs and reviewed reference outcomes; it should be separated from prompt tuning/test development and cover difficult and failure cases. Schema-valid output may be incorrect. Track accuracy, class precision/recall and coverage/abstention, defining denominators explicitly."
+      ],
+      "why": "Recall your Module 2 fraud and KPI revision: a high overall accuracy can hide missed important cases. For AI ticket triage, high-priority recall and safe review rate matter alongside latency, correctness and customer outcomes.",
+      "diagram": [
+        "Build reviewed labeled cases",
+        "Collect model proposal or fake output",
+        "Validate schema / abstain",
+        "Compare prediction to reference label",
+        "Compute metrics and assess release gates"
+      ],
+      "comparison": {
+        "title": "Important distinctions",
+        "headers": [
+          "Metric",
+          "Meaning",
+          "Toy result"
+        ],
+        "rows": [
+          [
+            "Accuracy",
+            "All correct / all cases, abstentions count wrong",
+            "2/4 = 50%"
+          ],
+          [
+            "High precision",
+            "True high / predicted high",
+            "1/2 = 50%"
+          ],
+          [
+            "High recall",
+            "True high / actual high",
+            "1/2 = 50%"
+          ],
+          [
+            "Coverage",
+            "Non-abstained / all",
+            "3/4 = 75%"
+          ],
+          [
+            "Abstention",
+            "Review / all",
+            "1/4 = 25%"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Contract versus quality",
+          "text": "Use Pydantic to reject missing/unsupported priority and unexpected fields. A valid low prediction can still be wrong. Test deterministic policies separately from empirical model quality."
+        },
+        {
+          "title": "Golden dataset and evaluation split",
+          "text": "Use reviewed reference labels with representative priority categories and difficult examples. Keep a held-out evaluation set separate from tuning; protect sensitive data and record model/prompt versions."
+        },
+        {
+          "title": "Metrics",
+          "text": "This fixture treats review as abstention and counts it as not correct in whole-dataset accuracy/recall. Precision is undefined if no cases are predicted high; distinguish None from 0. Report coverage and review burden alongside quality."
+        },
+        {
+          "title": "Release caution",
+          "text": "Four synthetic samples only illustrate arithmetic; they establish neither real LLM quality nor deployment readiness. Run a representative held-out offline evaluation and monitor post-deployment regressions."
+        },
+        {
+          "title": "Real pytest source file and terminal command",
+          "text": "Save the following as test_07_ai_eval.py or use the existing labs/pytest_masterclass/test_07_ai_eval.py. From the repository root use .venv/bin/python -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass/test_07_ai_eval.py (set PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 to avoid unrelated plugins). The runnable example below executes this exact file in a temporary directory and verifies the exit code. Output timing varies; the final stable line is shown.",
+          "files": [
+            {
+              "name": "test_07_ai_eval.py",
+              "code": "from typing import Literal\nimport pytest\nfrom pydantic import BaseModel, ConfigDict, ValidationError\n\n\nclass Proposal(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    priority: Literal[\"low\", \"high\"]\n\n\ndef parse_proposal(raw):\n    try:\n        return Proposal.model_validate(raw).priority\n    except ValidationError:\n        return None  # abstain / review\n\n\ndef evaluate(labels, raw_predictions):\n    if not labels or len(labels) != len(raw_predictions):\n        raise ValueError(\"aligned nonempty examples required\")\n    if any(label not in (\"low\", \"high\") for label in labels):\n        raise ValueError(\"invalid reference label\")\n    predicted = [parse_proposal(raw) for raw in raw_predictions]\n    tp = sum(a == \"high\" and p == \"high\" for a, p in zip(labels, predicted))\n    positives = predicted.count(\"high\")\n    actual_positives = labels.count(\"high\")\n    return {\n        \"accuracy\": sum(a == p for a, p in zip(labels, predicted)) / len(labels),\n        \"precision_high\": tp / positives if positives else None,\n        \"recall_high\": tp / actual_positives if actual_positives else None,\n        \"coverage\": sum(p is not None for p in predicted) / len(labels),\n    }\n\n\ndef test_schema_invalid_requires_review():\n    assert parse_proposal({\"priority\": \"urgent\"}) is None\n    assert parse_proposal({\"priority\": \"low\", \"unexpected\": True}) is None\n\n\ndef test_valid_schema_not_necessarily_correct():\n    assert parse_proposal({\"priority\": \"low\"}) == \"low\"\n    assert evaluate([\"high\"], [{\"priority\": \"low\"}])[\"accuracy\"] == 0\n\n\ndef test_golden_dataset():\n    labels = [\"high\", \"high\", \"low\", \"low\"]\n    outputs = [{\"priority\": \"high\"}, {\"priority\": \"unknown\"},\n               {\"priority\": \"high\"}, {\"priority\": \"low\"}]\n    assert evaluate(labels, outputs) == {\n        \"accuracy\": 0.5, \"precision_high\": 0.5,\n        \"recall_high\": 0.5, \"coverage\": 0.75,\n    }\n\n\ndef test_undefined_precision():\n    assert evaluate([\"high\"], [{\"priority\": \"low\"}])[\"precision_high\"] is None\n\n\ndef test_alignment():\n    with pytest.raises(ValueError, match=\"aligned\"):\n        evaluate([\"high\"], [])\n"
+            }
+          ],
+          "output": "5 tests passed; final playground line: pytest passed: 5"
+        }
+      ],
+      "interviews": [
+        [
+          "Does schema-valid mean correct?",
+          "No; compare with reviewed ground truth."
+        ],
+        [
+          "What is a golden dataset?",
+          "Reviewed reference cases used for evaluation."
+        ],
+        [
+          "High-priority recall formula?",
+          "Correct high / all actual high."
+        ],
+        [
+          "Why report coverage?",
+          "Accuracy alone can hide the proportion of cases sent to review."
+        ],
+        [
+          "How test without real AI?",
+          "Fake outputs verify contracts/policies; separate empirical testing measures model quality."
+        ]
+      ],
+      "assignment": [
+        "Run all five evaluation tests.",
+        "Recalculate TP, predicted positive, actual positive, accuracy and coverage for the four cases.",
+        "Add an extra incorrect schema-valid prediction and recompute.",
+        "Describe a held-out customer evaluation set and a high-priority recall gate."
+      ],
+      "assignment_answer": "Accuracy 50%, high precision 50%, high recall 50%, coverage 75%. Invalid predictions go to review. Zero predicted positives yields undefined precision (None).",
+      "quiz": [
+        [
+          "A schema-valid low proposal for an actual high ticket is what?",
+          [
+            "Invalid JSON",
+            "Always correct",
+            "A true high positive",
+            "Structurally valid but incorrect prediction"
+          ],
+          3,
+          "Schema validation and factual accuracy differ."
+        ],
+        [
+          "For TP=1 and two actual high cases, what is high recall?",
+          [
+            "100%",
+            "25%",
+            "75%",
+            "50%"
+          ],
+          3,
+          "Recall = 1/2 = 50%."
+        ],
+        [
+          "Three proposals accepted out of four. What is coverage?",
+          [
+            "25%",
+            "100%",
+            "75%",
+            "50%"
+          ],
+          2,
+          "Coverage = 3/4 = 75%."
+        ],
+        [
+          "If no high predictions are made, what is high precision under this fixture contract?",
+          [
+            "Undefined (None)",
+            "Negative",
+            "Always 100%",
+            "Always 0.5"
+          ],
+          0,
+          "The precision denominator is zero."
+        ],
+        [
+          "What should a realistic quality evaluation use?",
+          [
+            "Only the four teaching examples",
+            "Representative held-out reviewed cases",
+            "Only training/tuning examples",
+            "A single schema-valid response"
+          ],
+          1,
+          "Independent representative cases provide more meaningful evidence."
+        ]
+      ],
+      "lab": "pt-7",
+      "expected_code_output": "pytest passed: 5"
+    }
+  },
+  "1/5.15.8": {
+    "section": {
+      "id": "1/5.15.8",
+      "number": "5.15.8",
+      "title": "Regression tests, test-driven development, coverage and CI gates",
+      "unit": "Unit testing with pytest",
+      "status": "upcoming",
+      "concepts": [
+        "A regression test captures a previously observed defect and prevents that behavior from silently returning. Test-driven development (TDD) cycles through a failing test for the requirement (red), minimal fix (green), and cleanup/refactor while tests stay green.",
+        "Coverage measures which code was executed during tests, not whether behavior was meaningfully asserted. Statement coverage can miss branch combinations; branch coverage helps expose untested outcomes, but even 100% coverage does not prove correctness. CI should fail on unsuccessful tests."
+      ],
+      "example": "An apparently safe low-priority ticket still requires review when sensitive. Six collected tests exercise the policy including its named regression case.",
+      "check": [
+        "Run all six policy tests.",
+        "All six tests pass with the complete rule; removing sensitivity guard causes the named regression and matching parametrized case to fail."
+      ],
+      "interview": [
+        "What is a regression test?",
+        "A test guarding against return of a known defect."
+      ],
+      "tasks": [
+        "Run all six policy tests.",
+        "Remove the sensitivity guard in a copy and observe red, then restore green.",
+        "Add a test for an unexpected status or unknown trust value.",
+        "Explain how you would use coverage and CI to prevent regressions."
+      ],
+      "detail": {
+        "diagram": [
+          "Reproduce defect with failing test",
+          "Implement minimal business-rule fix",
+          "Run targeted and full regression suite",
+          "Inspect meaningful branch coverage",
+          "Gate build/deployment on successful checks"
+        ],
+        "walkthrough": [
+          "Original buggy rule could suggest low trusted tickets without checking sensitivity.",
+          "Write test_sensitive_ticket_regression before adding the missing guard.",
+          "Add sensitive is False and keep existing normal/denied cases.",
+          "Run pytest, then the application regression and browser tests; make failed tests block release."
+        ],
+        "mistake": "Chasing a high coverage percentage with weak assertions or ignoring a failing test is not reliable quality assurance.",
+        "practice_check": "All six tests pass with the complete rule; removing sensitivity guard causes the named regression and matching parametrized case to fail."
+      },
+      "code": "import os\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nos.environ[\"PYTEST_DISABLE_PLUGIN_AUTOLOAD\"] = \"1\"\nimport pytest\n\ntest_source = r'''import pytest\n\n\ndef can_suggest(priority, trusted, sensitive):\n    # Regression: never suggest automatically if sensitive.\n    return priority == \"low\" and trusted is True and sensitive is False\n\n\n@pytest.mark.parametrize(\"priority,trusted,sensitive,expected\", [\n    (\"low\", True, False, True),\n    (\"high\", True, False, False),\n    (\"low\", False, False, False),\n    (\"low\", True, True, False),\n    (\"unknown\", True, False, False),\n])\ndef test_decision_policy(priority, trusted, sensitive, expected):\n    assert can_suggest(priority, trusted, sensitive) is expected\n\n\ndef test_sensitive_ticket_regression():\n    # A specific bug report becomes a permanent test.\n    assert can_suggest(\"low\", True, True) is False\n'''\n\nclass Summary:\n    def __init__(self):\n        self.collected = 0\n        self.passed = 0\n\n    def pytest_collection_finish(self, session):\n        self.collected = len(session.items)\n\n    def pytest_runtest_logreport(self, report):\n        if report.when == \"call\" and report.passed:\n            self.passed += 1\n\nsummary = Summary()\n\nwith TemporaryDirectory() as folder:\n    path = Path(folder) / \"test_08_regression.py\"\n    path.write_text(test_source, encoding=\"utf-8\")\n    result = pytest.main([str(path), \"-q\", \"-p\", \"no:cacheprovider\",\n                          \"-p\", \"pytest_asyncio.plugin\", \"--disable-warnings\",\n                          \"--rootdir\", folder, \"--confcutdir\", folder], plugins=[summary])\n    if result != pytest.ExitCode.OK:\n        raise SystemExit(int(result))\nif summary.passed != summary.collected or summary.collected == 0:\n    raise SystemExit(\"Not all collected tests passed\")\nprint(f\"pytest passed: {summary.passed}\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "A regression test captures a previously observed defect and prevents that behavior from silently returning. Test-driven development (TDD) cycles through a failing test for the requirement (red), minimal fix (green), and cleanup/refactor while tests stay green.",
+        "Coverage measures which code was executed during tests, not whether behavior was meaningfully asserted. Statement coverage can miss branch combinations; branch coverage helps expose untested outcomes, but even 100% coverage does not prove correctness. CI should fail on unsuccessful tests."
+      ],
+      "why": "A senior FDE must preserve previous customer workflows while evolving integrations. A known policy defect should be converted into a durable test that runs before deployment.",
+      "diagram": [
+        "Reproduce defect with failing test",
+        "Implement minimal business-rule fix",
+        "Run targeted and full regression suite",
+        "Inspect meaningful branch coverage",
+        "Gate build/deployment on successful checks"
+      ],
+      "comparison": {
+        "title": "Important distinctions",
+        "headers": [
+          "Concept",
+          "What it tells you"
+        ],
+        "rows": [
+          [
+            "Red",
+            "New expectation is not met"
+          ],
+          [
+            "Green",
+            "Selected tests pass"
+          ],
+          [
+            "Refactor",
+            "Improve implementation while preserving behavior"
+          ],
+          [
+            "Statement / branch coverage",
+            "Executed statements / decision edges"
+          ],
+          [
+            "Release gate",
+            "Tests must succeed before shipping"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Red–green–refactor",
+          "text": "To reproduce the bug, temporarily remove and sensitive is False, then run the named regression. Restore the guard and rerun. Do not commit deliberately broken code as the solution."
+        },
+        {
+          "title": "Coverage",
+          "text": "Optional install: .venv/bin/python -m pip install pytest-cov. Then run .venv/bin/python -m pytest --cov=labs/pytest_masterclass --cov-branch --cov-report=term-missing labs/pytest_masterclass. Interpret reports as gap-finding tools, not proof of quality. Coverage plugin is not needed by the tutor. In these self-contained teaching files the implementation and tests coexist, so this demonstration also measures test lines. In a production repository, target the application package rather than the tests."
+        },
+        {
+          "title": "Useful commands",
+          "text": "Run a specific test with python -m pytest file.py::test_sensitive_ticket_regression, filter with -k sensitive, stop after first failure with -x, list collection with --collect-only, and use -q or -v for output."
+        },
+        {
+          "title": "CI gate and non-flaky tests",
+          "text": "Run the complete offline suite, typecheck/build and browser checks in a clean environment. Keep test data independent, dates controlled, network mocked and assertions behavior-focused. Never hide failures with || true."
+        },
+        {
+          "title": "Real pytest source file and terminal command",
+          "text": "Save the following as test_08_regression.py or use the existing labs/pytest_masterclass/test_08_regression.py. From the repository root use .venv/bin/python -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass/test_08_regression.py (set PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 to avoid unrelated plugins). The runnable example below executes this exact file in a temporary directory and verifies the exit code. Output timing varies; the final stable line is shown.",
+          "files": [
+            {
+              "name": "test_08_regression.py",
+              "code": "import pytest\n\n\ndef can_suggest(priority, trusted, sensitive):\n    # Regression: never suggest automatically if sensitive.\n    return priority == \"low\" and trusted is True and sensitive is False\n\n\n@pytest.mark.parametrize(\"priority,trusted,sensitive,expected\", [\n    (\"low\", True, False, True),\n    (\"high\", True, False, False),\n    (\"low\", False, False, False),\n    (\"low\", True, True, False),\n    (\"unknown\", True, False, False),\n])\ndef test_decision_policy(priority, trusted, sensitive, expected):\n    assert can_suggest(priority, trusted, sensitive) is expected\n\n\ndef test_sensitive_ticket_regression():\n    # A specific bug report becomes a permanent test.\n    assert can_suggest(\"low\", True, True) is False\n"
+            }
+          ],
+          "output": "6 tests passed; final playground line: pytest passed: 6"
+        }
+      ],
+      "interviews": [
+        [
+          "What is a regression test?",
+          "A test guarding against return of a known defect."
+        ],
+        [
+          "What is TDD?",
+          "Red, green, refactor."
+        ],
+        [
+          "Does 100% statement coverage imply every branch tested?",
+          "No; statements and decision outcomes are different."
+        ],
+        [
+          "What is a CI release gate?",
+          "Require successful checks before releasing."
+        ],
+        [
+          "Why avoid flakiness?",
+          "Inconsistent outcomes reduce confidence in actual failures."
+        ]
+      ],
+      "assignment": [
+        "Run all six policy tests.",
+        "Remove the sensitivity guard in a copy and observe red, then restore green.",
+        "Add a test for an unexpected status or unknown trust value.",
+        "Explain how you would use coverage and CI to prevent regressions."
+      ],
+      "assignment_answer": "All six tests pass with the complete rule; removing sensitivity guard causes the named regression and matching parametrized case to fail.",
+      "quiz": [
+        [
+          "What does red mean in red–green–refactor?",
+          [
+            "A test is skipped",
+            "Coverage reached 100%",
+            "Deployment succeeded",
+            "A test for unmet behavior fails"
+          ],
+          3,
+          "Red demonstrates a missing or incorrect behavior."
+        ],
+        [
+          "Which test prevents a known sensitive-ticket bug from returning?",
+          [
+            "Manual print",
+            "Regression test",
+            "Load generator",
+            "Snapshot with no assertion"
+          ],
+          1,
+          "The regression codifies a specific failure."
+        ],
+        [
+          "What is branch coverage about?",
+          [
+            "Only test count",
+            "Number of comments",
+            "CPU utilization",
+            "Executed decision outcomes"
+          ],
+          3,
+          "Branch coverage tracks decision edges."
+        ],
+        [
+          "Which command targets one named pytest function?",
+          [
+            "python test_file.py always",
+            "pytest --help",
+            "pytest -q no-file",
+            "pytest file.py::test_name"
+          ],
+          3,
+          "The node ID selects a specific test."
+        ],
+        [
+          "What does 100% coverage not prove?",
+          [
+            "Which lines executed",
+            "All assertions meaningful or every requirement correct",
+            "Which tests were collected",
+            "Which test command ran"
+          ],
+          1,
+          "Coverage is execution evidence, not proof of correct behavior."
+        ]
+      ],
+      "lab": "pt-8",
+      "expected_code_output": "pytest passed: 6"
+    }
+  },
+  "1/5.15.9": {
+    "section": {
+      "id": "1/5.15.9",
+      "number": "5.15.9",
+      "title": "Enterprise FDE testing capstone: CRM adapter, AI triage and access boundaries",
+      "unit": "Unit testing with pytest",
+      "status": "upcoming",
+      "concepts": [
+        "Combine the previous API integration lessons with a layered test strategy. A FastAPI endpoint checks synthetic identity and strict input, maps CRM data through an HTTPX adapter, validates an AI proposal and applies deterministic review policy. The test fixture injects a controlled upstream and model.",
+        "Tests assert observable outcomes and that the AI is never invoked for denied, invalid, missing or corrupt upstream records. Test a happy path, invalid and high-risk proposals, model timeout, upstream failure, identity mismatch and cross-tenant denial. Production identity and real service contract testing remain separate."
+      ],
+      "example": "Customer A may access its own ticket 101. Customer B receives 404; the mock verifies that B's request never reaches the AI. This is a synthetic scope demonstration, not real authentication.",
+      "check": [
+        "Run all twelve real capstone tests.",
+        "12 tests pass: safe low suggestion, three review proposals, model timeout review, seven rejected requests with no AI call. No real provider or actual business writes."
+      ],
+      "interview": [
+        "Why test an integration boundary?",
+        "Check routing, real mapping/validation and policy together while substituting external services."
+      ],
+      "tasks": [
+        "Run all twelve real capstone tests.",
+        "Explain each allowed/rejected response and why AI should not run for rejected requests.",
+        "Extend with a same-ID wrong-tenant response and ensure 502 plus no AI call.",
+        "Write a customer deployment test plan including business KPIs, security and independent model evaluation."
+      ],
+      "detail": {
+        "diagram": [
+          "Create fresh app and fake identity/CRM/model",
+          "Send validated request with test token",
+          "Assert canonical ID and tenant boundary",
+          "Validate AI proposal and deterministic review",
+          "Check responses and model invocation policy"
+        ],
+        "walkthrough": [
+          "Fixture provides mocked CRM via httpx.MockTransport and a fresh Mock model for each test.",
+          "Adapter checks strict canonical ticket, returned ID and tenant; app handles upstream errors.",
+          "Valid low suggestion passes; high, invalid and timeout produce review_required.",
+          "Parameterize denied/missing/error cases and assert model.propose.assert_not_called()."
+        ],
+        "mistake": "Only testing a successful 200 can hide resource leaks, cross-tenant failures and unauthorized AI calls; synthetic token fixtures are not deployable authentication.",
+        "practice_check": "12 tests pass: safe low suggestion, three review proposals, model timeout review, seven rejected requests with no AI call. No real provider or actual business writes."
+      },
+      "code": "import os\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nos.environ[\"PYTEST_DISABLE_PLUGIN_AUTOLOAD\"] = \"1\"\nimport pytest\n\ntest_source = r'''from typing import Literal\nfrom unittest.mock import Mock\nimport httpx\nimport pytest\nfrom fastapi import FastAPI, Header, HTTPException\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel, ConfigDict, Field, ValidationError\n\n\nclass Ticket(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n    id: int\n    title: str\n\n\nclass Proposal(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    priority: Literal[\"low\", \"high\"]\n\n\nclass TriageInput(BaseModel):\n    ticket_id: int = Field(gt=0, strict=True)\n\n\nclass CRMAdapter:\n    def __init__(self, client):\n        self.client = client\n\n    def fetch(self, tenant, ticket_id):\n        response = self.client.get(f\"/cases/{ticket_id}\", params={\"tenant\": tenant})\n        response.raise_for_status()\n        raw = response.json()\n        ticket = Ticket.model_validate({\"id\": raw[\"case_id\"], \"title\": raw[\"subject\"]})\n        if ticket.id != ticket_id or raw[\"tenant\"] != tenant:\n            raise ValueError(\"resource identity mismatch\")\n        return ticket\n\n\ndef create_app(source, model):\n    app = FastAPI()\n\n    @app.post(\"/triage\")\n    def triage(data: TriageInput, x_demo_token: str | None = Header(None)):\n        # Synthetic fixture identity, NOT production authentication.\n        tenant = {\"demo-a\": \"a\", \"demo-b\": \"b\"}.get(x_demo_token)\n        if tenant is None:\n            raise HTTPException(401, \"Authentication required\")\n        try:\n            ticket = source.fetch(tenant, data.ticket_id)\n        except httpx.HTTPStatusError as error:\n            if error.response.status_code == 404:\n                raise HTTPException(404, \"Ticket not found\")\n            raise HTTPException(502, \"CRM unavailable\")\n        except (httpx.RequestError, ValueError, KeyError, TypeError):\n            raise HTTPException(502, \"Invalid CRM response\")\n        decision = {\"status\": \"review_required\", \"priority\": None}\n        try:\n            proposal = Proposal.model_validate(model.propose(ticket))\n        except (TimeoutError, ValidationError):\n            return decision\n        if proposal.priority == \"low\":\n            return {\"status\": \"suggested\", \"priority\": \"low\"}\n        return decision\n\n    return app\n\n\n@pytest.fixture\ndef system():\n    def upstream(request):\n        tenant = request.url.params[\"tenant\"]\n        ticket_id = int(request.url.path.rsplit(\"/\", 1)[-1])\n        if ticket_id == 500:\n            return httpx.Response(503)\n        if ticket_id == 999 or tenant != \"a\":\n            return httpx.Response(404)\n        if ticket_id == 777:\n            return httpx.Response(200, json={\n                \"case_id\": 999, \"subject\": \"Wrong ticket\", \"tenant\": tenant})\n        return httpx.Response(200, json={\n            \"case_id\": ticket_id, \"subject\": \"Profile update\", \"tenant\": tenant})\n\n    model = Mock()\n    model.propose.return_value = {\"priority\": \"low\"}\n    with httpx.Client(base_url=\"https://crm.example.test\",\n                      transport=httpx.MockTransport(upstream), timeout=2.0) as http:\n        with TestClient(create_app(CRMAdapter(http), model)) as client:\n            yield client, model\n\n\ndef test_safe_suggestion(system):\n    client, model = system\n    response = client.post(\"/triage\", json={\"ticket_id\": 101},\n                           headers={\"X-Demo-Token\": \"demo-a\"})\n    assert response.status_code == 200\n    assert response.json() == {\"status\": \"suggested\", \"priority\": \"low\"}\n    model.propose.assert_called_once_with(Ticket(id=101, title=\"Profile update\"))\n\n\n@pytest.mark.parametrize(\"proposal\", [\n    {\"priority\": \"high\"}, {\"priority\": \"unknown\"}, {\"priority\": \"low\", \"extra\": True}\n])\ndef test_review_required(system, proposal):\n    client, model = system\n    model.propose.return_value = proposal\n    response = client.post(\"/triage\", json={\"ticket_id\": 101},\n                           headers={\"X-Demo-Token\": \"demo-a\"})\n    assert response.status_code == 200\n    assert response.json() == {\"status\": \"review_required\", \"priority\": None}\n\n\ndef test_model_timeout(system):\n    client, model = system\n    model.propose.side_effect = TimeoutError(\"synthetic timeout\")\n    response = client.post(\"/triage\", json={\"ticket_id\": 101},\n                           headers={\"X-Demo-Token\": \"demo-a\"})\n    assert response.status_code == 200\n    assert response.json() == {\"status\": \"review_required\", \"priority\": None}\n\n\n@pytest.mark.parametrize(\"ticket_id,token,status\", [\n    (999, \"demo-a\", 404), (500, \"demo-a\", 502), (777, \"demo-a\", 502),\n    (101, \"demo-b\", 404), (0, \"demo-a\", 422),\n    (\"101\", \"demo-a\", 422), (101, None, 401)\n])\ndef test_rejected_before_model(system, ticket_id, token, status):\n    client, model = system\n    headers = {\"X-Demo-Token\": token} if token else {}\n    response = client.post(\"/triage\", json={\"ticket_id\": ticket_id}, headers=headers)\n    assert response.status_code == status\n    model.propose.assert_not_called()\n'''\n\nclass Summary:\n    def __init__(self):\n        self.collected = 0\n        self.passed = 0\n\n    def pytest_collection_finish(self, session):\n        self.collected = len(session.items)\n\n    def pytest_runtest_logreport(self, report):\n        if report.when == \"call\" and report.passed:\n            self.passed += 1\n\nsummary = Summary()\n\nwith TemporaryDirectory() as folder:\n    path = Path(folder) / \"test_09_capstone.py\"\n    path.write_text(test_source, encoding=\"utf-8\")\n    result = pytest.main([str(path), \"-q\", \"-p\", \"no:cacheprovider\",\n                          \"-p\", \"pytest_asyncio.plugin\", \"--disable-warnings\",\n                          \"--rootdir\", folder, \"--confcutdir\", folder], plugins=[summary])\n    if result != pytest.ExitCode.OK:\n        raise SystemExit(int(result))\nif summary.passed != summary.collected or summary.collected == 0:\n    raise SystemExit(\"Not all collected tests passed\")\nprint(f\"pytest passed: {summary.passed}\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Combine the previous API integration lessons with a layered test strategy. A FastAPI endpoint checks synthetic identity and strict input, maps CRM data through an HTTPX adapter, validates an AI proposal and applies deterministic review policy. The test fixture injects a controlled upstream and model.",
+        "Tests assert observable outcomes and that the AI is never invoked for denied, invalid, missing or corrupt upstream records. Test a happy path, invalid and high-risk proposals, model timeout, upstream failure, identity mismatch and cross-tenant denial. Production identity and real service contract testing remain separate."
+      ],
+      "why": "This is the kind of practical portfolio evidence a senior FDE interviewer needs: robust failure behavior, correct boundaries, reliable offline tests and a comprehensive release gate rather than a happy-path demo.",
+      "diagram": [
+        "Create fresh app and fake identity/CRM/model",
+        "Send validated request with test token",
+        "Assert canonical ID and tenant boundary",
+        "Validate AI proposal and deterministic review",
+        "Check responses and model invocation policy"
+      ],
+      "comparison": {
+        "title": "Important distinctions",
+        "headers": [
+          "Scenario",
+          "HTTP",
+          "Decision / AI"
+        ],
+        "rows": [
+          [
+            "Valid low",
+            "200",
+            "suggested / low"
+          ],
+          [
+            "High, invalid, extra field, timeout",
+            "200",
+            "review_required / null"
+          ],
+          [
+            "Unknown or cross-tenant ticket",
+            "404",
+            "model not called"
+          ],
+          [
+            "CRM 503 or ID mismatch",
+            "502",
+            "model not called"
+          ],
+          [
+            "Invalid ID type/range",
+            "422",
+            "model not called"
+          ],
+          [
+            "Missing identity",
+            "401",
+            "model not called"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Layered tests",
+          "text": "The capstone includes real ASGI routing, HTTPX mapping, Pydantic validation and application policy. Fakes operate at the external boundary. Unit tests cover calculations and evaluations separately."
+        },
+        {
+          "title": "Customer data and permissions",
+          "text": "Synthetic demo-a/demo-b identities let us exercise access outcomes without real credentials. The mock CRM scopes records and adapter verifies tenant/ID. In production authenticate trustworthy claims, enforce authorization, and avoid leaking record existence."
+        },
+        {
+          "title": "Failure contracts",
+          "text": "Expected upstream 404 maps to safe 404; 503 and malformed identity map to 502. Unsupported or high-priority model proposals and synthetic timeout go to review. No production writes are performed."
+        },
+        {
+          "title": "Test the side-effect boundary",
+          "text": "assert_not_called checks AI isn't invoked for rejected requests. It is important to test what must NOT happen, not only the response code. For write workflows add idempotency, database and external-effect tests; real model quality needs independent evaluation."
+        },
+        {
+          "title": "Release plan",
+          "text": "Run the entire 9-file suite, the academy's unittest suite, TypeScript build and browser regression. Review security and real provider contracts separately before customer deployment."
+        },
+        {
+          "title": "Real pytest source file and terminal command",
+          "text": "Save the following as test_09_capstone.py or use the existing labs/pytest_masterclass/test_09_capstone.py. From the repository root use .venv/bin/python -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass/test_09_capstone.py (set PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 to avoid unrelated plugins). The runnable example below executes this exact file in a temporary directory and verifies the exit code. Output timing varies; the final stable line is shown.",
+          "files": [
+            {
+              "name": "test_09_capstone.py",
+              "code": "from typing import Literal\nfrom unittest.mock import Mock\nimport httpx\nimport pytest\nfrom fastapi import FastAPI, Header, HTTPException\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel, ConfigDict, Field, ValidationError\n\n\nclass Ticket(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n    id: int\n    title: str\n\n\nclass Proposal(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    priority: Literal[\"low\", \"high\"]\n\n\nclass TriageInput(BaseModel):\n    ticket_id: int = Field(gt=0, strict=True)\n\n\nclass CRMAdapter:\n    def __init__(self, client):\n        self.client = client\n\n    def fetch(self, tenant, ticket_id):\n        response = self.client.get(f\"/cases/{ticket_id}\", params={\"tenant\": tenant})\n        response.raise_for_status()\n        raw = response.json()\n        ticket = Ticket.model_validate({\"id\": raw[\"case_id\"], \"title\": raw[\"subject\"]})\n        if ticket.id != ticket_id or raw[\"tenant\"] != tenant:\n            raise ValueError(\"resource identity mismatch\")\n        return ticket\n\n\ndef create_app(source, model):\n    app = FastAPI()\n\n    @app.post(\"/triage\")\n    def triage(data: TriageInput, x_demo_token: str | None = Header(None)):\n        # Synthetic fixture identity, NOT production authentication.\n        tenant = {\"demo-a\": \"a\", \"demo-b\": \"b\"}.get(x_demo_token)\n        if tenant is None:\n            raise HTTPException(401, \"Authentication required\")\n        try:\n            ticket = source.fetch(tenant, data.ticket_id)\n        except httpx.HTTPStatusError as error:\n            if error.response.status_code == 404:\n                raise HTTPException(404, \"Ticket not found\")\n            raise HTTPException(502, \"CRM unavailable\")\n        except (httpx.RequestError, ValueError, KeyError, TypeError):\n            raise HTTPException(502, \"Invalid CRM response\")\n        decision = {\"status\": \"review_required\", \"priority\": None}\n        try:\n            proposal = Proposal.model_validate(model.propose(ticket))\n        except (TimeoutError, ValidationError):\n            return decision\n        if proposal.priority == \"low\":\n            return {\"status\": \"suggested\", \"priority\": \"low\"}\n        return decision\n\n    return app\n\n\n@pytest.fixture\ndef system():\n    def upstream(request):\n        tenant = request.url.params[\"tenant\"]\n        ticket_id = int(request.url.path.rsplit(\"/\", 1)[-1])\n        if ticket_id == 500:\n            return httpx.Response(503)\n        if ticket_id == 999 or tenant != \"a\":\n            return httpx.Response(404)\n        if ticket_id == 777:\n            return httpx.Response(200, json={\n                \"case_id\": 999, \"subject\": \"Wrong ticket\", \"tenant\": tenant})\n        return httpx.Response(200, json={\n            \"case_id\": ticket_id, \"subject\": \"Profile update\", \"tenant\": tenant})\n\n    model = Mock()\n    model.propose.return_value = {\"priority\": \"low\"}\n    with httpx.Client(base_url=\"https://crm.example.test\",\n                      transport=httpx.MockTransport(upstream), timeout=2.0) as http:\n        with TestClient(create_app(CRMAdapter(http), model)) as client:\n            yield client, model\n\n\ndef test_safe_suggestion(system):\n    client, model = system\n    response = client.post(\"/triage\", json={\"ticket_id\": 101},\n                           headers={\"X-Demo-Token\": \"demo-a\"})\n    assert response.status_code == 200\n    assert response.json() == {\"status\": \"suggested\", \"priority\": \"low\"}\n    model.propose.assert_called_once_with(Ticket(id=101, title=\"Profile update\"))\n\n\n@pytest.mark.parametrize(\"proposal\", [\n    {\"priority\": \"high\"}, {\"priority\": \"unknown\"}, {\"priority\": \"low\", \"extra\": True}\n])\ndef test_review_required(system, proposal):\n    client, model = system\n    model.propose.return_value = proposal\n    response = client.post(\"/triage\", json={\"ticket_id\": 101},\n                           headers={\"X-Demo-Token\": \"demo-a\"})\n    assert response.status_code == 200\n    assert response.json() == {\"status\": \"review_required\", \"priority\": None}\n\n\ndef test_model_timeout(system):\n    client, model = system\n    model.propose.side_effect = TimeoutError(\"synthetic timeout\")\n    response = client.post(\"/triage\", json={\"ticket_id\": 101},\n                           headers={\"X-Demo-Token\": \"demo-a\"})\n    assert response.status_code == 200\n    assert response.json() == {\"status\": \"review_required\", \"priority\": None}\n\n\n@pytest.mark.parametrize(\"ticket_id,token,status\", [\n    (999, \"demo-a\", 404), (500, \"demo-a\", 502), (777, \"demo-a\", 502),\n    (101, \"demo-b\", 404), (0, \"demo-a\", 422),\n    (\"101\", \"demo-a\", 422), (101, None, 401)\n])\ndef test_rejected_before_model(system, ticket_id, token, status):\n    client, model = system\n    headers = {\"X-Demo-Token\": token} if token else {}\n    response = client.post(\"/triage\", json={\"ticket_id\": ticket_id}, headers=headers)\n    assert response.status_code == status\n    model.propose.assert_not_called()\n"
+            }
+          ],
+          "output": "12 tests passed; final playground line: pytest passed: 12"
+        }
+      ],
+      "interviews": [
+        [
+          "Why test an integration boundary?",
+          "Check routing, real mapping/validation and policy together while substituting external services."
+        ],
+        [
+          "What if a CRM returns wrong ID or tenant?",
+          "Reject before AI/business action; safe upstream error."
+        ],
+        [
+          "Why assert model not called?",
+          "Prevent unnecessary calls or unauthorized disclosure after a rejected request."
+        ],
+        [
+          "How test invalid AI proposals?",
+          "Inject deterministic outputs that fail schema and verify review policy."
+        ],
+        [
+          "Does synthetic token testing prove production auth?",
+          "No; add genuine authentication and tenant authorization verification."
+        ],
+        [
+          "What remains before deployment?",
+          "Controlled provider contract tests, real auth, audit, quotas, deadlines and representative AI quality evaluation."
+        ]
+      ],
+      "assignment": [
+        "Run all twelve real capstone tests.",
+        "Explain each allowed/rejected response and why AI should not run for rejected requests.",
+        "Extend with a same-ID wrong-tenant response and ensure 502 plus no AI call.",
+        "Write a customer deployment test plan including business KPIs, security and independent model evaluation."
+      ],
+      "assignment_answer": "12 tests pass: safe low suggestion, three review proposals, model timeout review, seven rejected requests with no AI call. No real provider or actual business writes.",
+      "quiz": [
+        [
+          "Where should external CRM field mapping be tested?",
+          [
+            "Customer password",
+            "Only React visual test",
+            "CRM adapter boundary",
+            "Unrelated database table"
+          ],
+          2,
+          "The adapter is responsible for mapping and validation."
+        ],
+        [
+          "Which assertion proves a rejected ticket did not invoke AI?",
+          [
+            "print(model)",
+            "model.propose.assert_not_called()",
+            "call_count > 0",
+            "status code only"
+          ],
+          1,
+          "The mock verifies no call occurred."
+        ],
+        [
+          "What response does the toy policy return for invalid priority?",
+          [
+            "200 review_required with no priority",
+            "200 suggested high",
+            "404 always",
+            "201 created"
+          ],
+          0,
+          "Invalid proposals require review."
+        ],
+        [
+          "Wrong upstream ticket ID should result in what in this capstone?",
+          [
+            "Ignore mismatch",
+            "201",
+            "502 and no model invocation",
+            "200 suggested"
+          ],
+          2,
+          "A corrupt upstream identity must not cross the boundary."
+        ],
+        [
+          "What is still required before real deployment?",
+          [
+            "Only fake tests",
+            "Only matching screenshots",
+            "No monitoring",
+            "Real auth, provider and quality evaluation tests"
+          ],
+          3,
+          "Synthetic fixtures demonstrate behavior but do not establish deployment readiness."
+        ]
+      ],
+      "lab": "pt-9",
+      "expected_code_output": "pytest passed: 12"
+    }
+  }
+}

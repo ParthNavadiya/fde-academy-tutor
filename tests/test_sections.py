@@ -14,11 +14,11 @@ class SectionsTest(unittest.TestCase):
     def post(self,path,body): return self.client.post('/api/'+path,json=body)
     def test_curriculum(self):
         self.assertEqual(len(COURSE['days']),30)
-        self.assertEqual(len(SECTIONS),677)
+        self.assertEqual(len(SECTIONS),685)
         self.assertTrue(all(s['check'][0] and s['check'][1] and s['tasks'] for s in SECTIONS.values()))
         self.assertTrue(all(len(s['detail']['diagram'])>=3 and len(s['detail']['walkthrough'])>=3 and s['detail']['mistake'] and s['detail']['practice_check'] for s in SECTIONS.values()))
-        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),677)
-        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),123)
+        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),685)
+        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),131)
         for day in COURSE['days'][1:]:
             self.assertEqual(len(day['modules']),5)
             for module in day['modules']:
@@ -501,6 +501,64 @@ with TestClient(app) as client:
         self.assertNotIn(new,state["completed"])
         self.assertEqual(state["notes"][old],"Existing integration notes")
         self.assertEqual(state["lesson_work"][new],"Provider failure requires review or safe error")
+        self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
+        self.assertEqual(state["cursor"],new)
+
+    def test_pytest_unit_all_nine(self):
+        import ast
+        expected = [f"1/5.15.{n}" for n in range(1, 10)]
+        counts = [2, 7, 3, 4, 6, 3, 5, 6, 12]
+        sections = COURSE["days"][0]["modules"][4]["sections"]
+        self.assertEqual([s["id"] for s in sections if s.get("unit") == "Unit testing with pytest"], expected)
+        i = next(i for i,s in enumerate(sections) if s["id"] == expected[0])
+        self.assertEqual(sections[i-1]["id"], "1/5.14.9")
+        self.assertEqual(sections[i+9]["id"], "1/5.16.1")
+        labs = set()
+        for sid,count in zip(expected,counts):
+            with self.subTest(sid=sid):
+                content = self.client.get("/api/section-lesson/"+sid).json()
+                self.assertEqual(content["quiz_source"], "authored")
+                self.assertEqual(len(content["quiz"]), 5)
+                self.assertGreaterEqual(len(content["blocks"]), 5)
+                self.assertGreaterEqual(len(content["interviews"]), 5)
+                self.assertGreaterEqual(len(content["assignment"]), 4)
+                self.assertTrue(content["lab"].startswith("pt-"))
+                labs.add(content["lab"])
+                self.assertEqual(content["expected_code_output"], f"pytest passed: {count}")
+                file = content["blocks"][-1]["files"][0]
+                self.assertEqual(file["code"], (Path(__file__).resolve().parents[1] / "labs" / "pytest_masterclass" / file["name"]).read_text())
+                # Ensure the actual trusted playground runs the same test source.
+                source = SECTIONS[sid]["code"]
+                tree = ast.parse(source)
+                embedded = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="test_source" for t in node.targets))
+                self.assertEqual(embedded, file["code"])
+                run = self.post("run", {"language":"python","code":source,"trusted":True})
+                self.assertEqual(run.status_code,200)
+                self.assertTrue(run.json()["ok"],run.json())
+                self.assertTrue(run.json()["output"].strip().endswith(f"pytest passed: {count}"),run.json())
+        self.assertEqual(len(labs), 9)
+        self.assertEqual(sum(counts),48)
+        # A broken assertion must propagate actual pytest failure, not print success.
+        bad = SECTIONS[expected[0]]["code"].replace("assert actual == 7500","assert actual == 7400")
+        run = self.post("run", {"language":"python","code":bad,"trusted":True}).json()
+        self.assertFalse(run["ok"])
+        self.assertIn("1 failed",run["output"])
+        self.assertNotIn("pytest passed: 2",run["output"])
+
+    def test_pytest_unit_preserves_progress(self):
+        self.post("availability", {"hours":4})
+        original,new = "1/5.15.1","1/5.15.9"
+        self.post("section", {"id":original,"action":"complete"})
+        self.post("section", {"id":original,"action":"note","text":"Prior unit testing notes"})
+        self.post("section", {"id":new,"action":"open"})
+        self.post("section", {"id":new,"action":"practice","text":"Test that rejected ticket never calls AI"})
+        response = self.post("section-quiz", {"id":"lesson:"+new,"answers":[q[2] for q in TEACHING[new]["quiz"]]})
+        self.assertEqual(response.json(),{"score":5,"total":5})
+        state = TestClient(create_app(self.db)).get("/api/section-state").json()
+        self.assertIn(original,state["completed"])
+        self.assertNotIn(new,state["completed"])
+        self.assertEqual(state["notes"][original],"Prior unit testing notes")
+        self.assertEqual(state["lesson_work"][new],"Test that rejected ticket never calls AI")
         self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
         self.assertEqual(state["cursor"],new)
 

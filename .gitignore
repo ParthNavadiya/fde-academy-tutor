@@ -12,3 +12,7 @@ private-*.json
 *private-learning-history.json
 
 frontend/node_modules
+
+.pytest_cache/
+.coverage
+htmlcov/
