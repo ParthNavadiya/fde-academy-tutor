@@ -422,10 +422,58 @@ async function exceptionFlowChecks(){
  await page.getByRole('heading',{name:'Custom errors, logs and validation',exact:true}).waitFor();
 }
 
+async function validationLoggingChecks(){
+ await page.getByRole('button',{name:'Read all 3 lessons',exact:true}).click();
+ await page.getByRole('heading',{name:'Structured logging and debugging context',exact:true}).waitFor();
+ assert.equal(await page.locator('.section-reader').count(),3);
+ assert.equal(await page.locator('.assessment-block').count(),3);
+ const scope=n=>page.locator('[id="lesson-3-2.'+n+'"]');
+ const lab=n=>scope(n).locator('.file-lab');
+ const result=n=>lab(n).locator('.lesson-output pre').last();
+ await lab(1).getByLabel('Ticket scenario').selectOption('Missing title');
+ assert.match(await result(1).innerText(),/WARNING ticket.rejected/);
+ await lab(1).getByLabel('Ticket scenario').selectOption('120 characters');
+ assert.match(await result(1).innerText(),/INFO ticket.accepted/);
+ await lab(2).getByLabel('Invoice scenario').selectOption('Boolean quantity');
+ assert.match(await result(2).innerText(),/422 correct invoice fields/);
+ await lab(2).getByLabel('Invoice scenario').selectOption('Already sent');
+ assert.match(await result(2).innerText(),/409 invoice cannot be approved/);
+ await lab(3).getByLabel('Retrieval scenario').selectOption('No results');
+ assert.match(await result(3).innerText(),/no_results/);
+ await lab(3).getByLabel('Retrieval scenario').selectOption('Invalid query');
+ assert.match(await result(3).innerText(),/Provider calls: 0/);
+ await lab(3).getByLabel('Retrieval scenario').selectOption('Timeout');
+ assert.match(await result(3).innerText(),/dependency_unavailable/);
+ await lab(3).getByLabel('Retrieval scenario').selectOption('Unexpected bug');
+ assert.match(await result(3).innerText(),/Unexpected error propagated/);
+ const lesson=await page.request.get(base+'/api/section-lesson/3/2.3').then(r=>r.json());
+ for(const [i,q] of lesson.quiz.entries()) await scope(3).locator('.lesson-question').nth(i).locator('input[type=radio]').nth(q[2]).check();
+ await scope(3).getByRole('button',{name:'Submit assessment'}).click();
+ await scope(3).locator('.lesson-score').getByText('100/100',{exact:true}).waitFor();
+ await scope(3).getByLabel('Your code, explanation or evidence').fill('Use controlled fields and correlation IDs.');
+ await scope(3).getByRole('button',{name:'Save assignment'}).click();
+ await scope(3).getByText('Assignment saved locally.').waitFor();
+ await page.getByRole('button',{name:'2.3 Structured logging and debugging context',exact:true}).click();
+ await page.locator('.section-item.selected').getByText('2.3 Structured logging and debugging context',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Single lesson',exact:true}).click();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'Async, concurrency and parallelism',exact:true}).waitFor();
+}
+
 try{
  await page.goto(base);
  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
- if(process.env.FDE_BROWSER_MODULE==='3.1'){
+ if(process.env.FDE_BROWSER_MODULE==='3.2'){
+  assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
+  assert.equal((await page.request.post(base+'/api/section',{data:{id:'3/2.1',action:'open'}})).status(),200);
+  await page.reload();
+  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
+  await page.getByRole('button',{name:'Masterclass tutor',exact:true}).click();
+  await page.getByRole('heading',{name:'Custom errors, logs and validation',exact:true}).waitFor();
+  await validationLoggingChecks();
+  assert.deepEqual(errors,[]);
+  console.log('PASS browser: focused Day 3 Module 2, three lessons, simulations, assessment, assignment and Module 3 navigation.');
+ }else if(process.env.FDE_BROWSER_MODULE==='3.1'){
   assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
   assert.equal((await page.request.post(base+'/api/section',{data:{id:'3/1.1',action:'open'}})).status(),200);
   await page.reload();
@@ -939,6 +987,7 @@ try{
  await dataContractChecks();
  await cleanPipelineChecks();
  await exceptionFlowChecks();
+ await validationLoggingChecks();
  await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
  assert.equal(await page.getByLabel('Course day').inputValue(),'1');

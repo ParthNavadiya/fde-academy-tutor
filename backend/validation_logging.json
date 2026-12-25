@@ -1,0 +1,605 @@
+{
+  "3/2.1": {
+    "section": {
+      "id": "3/2.1",
+      "number": "2.1",
+      "title": "Custom errors, logs and validation",
+      "status": "upcoming",
+      "concepts": [
+        "Custom exceptions give application failures stable meanings. Validation checks inputs before business work starts; logging records safe evidence of what happened.",
+        "Separate internal diagnoses from public responses: catch only the known domain exception, return a useful message, and do not log raw customer data or credentials."
+      ],
+      "example": "Title ' Replace pump ' validates to 'Replace pump'. A payload missing title yields WARNING ticket.rejected and a safe user message. Customer notes are not logged.",
+      "tasks": [
+        "Test a title with surrounding spaces and inspect the validated Ticket.",
+        "Try missing title, blank title, numeric title, and lengths 120 and 121.",
+        "Confirm raw customer notes and titles do not appear in log output.",
+        "Inject an unexpected RuntimeError into validation and verify it propagates rather than becoming a rejected ticket."
+      ],
+      "check": [
+        "Test a title with surrounding spaces and inspect the validated Ticket.",
+        "A valid title becomes a trimmed Ticket; invalid payloads raise InvalidTicketError with a fixed code. 120 stripped characters pass and 121 fail. Logs contain event, ID, status and code only. Unexpected bugs propagate."
+      ],
+      "interview": [
+        "Why define InvalidTicketError instead of relying on a string comparison?",
+        "Stable exception type and code support reliable handling independent of message wording."
+      ],
+      "detail": {
+        "diagram": [
+          "Receive ticket payload and server-assigned request ID",
+          "Validate dictionary and bounded nonblank title",
+          "Raise InvalidTicketError on known rule violation",
+          "Boundary emits accepted or rejected event with safe metadata",
+          "Return safe public message; unexpected exceptions propagate"
+        ],
+        "walkthrough": [
+          "InvalidTicketError subclasses ValueError and exposes a stable code invalid_ticket. Exception messages can describe the rule without including raw input.",
+          "validate_ticket checks the runtime object, title type and stripped length. Ticket is a frozen dataclass representing the validated title; no real ticket is persisted.",
+          "handle_ticket validates the synthetic application-generated ID separately, using ASCII digits. An invalid ID indicates a caller contract problem, not an invalid ticket.",
+          "Catch only InvalidTicketError. The accepted path emits INFO; rejected data emits WARNING. Use logging extra for request_id, status and error_code.",
+          "The logger has its own StreamHandler and formatter, so examples do not alter global logging. Only known fields and safe application-generated values are passed. A general-purpose formatter alone does not guarantee redaction."
+        ],
+        "mistake": "Do not log an entire payload, API key or customer note. Do not use except Exception to misclassify implementation bugs as invalid user data. Rejecting a ticket does not automatically make the log a durable audit record.",
+        "practice_check": "A valid title becomes a trimmed Ticket; invalid payloads raise InvalidTicketError with a fixed code. 120 stripped characters pass and 121 fail. Logs contain event, ID, status and code only. Unexpected bugs propagate."
+      },
+      "code": "import logging\nimport re\nimport sys\nfrom dataclasses import dataclass\n\n\nclass InvalidTicketError(ValueError):\n    code = \"invalid_ticket\"\n\n\n@dataclass(frozen=True)\nclass Ticket:\n    title: str\n\n\ndef validate_ticket(payload: object) -> Ticket:\n    if not isinstance(payload, dict):\n        raise InvalidTicketError(\"ticket must be an object\")\n    title = payload.get(\"title\")\n    if not isinstance(title, str) or not 1 <= len(title.strip()) <= 120:\n        raise InvalidTicketError(\"title must have 1 to 120 characters\")\n    return Ticket(title.strip())\n\n\ndef handle_ticket(payload: object, request_id: str, logger: logging.Logger) -> str:\n    # The ID is assigned by the application; this demo permits only safe synthetic IDs.\n    if not isinstance(request_id, str) or not re.fullmatch(r\"req-[0-9]{1,8}\", request_id):\n        raise ValueError(\"invalid application request ID\")\n    try:\n        validate_ticket(payload)\n    except InvalidTicketError as exc:\n        logger.warning(\"ticket.rejected\", extra={\n            \"request_id\": request_id, \"status\": \"rejected\", \"error_code\": exc.code\n        })\n        return \"Please provide a valid ticket title.\"\n    logger.info(\"ticket.accepted\", extra={\n        \"request_id\": request_id, \"status\": \"accepted\", \"error_code\": \"none\"\n    })\n    return \"Ticket validated.\"\n\n\ndef make_logger(stream):\n    logger = logging.Logger(\"ticket.demo\", level=logging.INFO)\n    handler = logging.StreamHandler(stream)\n    handler.setFormatter(logging.Formatter(\n        \"%(levelname)s %(message)s request_id=%(request_id)s \"\n        \"status=%(status)s error_code=%(error_code)s\"\n    ))\n    logger.addHandler(handler)\n    return logger\n\n\nif __name__ == \"__main__\":\n    logger = make_logger(sys.stdout)\n    print(handle_ticket({\"title\": \" Replace pump \"}, \"req-1\", logger))\n    print(handle_ticket({\"notes\": \"private customer details\"}, \"req-2\", logger))\n"
+    },
+    "teaching": {
+      "intro": [
+        "Custom exceptions give application failures stable meanings. Validation checks inputs before business work starts; logging records safe evidence of what happened.",
+        "Separate internal diagnoses from public responses: catch only the known domain exception, return a useful message, and do not log raw customer data or credentials."
+      ],
+      "why": "Your service-ticket project is a familiar FDE scenario: a customer creates a ticket from a form or AI-extracted payload. Invalid title data must be rejected explicitly, without treating an unexpected programming bug as user error.",
+      "diagram": [
+        "Receive ticket payload and server-assigned request ID",
+        "Validate dictionary and bounded nonblank title",
+        "Raise InvalidTicketError on known rule violation",
+        "Boundary emits accepted or rejected event with safe metadata",
+        "Return safe public message; unexpected exceptions propagate"
+      ],
+      "comparison": {
+        "title": "Separate responsibilities",
+        "headers": [
+          "Layer",
+          "Responsibility",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Validation",
+            "Enforce input contract",
+            "Bounded nonblank title"
+          ],
+          [
+            "Domain error",
+            "Name known failure",
+            "InvalidTicketError"
+          ],
+          [
+            "Boundary",
+            "Public response",
+            "Please provide a valid ticket title"
+          ],
+          [
+            "Log",
+            "Safe workflow evidence",
+            "ticket.rejected + request_id"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Why custom errors?",
+          "text": "A stable domain error class separates expected business failures from implementation-specific errors. A caller can handle a class or code instead of parsing fragile message strings."
+        },
+        {
+          "title": "Validation first",
+          "text": "Dataclass type annotations do not enforce runtime validation. Construct the Ticket only after checking the input. The demo ignores unrelated keys; the next lesson demonstrates a strict unknown-field policy."
+        },
+        {
+          "title": "Request correlation",
+          "text": "A request ID ties events from one workflow together. Generate it on the trusted application side; syntax validation alone does not prove origin or uniqueness."
+        },
+        {
+          "title": "Python logging levels",
+          "text": "DEBUG is detailed diagnostics; INFO is ordinary events; WARNING is a recoverable or expected abnormal condition; ERROR is a failed operation; CRITICAL is a severe system condition. Choose consistent level conventions."
+        },
+        {
+          "title": "Safe messages and log minimization",
+          "text": "Return actionable public messages. Include only approved metadata; never assume logs are private by default. A stable code is easier to aggregate than free-form exception text."
+        }
+      ],
+      "interviews": [
+        [
+          "Why define InvalidTicketError instead of relying on a string comparison?",
+          "Stable exception type and code support reliable handling independent of message wording."
+        ],
+        [
+          "Do Python annotations validate title at runtime?",
+          "No. Use explicit checks or a runtime validation library."
+        ],
+        [
+          "Why is a server-generated request ID useful?",
+          "It correlates related events without recording the customer's document or identity in every log."
+        ],
+        [
+          "Should a validation handler catch every Exception?",
+          "No. Catch the specific known domain failure; unexpected defects belong at a higher error boundary."
+        ]
+      ],
+      "assignment": [
+        "Test a title with surrounding spaces and inspect the validated Ticket.",
+        "Try missing title, blank title, numeric title, and lengths 120 and 121.",
+        "Confirm raw customer notes and titles do not appear in log output.",
+        "Inject an unexpected RuntimeError into validation and verify it propagates rather than becoming a rejected ticket."
+      ],
+      "assignment_answer": "A valid title becomes a trimmed Ticket; invalid payloads raise InvalidTicketError with a fixed code. 120 stripped characters pass and 121 fail. Logs contain event, ID, status and code only. Unexpected bugs propagate.",
+      "quiz": [
+        [
+          "What is the main benefit of a custom InvalidTicketError?",
+          [
+            "It automatically stores tickets",
+            "It supplies a stable failure category",
+            "It makes all inputs valid",
+            "It creates a retry loop"
+          ],
+          1,
+          "The boundary can handle a known error class rather than parsing messages."
+        ],
+        [
+          "Which title is accepted under the 1–120 stripped-character rule?",
+          [
+            "'   '",
+            "None",
+            "' Replace pump '",
+            "123"
+          ],
+          2,
+          "The stripped string is nonblank and within the permitted length."
+        ],
+        [
+          "Which data is appropriate for the ticket log in this example?",
+          [
+            "Full notes and title",
+            "Credential and customer name",
+            "Entire raw payload",
+            "Stable event name and application request ID"
+          ],
+          3,
+          "Approved metadata supports correlation without including raw customer content."
+        ],
+        [
+          "What does the example do when validate_ticket raises an unrelated RuntimeError?",
+          [
+            "It propagates",
+            "It returns Ticket validated",
+            "It labels the ticket invalid",
+            "It retries immediately"
+          ],
+          0,
+          "The handler catches only InvalidTicketError."
+        ],
+        [
+          "Which logging level does this example use for an accepted ticket?",
+          [
+            "CRITICAL",
+            "INFO",
+            "ERROR",
+            "WARNING"
+          ],
+          1,
+          "Ordinary accepted-ticket events are logged at INFO."
+        ]
+      ],
+      "lab": "vl-1",
+      "expected_code_output": "INFO ticket.accepted request_id=req-1 status=accepted error_code=none\nTicket validated.\nWARNING ticket.rejected request_id=req-2 status=rejected error_code=invalid_ticket\nPlease provide a valid ticket title."
+    }
+  },
+  "3/2.2": {
+    "section": {
+      "id": "3/2.2",
+      "number": "2.2",
+      "title": "Domain exceptions and validation boundaries",
+      "status": "upcoming",
+      "concepts": [
+        "Validation boundaries convert untrusted data into checked application models before business operations. Schema validation and business state validation are related but different.",
+        "Use Pydantic v2 strict models for shape, field constraints and deterministic cross-field invariants. Use domain exceptions for valid requests that violate a workflow transition."
+      ],
+      "example": "Quantity 2 × unit price 500 cents = 1000 cents accepted when draft. Numeric string '2' or total 900 fails 422. Sent status passes schema but fails the workflow with 409.",
+      "tasks": [
+        "Run valid draft, numeric-string quantity, mismatched total, sent and approved inputs.",
+        "Try True, quantity 0, extra fields and unknown status; explain strict validation.",
+        "Inspect the chained ValidationError from validate_invoice without printing input values.",
+        "Design a real approval operation with authenticated identity, server-loaded state and atomic conditional update."
+      ],
+      "check": [
+        "Run valid draft, numeric-string quantity, mismatched total, sent and approved inputs.",
+        "Draft with matching integer cents produces 200 approved proposal. Invalid shape/type/total returns 422; approved/sent statuses produce 409. Strict validation rejects bool and numeric strings for integers. Production must load authorized state and prevent concurrent duplicate transitions."
+      ],
+      "interview": [
+        "What differs between schema validation and domain validation?",
+        "Schema validation checks shape, types and local invariants; domain validation applies business rules such as allowed state transitions."
+      ],
+      "detail": {
+        "diagram": [
+          "Incoming untrusted invoice dictionary",
+          "Pydantic strict field and unknown-key validation",
+          "Check total equals quantity times unit price in cents",
+          "Domain approves only a draft invoice",
+          "Boundary maps invalid input to 422 and state conflict to 409; success proposes approved"
+        ],
+        "walkthrough": [
+          "InvoiceInput requires a bounded INV-ID, strict integers, allowed status and no extra fields. Frozen configuration prevents ordinary field assignment after validation; do not use model_construct or unvalidated model_copy updates for untrusted inputs.",
+          "Use integer minor currency units, not float arithmetic. A model-level validator checks total_cents == quantity * unit_price_cents.",
+          "validate_invoice accepts dictionaries and converts Pydantic ValidationError to InvalidInvoice using raise from. Do not expose errors() with raw input values or the raw exception string.",
+          "approve enforces the business state: only draft is eligible. Approved or sent invoices raise ApprovalConflict even if their fields are valid.",
+          "boundary maps illustrative 422/409/200 outcomes. Returned ApprovalDecision is a proposed transition only, not payment, persistent update, authorization or concurrency control."
+        ],
+        "mistake": "Do not confuse valid shape with business permission. Never rely on TypeScript/Python annotations or LLM output alone for financial decisions. Pydantic errors may contain input values; avoid returning raw diagnostics.",
+        "practice_check": "Draft with matching integer cents produces 200 approved proposal. Invalid shape/type/total returns 422; approved/sent statuses produce 409. Strict validation rejects bool and numeric strings for integers. Production must load authorized state and prevent concurrent duplicate transitions."
+      },
+      "code": "from dataclasses import dataclass\nfrom typing import Literal\n\nfrom pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator\n\n\nclass InvalidInvoice(ValueError):\n    pass\n\n\nclass ApprovalConflict(RuntimeError):\n    pass\n\n\nclass InvoiceInput(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\", frozen=True)\n    invoice_id: str = Field(pattern=r\"^INV-[0-9]{1,8}$\")\n    quantity: int = Field(ge=1, le=1000)\n    unit_price_cents: int = Field(ge=1, le=1000000)\n    total_cents: int = Field(ge=1, le=1000000000)\n    status: Literal[\"draft\", \"approved\", \"sent\"]\n\n    @model_validator(mode=\"after\")\n    def correct_total(self):\n        if self.total_cents != self.quantity * self.unit_price_cents:\n            raise ValueError(\"invoice total does not match line items\")\n        return self\n\n\n@dataclass(frozen=True)\nclass ApprovalDecision:\n    invoice_id: str\n    next_status: str\n\n\ndef validate_invoice(raw: object) -> InvoiceInput:\n    if not isinstance(raw, dict):\n        raise InvalidInvoice(\"invoice must be an object\")\n    try:\n        return InvoiceInput.model_validate(raw)\n    except ValidationError as exc:\n        raise InvalidInvoice(\"invoice validation failed\") from exc\n\n\ndef approve(invoice: InvoiceInput) -> ApprovalDecision:\n    # This is a proposed state transition, not a payment or database mutation.\n    if invoice.status != \"draft\":\n        raise ApprovalConflict(\"only draft invoices may be approved\")\n    return ApprovalDecision(invoice.invoice_id, \"approved\")\n\n\ndef boundary(raw: object) -> tuple[int, str]:\n    try:\n        invoice = validate_invoice(raw)\n        decision = approve(invoice)\n    except InvalidInvoice:\n        return 422, \"correct invoice fields\"\n    except ApprovalConflict:\n        return 409, \"invoice cannot be approved in its current state\"\n    return 200, decision.next_status\n\n\nif __name__ == \"__main__\":\n    valid = {\n        \"invoice_id\": \"INV-1\", \"quantity\": 2, \"unit_price_cents\": 500,\n        \"total_cents\": 1000, \"status\": \"draft\"\n    }\n    for raw in [valid, {**valid, \"quantity\": \"2\"},\n                {**valid, \"total_cents\": 900}, {**valid, \"status\": \"sent\"}]:\n        print(*boundary(raw))\n    try:\n        validate_invoice({**valid, \"quantity\": True})\n    except InvalidInvoice as exc:\n        print(\"cause:\", type(exc.__cause__).__name__)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Validation boundaries convert untrusted data into checked application models before business operations. Schema validation and business state validation are related but different.",
+        "Use Pydantic v2 strict models for shape, field constraints and deterministic cross-field invariants. Use domain exceptions for valid requests that violate a workflow transition."
+      ],
+      "why": "An invoice can be syntactically well-formed yet have a wrong total or already be sent. An FDE must prevent invalid transitions and deterministic financial errors before optional AI assistance or side effects.",
+      "diagram": [
+        "Incoming untrusted invoice dictionary",
+        "Pydantic strict field and unknown-key validation",
+        "Check total equals quantity times unit price in cents",
+        "Domain approves only a draft invoice",
+        "Boundary maps invalid input to 422 and state conflict to 409; success proposes approved"
+      ],
+      "comparison": {
+        "title": "Input vs business vs security validation",
+        "headers": [
+          "Boundary",
+          "Question",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Shape/type",
+            "Does the data conform?",
+            "quantity is strict int"
+          ],
+          [
+            "Cross-field invariant",
+            "Are values consistent?",
+            "total == quantity × unit price"
+          ],
+          [
+            "Domain state",
+            "Is the transition allowed?",
+            "Only draft → approved"
+          ],
+          [
+            "Authorization",
+            "May the actor do it?",
+            "Check verified user permissions"
+          ],
+          [
+            "Persistence",
+            "Can the transition commit safely?",
+            "Atomic compare-and-update"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Pydantic strict mode",
+          "text": "ConfigDict(strict=True, extra='forbid', frozen=True) rejects unexpected properties and avoids integer coercion in this model's dictionary input path. Strict JSON handling for some other types differs; always test your actual boundary."
+        },
+        {
+          "title": "Field constraints",
+          "text": "Field sets numeric ranges and an invoice ID pattern. A Literal restricts the allowed status strings. These illustrative bounds are customer policy choices."
+        },
+        {
+          "title": "Cross-field validation",
+          "text": "The model validator executes after field validation and enforces an arithmetic relationship using integer cents. Money arithmetic is deterministic, not an LLM task."
+        },
+        {
+          "title": "Chained domain errors",
+          "text": "InvalidInvoice abstracts the Pydantic library while preserving a ValidationError cause. A business conflict is its own class, not an invalid JSON error."
+        },
+        {
+          "title": "State and authorization",
+          "text": "The sample does not trust or persist actual customer state. In production, retrieve authoritative state within the user's permitted scope, validate the transition and commit atomically."
+        }
+      ],
+      "interviews": [
+        [
+          "What differs between schema validation and domain validation?",
+          "Schema validation checks shape, types and local invariants; domain validation applies business rules such as allowed state transitions."
+        ],
+        [
+          "Why use strict mode for integer money fields?",
+          "Reject unintended coercion, including numeric strings and bool, and use exact integer arithmetic for the chosen currency unit."
+        ],
+        [
+          "Why return a different category for an already sent invoice?",
+          "The input is valid but the requested state transition is not allowed; it is a business conflict."
+        ],
+        [
+          "Does a valid Pydantic model prove the caller may approve the invoice?",
+          "No. Authorization, authoritative state and transactional controls are separate."
+        ]
+      ],
+      "assignment": [
+        "Run valid draft, numeric-string quantity, mismatched total, sent and approved inputs.",
+        "Try True, quantity 0, extra fields and unknown status; explain strict validation.",
+        "Inspect the chained ValidationError from validate_invoice without printing input values.",
+        "Design a real approval operation with authenticated identity, server-loaded state and atomic conditional update."
+      ],
+      "assignment_answer": "Draft with matching integer cents produces 200 approved proposal. Invalid shape/type/total returns 422; approved/sent statuses produce 409. Strict validation rejects bool and numeric strings for integers. Production must load authorized state and prevent concurrent duplicate transitions.",
+      "quiz": [
+        [
+          "What is the correct total for quantity 3 and unit price 250 cents?",
+          [
+            "250 cents",
+            "500 cents",
+            "750 cents",
+            "1000 cents"
+          ],
+          2,
+          "Deterministic multiplication yields 3 × 250 = 750."
+        ],
+        [
+          "What does strict integer validation do with quantity='2' in this dictionary input?",
+          [
+            "Returns integer 2 automatically",
+            "Rejects it",
+            "Accepts it as a string quantity",
+            "Changes it to zero"
+          ],
+          1,
+          "The strict model requires an actual integer instead of coercing numeric strings."
+        ],
+        [
+          "Which example represents a business-state conflict rather than a field validation failure?",
+          [
+            "A sent invoice with valid matching totals",
+            "A quantity of zero",
+            "An unknown status value",
+            "A missing total"
+          ],
+          0,
+          "Sent is a permitted status but sent → approved is not an allowed transition."
+        ],
+        [
+          "Which setting rejects unexpected dictionary fields?",
+          [
+            "frozen=True",
+            "strict=True",
+            "Field(ge=1)",
+            "extra='forbid'"
+          ],
+          3,
+          "The extra policy forbids undeclared fields."
+        ],
+        [
+          "Why avoid exposing raw Pydantic exception strings to customers?",
+          [
+            "They always remove private values",
+            "They may include submitted sensitive input",
+            "They automatically approve invoices",
+            "They cannot contain diagnostic details"
+          ],
+          1,
+          "Validation diagnostics may reproduce sensitive input; map to a safe message."
+        ]
+      ],
+      "lab": "vl-2",
+      "expected_code_output": "200 approved\n422 correct invoice fields\n422 correct invoice fields\n409 invoice cannot be approved in its current state\ncause: ValidationError"
+    }
+  },
+  "3/2.3": {
+    "section": {
+      "id": "3/2.3",
+      "number": "2.3",
+      "title": "Structured logging and debugging context",
+      "status": "upcoming",
+      "concepts": [
+        "Structured logging stores named fields rather than relying only on human-readable strings. Correlation IDs, outcome, error category, counts and duration support filtering and aggregation.",
+        "Use a monotonic clock for elapsed duration, known event names and a field/value allowlist. Log an unexpected error safely then re-raise it; do not record raw prompts, documents, secrets or exception content."
+      ],
+      "example": "Successful retrieval returns success/2 and INFO. Empty results return no_results/0 and INFO. Timeout returns failed with WARNING/dependency_unavailable. Invalid response returns ERROR/invalid_response. Unexpected TypeError emits ERROR/unexpected_error and propagates.",
+      "tasks": [
+        "Run each fake retriever mode and compare JSON event fields and returned outcomes.",
+        "Submit a blank query and verify no provider invocation; inspect error_code.",
+        "Add a clock returning times 5.0 and 5.25 and predict duration_ms.",
+        "Check logs for private customer query, document content and exception details; write assertions that these are absent."
+      ],
+      "check": [
+        "Run each fake retriever mode and compare JSON event fields and returned outcomes.",
+        "Each case logs one approved event, no raw sensitive content, 125 ms with the default demo clock (250 ms with 5.0→5.25). Empty result is INFO/no_results; timeout WARNING/dependency_unavailable; invalid response ERROR; unexpected bug logs generic ERROR then propagates. Blank query is rejected before provider call."
+      ],
+      "interview": [
+        "What fields help debug failed retrieval?",
+        "Known event, correlation ID, status, error code, duration and result count."
+      ],
+      "detail": {
+        "diagram": [
+          "Validate server-assigned correlation ID and start monotonic clock",
+          "Reject invalid query before retrieval; otherwise call injected retriever",
+          "Classify success, no results, known failure, or unexpected bug",
+          "Emit JSON event with safe code, count and elapsed milliseconds",
+          "Return explicit status/count or re-raise unexpected error"
+        ],
+        "walkthrough": [
+          "The fake retriever returns two synthetic documents, an empty list, a malformed response or a known/unexpected exception. The word and document contents are never included in logging fields.",
+          "A 32-character lowercase hexadecimal ID is checked before logging. In production generate a trusted ID, e.g. uuid4().hex, and propagate it through authorized systems. Validation of format is not a trust guarantee.",
+          "perf_counter measures elapsed time; dependency injection of a two-value fake clock makes expected duration 125 ms deterministic. Timing includes local validation and provider invocation for the measured attempt.",
+          "Each path emits one completion event using logging extra and JsonFormatter. Known dependency errors return failed with dependency_unavailable; valid empty results are no_results, not a provider failure.",
+          "Unexpected Exception is caught only to emit a generic ERROR event, then bare raise preserves it. Store detailed diagnostics separately if authorized. JSON serialization and allowlisted keys do not sanitize arbitrary field values; use controlled values."
+        ],
+        "mistake": "Do not log customer queries, documents, API keys, the raw exception message or an untrusted request ID. Do not count no-results as a provider outage. Do not claim log events alone establish factual quality, full observability, security or durable audit retention.",
+        "practice_check": "Each case logs one approved event, no raw sensitive content, 125 ms with the default demo clock (250 ms with 5.0→5.25). Empty result is INFO/no_results; timeout WARNING/dependency_unavailable; invalid response ERROR; unexpected bug logs generic ERROR then propagates. Blank query is rejected before provider call."
+      },
+      "code": "import json\nimport logging\nimport re\nimport sys\nfrom time import perf_counter\nfrom typing import Protocol\n\n\nclass Retriever(Protocol):\n    def search(self, query: str) -> list[str]: ...\n\n\nclass FakeRetriever:\n    def __init__(self, mode=\"ok\"):\n        self.mode = mode\n        self.calls = 0\n\n    def search(self, query: str) -> list[str]:\n        self.calls += 1\n        if self.mode == \"timeout\":\n            raise TimeoutError(\"private dependency details\")\n        if self.mode == \"connection\":\n            raise ConnectionError(\"private connection details\")\n        if self.mode == \"bug\":\n            raise TypeError(\"private implementation details\")\n        if self.mode == \"invalid\":\n            return [\" \"]\n        if self.mode == \"empty\":\n            return []\n        return [\"synthetic document A\", \"synthetic document B\"]\n\n\nclass JsonFormatter(logging.Formatter):\n    def format(self, record):\n        # All values are assembled by the workflow, not taken from customer text.\n        data = {\n            \"level\": record.levelname,\n            \"event\": record.event,\n            \"request_id\": record.request_id,\n            \"status\": record.status,\n            \"error_code\": record.error_code,\n            \"result_count\": record.result_count,\n            \"duration_ms\": record.duration_ms,\n        }\n        return json.dumps(data, separators=(\",\", \":\"))\n\n\ndef make_logger(stream):\n    logger = logging.Logger(\"retrieval.demo\", level=logging.INFO)\n    handler = logging.StreamHandler(stream)\n    handler.setFormatter(JsonFormatter())\n    logger.addHandler(handler)\n    return logger\n\n\ndef run_retrieval(\n    query: str, retriever: Retriever, request_id: str, logger: logging.Logger,\n    clock=perf_counter\n) -> tuple[str, int]:\n    # Use server-assigned correlation IDs; do not accept arbitrary text as IDs.\n    if not isinstance(request_id, str) or not re.fullmatch(r\"[0-9a-f]{32}\", request_id):\n        raise ValueError(\"invalid application request ID\")\n    started = clock()\n\n    def finish(level, status, code, count):\n        elapsed = round((clock() - started) * 1000)\n        logger.log(level, \"retrieval.completed\", extra={\n            \"event\": \"retrieval.completed\", \"request_id\": request_id,\n            \"status\": status, \"error_code\": code,\n            \"result_count\": count, \"duration_ms\": elapsed,\n        })\n        return status, count\n\n    if not isinstance(query, str) or not query.strip() or len(query) > 1000:\n        return finish(logging.WARNING, \"rejected\", \"invalid_query\", 0)\n    try:\n        docs = retriever.search(query)\n    except (TimeoutError, ConnectionError):\n        return finish(logging.WARNING, \"failed\", \"dependency_unavailable\", 0)\n    except Exception:\n        finish(logging.ERROR, \"failed\", \"unexpected_error\", 0)\n        raise\n    if not isinstance(docs, list) or any(\n        not isinstance(doc, str) or not doc.strip() for doc in docs\n    ):\n        return finish(logging.ERROR, \"failed\", \"invalid_response\", 0)\n    if not docs:\n        return finish(logging.INFO, \"no_results\", \"none\", 0)\n    return finish(logging.INFO, \"success\", \"none\", len(docs))\n\n\nif __name__ == \"__main__\":\n    logger = make_logger(sys.stdout)\n    for n, mode in enumerate([\"ok\", \"empty\", \"timeout\", \"invalid\", \"bug\"], 1):\n        times = iter([1.0, 1.125])\n        try:\n            status, count = run_retrieval(\n                \"private customer query\", FakeRetriever(mode),\n                f\"{n:032x}\", logger, times.__next__\n            )\n            print(\"outcome:\", status, count)\n        except TypeError:\n            print(\"unexpected error propagated\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Structured logging stores named fields rather than relying only on human-readable strings. Correlation IDs, outcome, error category, counts and duration support filtering and aggregation.",
+        "Use a monotonic clock for elapsed duration, known event names and a field/value allowlist. Log an unexpected error safely then re-raise it; do not record raw prompts, documents, secrets or exception content."
+      ],
+      "why": "In a RAG system the user may receive no documents, a dependency failure or an invalid provider response. These states require distinct debugging and metrics even when all result counts are zero.",
+      "diagram": [
+        "Validate server-assigned correlation ID and start monotonic clock",
+        "Reject invalid query before retrieval; otherwise call injected retriever",
+        "Classify success, no results, known failure, or unexpected bug",
+        "Emit JSON event with safe code, count and elapsed milliseconds",
+        "Return explicit status/count or re-raise unexpected error"
+      ],
+      "comparison": {
+        "title": "Useful structured fields",
+        "headers": [
+          "Field",
+          "Purpose",
+          "Example"
+        ],
+        "rows": [
+          [
+            "event",
+            "Identify workflow",
+            "retrieval.completed"
+          ],
+          [
+            "request_id",
+            "Correlate execution",
+            "server-assigned hex ID"
+          ],
+          [
+            "level/status",
+            "Distinguish outcome",
+            "WARNING / failed"
+          ],
+          [
+            "error_code",
+            "Aggregate known failures",
+            "dependency_unavailable"
+          ],
+          [
+            "result_count",
+            "Measure retrieval outcome",
+            "0 or 2"
+          ],
+          [
+            "duration_ms",
+            "Measure elapsed time",
+            "125"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Print vs logging",
+          "text": "print is useful in demonstrations. logging adds levels, handlers, formatting and integration with log transport. JSON logs support machine parsing but require a stable schema."
+        },
+        {
+          "title": "Correlation and ownership",
+          "text": "Generate correlation IDs at the trusted boundary; pass the same ID through services. Use ContextVar or tracing in later async lessons rather than a global mutable current ID."
+        },
+        {
+          "title": "Timing and counts",
+          "text": "Use perf_counter for elapsed time; wall-clock timestamps serve event ordering. Compute no-results rate, dependency error rate and p95 latency from appropriately defined events, separating invalid requests."
+        },
+        {
+          "title": "Safe diagnostics",
+          "text": "Allowlist field keys AND values. Do not pass exception strings or prompts to general logs; scrub and restrict detailed traces. Avoid elevated detail by default and apply retention/access controls."
+        },
+        {
+          "title": "Status semantics",
+          "text": "A zero result count may mean a legitimate empty retrieval, input rejection or failed retrieval. Explicit status and category prevent misleading monitoring. Structural validation does not measure RAG relevance."
+        }
+      ],
+      "interviews": [
+        [
+          "What fields help debug failed retrieval?",
+          "Known event, correlation ID, status, error code, duration and result count."
+        ],
+        [
+          "Why perf_counter instead of wall-clock difference?",
+          "It measures elapsed time using a monotonic performance clock, unaffected by wall-clock adjustments."
+        ],
+        [
+          "Is an empty retrieval result always a failure?",
+          "No. No matching documents may be a legitimate non-error result; track it separately."
+        ],
+        [
+          "Should an unexpected exception be swallowed after logging?",
+          "No. Log approved metadata and propagate it so an appropriate outer boundary handles the failure."
+        ]
+      ],
+      "assignment": [
+        "Run each fake retriever mode and compare JSON event fields and returned outcomes.",
+        "Submit a blank query and verify no provider invocation; inspect error_code.",
+        "Add a clock returning times 5.0 and 5.25 and predict duration_ms.",
+        "Check logs for private customer query, document content and exception details; write assertions that these are absent."
+      ],
+      "assignment_answer": "Each case logs one approved event, no raw sensitive content, 125 ms with the default demo clock (250 ms with 5.0→5.25). Empty result is INFO/no_results; timeout WARNING/dependency_unavailable; invalid response ERROR; unexpected bug logs generic ERROR then propagates. Blank query is rejected before provider call.",
+      "quiz": [
+        [
+          "Which field links related operations across a single request?",
+          [
+            "result_count",
+            "duration_ms",
+            "request_id",
+            "level"
+          ],
+          2,
+          "A shared correlation ID links events without embedding customer content."
+        ],
+        [
+          "If a monotonic clock reads 2.0 before processing and 2.25 after, what is elapsed time?",
+          [
+            "25 ms",
+            "250 ms",
+            "2,250 ms",
+            "0.25 ms"
+          ],
+          1,
+          "The difference is 0.25 seconds, or 250 milliseconds."
+        ],
+        [
+          "A retriever returns an empty list without an exception. What status does the example emit?",
+          [
+            "no_results",
+            "dependency_unavailable",
+            "invalid_response",
+            "unexpected_error"
+          ],
+          0,
+          "An empty list is a valid response, distinct from a dependency error."
+        ],
+        [
+          "Which field value is unsafe for the general workflow log?",
+          [
+            "retrieval.completed",
+            "dependency_unavailable",
+            "125",
+            "The customer's complete private query"
+          ],
+          3,
+          "Raw user content is unnecessary for the approved execution metadata."
+        ],
+        [
+          "After logging unexpected TypeError, what does run_retrieval do?",
+          [
+            "Returns a successful empty list",
+            "Re-raises the exception",
+            "Changes it to InvalidTicketError",
+            "Automatically retries forever"
+          ],
+          1,
+          "The generic logging handler records failure but preserves the unexpected exception."
+        ]
+      ],
+      "lab": "vl-3",
+      "expected_code_output": "{\"level\":\"INFO\",\"event\":\"retrieval.completed\",\"request_id\":\"00000000000000000000000000000001\",\"status\":\"success\",\"error_code\":\"none\",\"result_count\":2,\"duration_ms\":125}\noutcome: success 2\n{\"level\":\"INFO\",\"event\":\"retrieval.completed\",\"request_id\":\"00000000000000000000000000000002\",\"status\":\"no_results\",\"error_code\":\"none\",\"result_count\":0,\"duration_ms\":125}\noutcome: no_results 0\n{\"level\":\"WARNING\",\"event\":\"retrieval.completed\",\"request_id\":\"00000000000000000000000000000003\",\"status\":\"failed\",\"error_code\":\"dependency_unavailable\",\"result_count\":0,\"duration_ms\":125}\noutcome: failed 0\n{\"level\":\"ERROR\",\"event\":\"retrieval.completed\",\"request_id\":\"00000000000000000000000000000004\",\"status\":\"failed\",\"error_code\":\"invalid_response\",\"result_count\":0,\"duration_ms\":125}\noutcome: failed 0\n{\"level\":\"ERROR\",\"event\":\"retrieval.completed\",\"request_id\":\"00000000000000000000000000000005\",\"status\":\"failed\",\"error_code\":\"unexpected_error\",\"result_count\":0,\"duration_ms\":125}\nunexpected error propagated"
+    }
+  }
+}
