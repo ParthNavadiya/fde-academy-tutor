@@ -1,0 +1,8 @@
+{
+  "tenant": "a",
+  "invoice_id": "INV-101",
+  "currency": "INR",
+  "lines": [{"quantity": 3, "unit_paise": 2500}],
+  "declared_paise": 7500,
+  "note": "routine"
+}

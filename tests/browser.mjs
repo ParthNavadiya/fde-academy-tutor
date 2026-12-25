@@ -3,14 +3,87 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const require=createRequire(new URL('../frontend/package.json',import.meta.url));
 const {chromium}=require('playwright');
-const browser=await chromium.launch({headless:true, ...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
+const browser=await chromium.launch({headless:true, ...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-gpu','--disable-software-rasterizer']});
 const page=await browser.newPage({viewport:{width:1440,height:1000}});
 const base=process.env.TEST_BASE_URL||'http://127.0.0.1:8000';
 const errors=[];
 page.on('pageerror',e=>errors.push(e.message));
+async function finalPythonChecks(){
+ await page.getByRole('button',{name:'Read all 9 lessons',exact:true}).click();
+ await page.getByRole('heading',{name:'Illustrative customer KPI calculator',exact:true}).waitFor();
+ assert.equal(await page.locator('.section-reader').count(),9);
+ assert.equal(await page.locator('.assessment-block').count(),9);
+ const fpScope=n=>page.locator('[id="lesson-1-5.16.'+n+'"]');
+ const fpLab=n=>fpScope(n).locator('.file-lab');
+ const fpResult=n=>fpLab(n).locator('.lesson-output pre').last();
+ await fpLab(1).getByLabel('Customer requirement').selectOption('Authorize payment');
+ assert.match(await fpResult(1).innerText(),/not implemented/);
+ await fpLab(2).getByLabel('Input scenario').selectOption('Numeric string');
+ assert.match(await fpResult(2).innerText(),/ValidationError/);
+ await fpLab(3).getByLabel('Invoice facts').selectOption('Exact threshold');
+ assert.match(await fpResult(3).innerText(),/large_total/);
+ assert.match(await fpResult(3).innerText(),/skip AI/);
+ await fpLab(4).getByLabel('Adviser response').selectOption('Unsupported risk');
+ assert.match(await fpResult(4).innerText(),/invalid schema/);
+ await fpLab(5).getByRole('button',{name:'Submit invoice'}).click();
+ await fpLab(5).getByRole('button',{name:'Submit invoice'}).click();
+ assert.match(await fpResult(5).innerText(),/Replay/);
+ assert.match(await fpResult(5).innerText(),/Rows: 1/);
+ await fpLab(5).getByLabel('Invoice content').selectOption('Changed amount');
+ await fpLab(5).getByRole('button',{name:'Submit invoice'}).click();
+ assert.match(await fpResult(5).innerText(),/409 conflict/);
+ await fpLab(5).getByLabel('Tenant').selectOption('b');
+ await fpLab(5).getByRole('button',{name:'Submit invoice'}).click();
+ assert.match(await fpResult(5).innerText(),/Rows: 2/);
+ await fpLab(6).getByLabel('Workflow scenario').selectOption('Denied tenant');
+ assert.match(await fpResult(6).innerText(),/AI calls in this request: 0/);
+ await fpLab(6).getByLabel('Workflow scenario').selectOption('Timeout');
+ assert.match(await fpResult(6).innerText(),/review_required/);
+ assert.match(await fpResult(6).innerText(),/failed/);
+ await fpLab(7).getByLabel('API scenario').selectOption('GET authorized SSE');
+ assert.match(await fpResult(7).innerText(),/event: review/);
+ assert.match(await fpResult(7).innerText(),/event: done/);
+ await fpLab(7).getByLabel('API scenario').selectOption('POST changed key');
+ assert.match(await fpResult(7).innerText(),/409/);
+ await fpLab(8).getByLabel('Threshold implementation').selectOption('Buggy > threshold');
+ assert.match(await fpResult(8).innerText(),/FAIL/);
+ await fpLab(8).getByLabel('Threshold implementation').selectOption('Correct >= threshold');
+ assert.match(await fpResult(8).innerText(),/PASS/);
+ assert.match(await fpResult(9).innerText(),/75.0%/);
+ assert.match(await fpResult(9).innerText(),/180.0/);
+ assert.match(await fpResult(9).innerText(),/96.0/);
+ await fpLab(9).getByLabel('Invoices per day').fill('600');
+ assert.match(await fpResult(9).innerText(),/90.0/);
+ assert.match(await fpResult(9).innerText(),/48.0/);
+ const fpLesson=await page.request.get(base+'/api/section-lesson/1/5.16.9').then(r=>r.json());
+ for(const [i,q] of fpLesson.quiz.entries()) await fpScope(9).locator('.lesson-question').nth(i).locator('input[type=radio]').nth(q[2]).check();
+ await fpScope(9).getByRole('button',{name:'Submit assessment'}).click();
+ await fpScope(9).locator('.lesson-score').getByText('100/100',{exact:true}).waitFor();
+ await fpScope(9).getByLabel('Your code, explanation or evidence').fill('180 hours saved; 96 fewer errors; verified pilot needed.');
+ await fpScope(9).getByRole('button',{name:'Save assignment'}).click();
+ await fpScope(9).getByText('Assignment saved locally.').waitFor();
+ await page.locator('.lesson-unit-toolbar').scrollIntoViewIfNeeded();
+ await page.getByRole('button',{name:'5.16.9 Complete project demo, business KPIs and final Python teach-back',exact:true}).click();
+ await page.locator('.section-item.selected').getByText('5.16.9 Complete project demo, business KPIs and final Python teach-back',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Single lesson',exact:true}).click();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'Functions, scope and reusable contracts',exact:true}).waitFor();
+
+}
 try{
  await page.goto(base);
  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
+ if(process.env.FDE_BROWSER_MODULE==='5.16'){
+  assert.equal((await page.request.post(base+'/api/availability',{data:{hours:4}})).status(),200);
+  assert.equal((await page.request.post(base+'/api/section',{data:{id:'1/5.16.1',action:'open'}})).status(),200);
+  await page.reload();
+  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
+  await page.getByRole('button',{name:'Masterclass tutor',exact:true}).click();
+  await page.getByRole('heading',{name:'Final Python project and teach-back',exact:true}).waitFor();
+  await finalPythonChecks();
+  assert.deepEqual(errors,[]);
+  console.log('PASS browser: focused Module 5.16, all nine lessons, simulations, scored assessment, assignment and Day 2 navigation.');
+ }else{
  await page.screenshot({path:'/tmp/fde-dashboard.png',fullPage:true});
  await page.getByRole('button',{name:'Masterclass tutor',exact:true}).click();
  await page.getByRole('heading',{name:'Masterclass tutor'}).waitFor();
@@ -405,6 +478,8 @@ try{
 
 
 
+ await finalPythonChecks();
+
  await page.getByRole('button',{name:'Quizzes',exact:true}).click();
  const sections=await page.request.get(base+'/api/sections').then(r=>r.json());
  for(const [i,q] of sections.quizzes[0].questions.entries()) await page.locator(`input[name=q${i}]`).nth(q[2]).check();
@@ -496,5 +571,6 @@ try{
  await page.getByRole('button',{name:'30-day roadmap'}).click();
  await page.getByRole('heading',{name:'30-day roadmap'}).waitFor();
  assert.deepEqual(errors,[]);
- console.log('PASS browser: nine pytest lessons, nine API integration lessons, eight decorator/streaming lessons, eight async lessons, seven type-validation lessons, eight file-handling lessons, independent assessments, simulations, module reader, chat-style lesson, pricing simulator, scored assessment, saved assignment, detailed lessons, diagram, variable module depths, sequential Day 2/30 navigation, history import, KPI simulation, section completion, module quiz, approval, Python/JS/TS execution, quiz, completion, persistence, portfolio, light theme, mobile navigation.');
+ console.log('PASS browser: nine final Python project lessons, nine pytest lessons, nine API integration lessons, eight decorator/streaming lessons, eight async lessons, seven type-validation lessons, eight file-handling lessons, independent assessments, simulations, module reader, chat-style lesson, pricing simulator, scored assessment, saved assignment, detailed lessons, diagram, variable module depths, sequential Day 2/30 navigation, history import, KPI simulation, section completion, module quiz, approval, Python/JS/TS execution, quiz, completion, persistence, portfolio, light theme, mobile navigation.');
+ }
 }finally{await browser.close()}

@@ -208,13 +208,14 @@ def create_app(db_path=None):
             finally:c.close()
         if not body.trusted: raise HTTPException(400,"Confirm that you trust the Python code. It runs on your computer, not in a security sandbox.")
         # Local trusted code only: environment minimized, timeout, output file limits; not a sandbox.
+        # Pytest/FastAPI imports can take longer on low-memory machines; retain 5 seconds of CPU.
         wrapper="import resource,sys; resource.setrlimit(resource.RLIMIT_CPU,(5,5)); resource.setrlimit(resource.RLIMIT_FSIZE,(65536,65536)); exec(compile(sys.argv[1], '<playground>', 'exec'))"
         try:
             with tempfile.TemporaryDirectory(prefix="fde-code-") as tmp, tempfile.TemporaryFile() as out:
-                p=subprocess.run([sys.executable,"-I","-c",wrapper,body.code],cwd=tmp,env={"PATH":os.environ.get("PATH",""),"PYTHONIOENCODING":"utf-8"},stdout=out,stderr=subprocess.STDOUT,timeout=8)
+                p=subprocess.run([sys.executable,"-I","-c",wrapper,body.code],cwd=tmp,env={"PATH":os.environ.get("PATH",""),"PYTHONIOENCODING":"utf-8"},stdout=out,stderr=subprocess.STDOUT,timeout=15)
                 out.seek(0)
                 return {"output":out.read(16000).decode("utf-8","replace") or "(no output)","ok":p.returncode==0}
-        except subprocess.TimeoutExpired:return {"output":"Execution timed out after 8 seconds.","ok":False}
+        except subprocess.TimeoutExpired:return {"output":"Execution timed out after 15 seconds.","ok":False}
         except Exception as e:return {"output":f"Execution unavailable: {type(e).__name__}","ok":False}
 
     dist=ROOT/"frontend"/"dist"

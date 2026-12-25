@@ -14,11 +14,11 @@ class SectionsTest(unittest.TestCase):
     def post(self,path,body): return self.client.post('/api/'+path,json=body)
     def test_curriculum(self):
         self.assertEqual(len(COURSE['days']),30)
-        self.assertEqual(len(SECTIONS),685)
+        self.assertEqual(len(SECTIONS),693)
         self.assertTrue(all(s['check'][0] and s['check'][1] and s['tasks'] for s in SECTIONS.values()))
         self.assertTrue(all(len(s['detail']['diagram'])>=3 and len(s['detail']['walkthrough'])>=3 and s['detail']['mistake'] and s['detail']['practice_check'] for s in SECTIONS.values()))
-        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),685)
-        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),131)
+        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),693)
+        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),139)
         for day in COURSE['days'][1:]:
             self.assertEqual(len(day['modules']),5)
             for module in day['modules']:
@@ -559,6 +559,55 @@ with TestClient(app) as client:
         self.assertNotIn(new,state["completed"])
         self.assertEqual(state["notes"][original],"Prior unit testing notes")
         self.assertEqual(state["lesson_work"][new],"Test that rejected ticket never calls AI")
+        self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
+        self.assertEqual(state["cursor"],new)
+
+    def test_final_python_unit_all_nine(self):
+        import ast
+        root = Path(__file__).resolve().parents[1] / "labs" / "invoice_review"
+        expected = [f"1/5.16.{n}" for n in range(1,10)]
+        self.assertEqual([s["id"] for s in SECTIONS.values() if s.get("unit") == "Final Python project"], expected)
+        ids = list(SECTIONS)
+        self.assertEqual(ids[ids.index(expected[0])-1], "1/5.15.9")
+        self.assertEqual(ids[ids.index(expected[-1])+1], "2/1.1")
+        for n,sid in enumerate(expected,1):
+            with self.subTest(sid=sid):
+                content = self.client.get("/api/section-lesson/"+sid).json()
+                self.assertEqual(content["quiz_source"],"authored")
+                self.assertEqual(content["lab"],f"fp-{n}")
+                self.assertEqual(len(content["quiz"]),5)
+                self.assertGreaterEqual(len(content["blocks"]),5)
+                self.assertGreaterEqual(len(content["assignment"]),4)
+                for file in content["blocks"][-1]["files"]:
+                    self.assertEqual(file["code"],(root/file["name"]).read_text())
+                source = SECTIONS[sid]["code"]
+                self.assertLessEqual(len(source),16000)
+                tree = ast.parse(source)
+                files = next(ast.literal_eval(node.value) for node in tree.body if isinstance(node,ast.Assign) and any(isinstance(t,ast.Name) and t.id=="FILES" for t in node.targets))
+                for name,code in files.items():
+                    self.assertEqual(code,(root/name).read_text())
+                run = self.post("run", {"language":"python","code":source,"trusted":True})
+                self.assertEqual(run.status_code,200)
+                self.assertTrue(run.json()["ok"],run.json())
+                self.assertIn(content["expected_code_output"],run.json()["output"])
+                if n == 8:
+                    self.assertIn("11 passed",run.json()["output"])
+                if n == 9:
+                    self.assertIn("Stored reviews: 3",run.json()["output"])
+
+    def test_final_python_preserves_progress(self):
+        self.post("availability", {"hours":4})
+        old,new = "1/5.16.1","1/5.16.9"
+        self.post("section", {"id":old,"action":"complete"})
+        self.post("section", {"id":old,"action":"note","text":"Previous final project notes"})
+        self.post("section", {"id":new,"action":"open"})
+        self.post("section", {"id":new,"action":"practice","text":"180 hours saved; 96 fewer errors"})
+        self.assertEqual(self.post("section-quiz", {"id":"lesson:"+new,"answers":[q[2] for q in TEACHING[new]["quiz"]]}).json(),{"score":5,"total":5})
+        state = TestClient(create_app(self.db)).get("/api/section-state").json()
+        self.assertIn(old,state["completed"])
+        self.assertNotIn(new,state["completed"])
+        self.assertEqual(state["notes"][old],"Previous final project notes")
+        self.assertEqual(state["lesson_work"][new],"180 hours saved; 96 fewer errors")
         self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
         self.assertEqual(state["cursor"],new)
 
