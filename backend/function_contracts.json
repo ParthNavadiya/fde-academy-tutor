@@ -1,0 +1,1002 @@
+{
+  "2/1.1": {
+    "section": {
+      "id": "2/1.1",
+      "number": "1.1",
+      "title": "Functions, scope and reusable contracts",
+      "status": "upcoming",
+      "concepts": [
+        "A function packages a single responsibility: it accepts parameters, runs a body and returns a result. Calling it creates a new call frame. The caller decides what to do with the return value.",
+        "A reusable contract describes input types, valid values, output and failure behavior. Python type hints communicate intent to tools and other developers, but ordinary annotated functions do not perform automatic runtime validation."
+      ],
+      "example": "3 units at 2500 paise each returns 7500 paise (₹75). Quantity zero returns 0. Quantity -1 fails with ValueError. Quantity '3' or True fails with TypeError.",
+      "tasks": [
+        "Run the example and verify the printed total, zero and rejected inputs.",
+        "Write a two-line contract for calculate_total including valid types/range and failure behavior.",
+        "Call calculate_total(4, 1250) and calculate_total(0, 1250); test missing price and price -1.",
+        "Add a closed and an open ticket; confirm only open IDs are returned. Explain why the filter assumes upstream validation."
+      ],
+      "check": [
+        "What does a function contract include?",
+        "Inputs, valid values, return type/value and explicit error behavior."
+      ],
+      "interview": [
+        "Are annotations runtime validators?",
+        "No; use an explicit check or runtime validation library at trust boundaries."
+      ],
+      "detail": {
+        "diagram": [
+          "Customer JSON or validated ticket",
+          "Input contract: type and range",
+          "Function body: deterministic calculation",
+          "Return integer paise or explicit exception",
+          "Caller renders, persists or tests result"
+        ],
+        "walkthrough": [
+          "Define the contract before writing the function: quantity and unit_paise are exact integers, both non-negative; zero quantity returns zero for this quote example.",
+          "Use type(quantity) is int deliberately because bool is a subclass of int. Reject strings and booleans with TypeError, negative values with ValueError.",
+          "Call return quantity * unit_paise after validation. Let callers decide where to print or save the result.",
+          "Filter already validated ticket records with a list comprehension; the precondition is not a customer-input validator.",
+          "Test normal, zero, negative and wrong-type inputs; a missing required argument raises TypeError during argument binding."
+        ],
+        "mistake": "A type hint does not reject bad input by itself. Multiplying a string by an integer repeats it, rather than calculating money. Do not use print as the function's return contract.",
+        "practice_check": "4 × 1250 = 5000 paise; zero = 0; missing price TypeError; negative price ValueError. Open-ticket filtering returns only open IDs. The quote rule allows quantity 0; Day 1 invoice input required positive quantities."
+      },
+      "code": "def validate_quantity(quantity: int) -> None:\n    # bool is a subclass of int, so an exact type check is intentional.\n    if type(quantity) is not int:\n        raise TypeError(\"quantity must be an integer\")\n    if quantity < 0:\n        raise ValueError(\"quantity cannot be negative\")\n\n\ndef calculate_total(quantity: int, unit_paise: int) -> int:\n    validate_quantity(quantity)\n    if type(unit_paise) is not int:\n        raise TypeError(\"unit_paise must be an integer\")\n    if unit_paise < 0:\n        raise ValueError(\"price cannot be negative\")\n    return quantity * unit_paise\n\n\ndef filter_open_tickets(tickets: list[dict]) -> list[str]:\n    # Precondition: upstream code has validated ticket ID and status.\n    return [t[\"id\"] for t in tickets if t[\"status\"] == \"open\"]\n\n\nif __name__ == \"__main__\":\n    tickets = [{\"id\": \"T1\", \"status\": \"open\"},\n               {\"id\": \"T2\", \"status\": \"closed\"}]\n    print(\"total:\", calculate_total(3, 2500))\n    print(\"zero:\", calculate_total(0, 2500))\n    for invalid in (-1, \"3\", True):\n        try:\n            calculate_total(invalid, 2500)\n        except (TypeError, ValueError) as error:\n            print(type(error).__name__, str(error))\n    print(\"open:\", filter_open_tickets(tickets))\n"
+    },
+    "teaching": {
+      "intro": [
+        "A function packages a single responsibility: it accepts parameters, runs a body and returns a result. Calling it creates a new call frame. The caller decides what to do with the return value.",
+        "A reusable contract describes input types, valid values, output and failure behavior. Python type hints communicate intent to tools and other developers, but ordinary annotated functions do not perform automatic runtime validation."
+      ],
+      "why": "Your React/Node billing experience transfers directly: keep quantity and amount calculations deterministic, validate external data at the boundary, and reuse the same pure calculation in CLI tools, FastAPI routes, tests and batch jobs.",
+      "diagram": [
+        "Customer JSON or validated ticket",
+        "Input contract: type and range",
+        "Function body: deterministic calculation",
+        "Return integer paise or explicit exception",
+        "Caller renders, persists or tests result"
+      ],
+      "comparison": {
+        "title": "JavaScript / TypeScript versus Python",
+        "headers": [
+          "Concept",
+          "TypeScript / Node",
+          "Python"
+        ],
+        "rows": [
+          [
+            "Function contract",
+            "Typed signature + runtime validation",
+            "Annotations + explicit checks/Pydantic"
+          ],
+          [
+            "Result",
+            "return",
+            "return"
+          ],
+          [
+            "Wrong input",
+            "Throw Error / schema error",
+            "Raise TypeError or ValueError"
+          ],
+          [
+            "Exact monetary example",
+            "Integer minor units (safe range)",
+            "Integer minor units"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Parameters and arguments",
+          "text": "Parameter names occur in the function definition; arguments are the actual values supplied by a caller. In calculate_total(3,2500), quantity becomes 3 and unit_paise becomes 2500."
+        },
+        {
+          "title": "Single responsibility",
+          "text": "A calculation function should return a value, not open a database or invoke AI. Reuse it in multiple interfaces and test without infrastructure."
+        },
+        {
+          "title": "Runtime contract and errors",
+          "text": "TypeError describes an unacceptable type or call shape; ValueError describes a value of an accepted type that violates the business contract. Use specific errors and do not silently convert invalid data."
+        },
+        {
+          "title": "Ticket filtering",
+          "text": "filter_open_tickets expects already validated records with id and status. It returns a new list of open IDs and does not modify the input."
+        },
+        {
+          "title": "FDE boundary",
+          "text": "Zero is legitimate in a quote calculator but not necessarily an invoice line. Confirm the real customer's requirement; do not assume every domain has the same rules."
+        }
+      ],
+      "interviews": [
+        [
+          "Are annotations runtime validators?",
+          "No; use an explicit check or runtime validation library at trust boundaries."
+        ],
+        [
+          "Why integer paise?",
+          "Integer arithmetic handles whole minor units exactly in this example."
+        ],
+        [
+          "Why split validation and calculation?",
+          "Clear failure behavior and reuse; validated pure calculation can be tested independently."
+        ],
+        [
+          "Why reject bool?",
+          "bool subclasses int; True would behave numerically like 1 without the exact check."
+        ]
+      ],
+      "assignment": [
+        "Run the example and verify the printed total, zero and rejected inputs.",
+        "Write a two-line contract for calculate_total including valid types/range and failure behavior.",
+        "Call calculate_total(4, 1250) and calculate_total(0, 1250); test missing price and price -1.",
+        "Add a closed and an open ticket; confirm only open IDs are returned. Explain why the filter assumes upstream validation."
+      ],
+      "assignment_answer": "4 × 1250 = 5000 paise; zero = 0; missing price TypeError; negative price ValueError. Open-ticket filtering returns only open IDs. The quote rule allows quantity 0; Day 1 invoice input required positive quantities.",
+      "quiz": [
+        [
+          "What does calculate_total(3, 2500) return?",
+          [
+            "7500 paise",
+            "75 paise",
+            "2503 paise",
+            "3 paise"
+          ],
+          0,
+          "Multiply quantity by unit price; the return unit is paise."
+        ],
+        [
+          "What happens to calculate_total(True, 2500) in the shown contract?",
+          [
+            "Returns 2500",
+            "Returns 0",
+            "Raises TypeError",
+            "Raises ValueError"
+          ],
+          2,
+          "The exact int check rejects bool."
+        ],
+        [
+          "What does an int annotation alone do in an ordinary Python function?",
+          [
+            "Automatically rejects strings",
+            "Informs readers and tools, without automatic validation",
+            "Always coerces strings",
+            "Changes Python integer arithmetic"
+          ],
+          1,
+          "Annotations communicate types, not automatic runtime checks."
+        ],
+        [
+          "What is the correct zero-quantity behavior for this quote contract?",
+          [
+            "ValueError",
+            "None",
+            "TypeError",
+            "Return 0"
+          ],
+          3,
+          "This particular contract allows zero; the multiplication yields zero."
+        ],
+        [
+          "Which responsibility is best kept outside calculate_total?",
+          [
+            "Writing the customer result to SQLite",
+            "Validating quantity range",
+            "Validating price type",
+            "Multiplying integer values"
+          ],
+          0,
+          "Persistence is a separate I/O concern."
+        ]
+      ],
+      "lab": "fc-1",
+      "expected_code_output": "total: 7500\nzero: 0\nValueError quantity cannot be negative\nTypeError quantity must be an integer\nTypeError quantity must be an integer\nopen: ['T1']"
+    }
+  },
+  "2/1.2": {
+    "section": {
+      "id": "2/1.2",
+      "number": "1.2",
+      "title": "Function arguments, defaults and keyword arguments",
+      "status": "upcoming",
+      "concepts": [
+        "A function signature defines how Python binds supplied values to parameters. Positional arguments bind by order; keyword arguments bind by name. A default is used when its parameter is omitted.",
+        "A slash marks positional-only parameters, and a bare star marks later keyword-only parameters. Mutable default values are created once when the def executes; they are not created anew on every call."
+      ],
+      "example": "quote(3) returns 7500. quote(4, unit_paise=1200, discount_paise=800) returns 4000. Two calls to bad_add accumulate urgent then billing in one list; two default add_tag calls are independent.",
+      "tasks": [
+        "Predict quote(3), quote(4, unit_paise=1200, discount_paise=800), and quote(2,1000,discount_paise=500).",
+        "Try quote(qty=3) and quote(3,2500,100); identify which binding restriction each violates.",
+        "Run the shared-default example, fix it with None, and demonstrate two independent lists.",
+        "Pass an existing list to add_tag and observe the mutation; implement a copy-returning alternative."
+      ],
+      "check": [
+        "When is a default value evaluated?",
+        "When the def statement executes, not on every call."
+      ],
+      "interview": [
+        "Why use keyword-only arguments?",
+        "They force call sites to communicate the meaning of policy/configuration values."
+      ],
+      "detail": {
+        "diagram": [
+          "Caller supplies positional and named values",
+          "Bind required parameters and defaults",
+          "Reject invalid call shape",
+          "Validate numerical policy",
+          "Return quote or create fresh tags"
+        ],
+        "walkthrough": [
+          "Read quote(qty, /, unit_paise=2500, *, discount_paise=0): qty is positional-only; unit_paise can be positional or keyword; discount_paise must be named.",
+          "Omitted unit_paise uses 2500; omitted discount_paise uses zero. Binding occurs before entry into the function body.",
+          "Check exact non-negative integer values and reject a discount exceeding the subtotal; name discount_paise at call sites.",
+          "Call a deliberately buggy function with tags=[] twice. Both calls use the same default list. Copy its first result before the second mutation to see both snapshots.",
+          "Use tags=None, allocate a list inside the function when absent. If the caller explicitly passes a list, add_tag mutates that supplied list; document this or copy it if callers require immutability."
+        ],
+        "mistake": "A mutable default can accidentally leak state. Also, quote(3,2500,100) cannot bind the keyword-only discount; quote(qty=3) cannot bind the positional-only quantity.",
+        "practice_check": "7500, 4000, 1500. Both invalid calls raise TypeError. None produces a new list if omitted; explicit list is mutated, so return [*tags, tag] if a new list is desired."
+      },
+      "code": "def quote(qty: int, /, unit_paise: int = 2500, *,\n          discount_paise: int = 0) -> int:\n    # All arguments in this teaching contract are exact non-negative ints.\n    if any(type(value) is not int for value in\n           (qty, unit_paise, discount_paise)):\n        raise TypeError(\"quote inputs must be integers\")\n    if min(qty, unit_paise, discount_paise) < 0:\n        raise ValueError(\"quote inputs cannot be negative\")\n    total = qty * unit_paise\n    if discount_paise > total:\n        raise ValueError(\"discount exceeds total\")\n    return total - discount_paise\n\n\ndef add_tag(tag: str, tags: list[str] | None = None) -> list[str]:\n    if tags is None:\n        tags = []\n    tags.append(tag)\n    return tags\n\n\ndef demonstrate_shared_default():\n    # Deliberate bug, isolated so repeated demonstrations start clean.\n    def bad_add(tag, tags=[]):\n        tags.append(tag)\n        return tags\n    first = bad_add(\"urgent\").copy()\n    second = bad_add(\"billing\").copy()\n    return first, second\n\n\nif __name__ == \"__main__\":\n    print(\"default quote:\", quote(3))\n    print(\"named quote:\", quote(4, unit_paise=1200, discount_paise=800))\n    print(\"shared:\", demonstrate_shared_default())\n    print(\"fresh:\", add_tag(\"urgent\"), add_tag(\"billing\"))\n    try:\n        quote(3, 2500, 100)\n    except TypeError:\n        print(\"keyword-only discount rejected positional call\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "A function signature defines how Python binds supplied values to parameters. Positional arguments bind by order; keyword arguments bind by name. A default is used when its parameter is omitted.",
+        "A slash marks positional-only parameters, and a bare star marks later keyword-only parameters. Mutable default values are created once when the def executes; they are not created anew on every call."
+      ],
+      "why": "FDE integrations frequently have several values of the same type. Named policy parameters reduce mix-ups, and fresh per-call data prevents one customer's notes or tags appearing in another request.",
+      "diagram": [
+        "Caller supplies positional and named values",
+        "Bind required parameters and defaults",
+        "Reject invalid call shape",
+        "Validate numerical policy",
+        "Return quote or create fresh tags"
+      ],
+      "comparison": {
+        "title": "Parameter binding rules",
+        "headers": [
+          "Parameter",
+          "Allowed call style",
+          "Example"
+        ],
+        "rows": [
+          [
+            "qty",
+            "Positional only",
+            "quote(3)"
+          ],
+          [
+            "unit_paise",
+            "Position or name",
+            "quote(3, unit_paise=1200)"
+          ],
+          [
+            "discount_paise",
+            "Keyword only",
+            "quote(3, discount_paise=100)"
+          ],
+          [
+            "tags",
+            "Optional, allocate if None",
+            "add_tag('urgent')"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Signature anatomy",
+          "text": "A required parameter has no default. Required positional parameters generally precede optional positional parameters. The / and * separators are signature markers, not values."
+        },
+        {
+          "title": "Named arguments",
+          "text": "Named policy values make a call self-documenting. Compare quote(4,1200,discount_paise=800) with a long positional parameter list: the keyword makes the discount explicit."
+        },
+        {
+          "title": "Mutable-default trap",
+          "text": "A default expression is evaluated at definition time; a list default belongs to that function object. Mutation persists between calls unless a new object is supplied."
+        },
+        {
+          "title": "None pattern and ownership",
+          "text": "None is a sentinel in add_tag; the function allocates a new collection only when none was passed. Returning a list does not guarantee it is a new object."
+        },
+        {
+          "title": "Boundary errors",
+          "text": "Signature violations produce TypeError before calculation. Accepted integer types with an out-of-range discount produce ValueError inside the body."
+        }
+      ],
+      "interviews": [
+        [
+          "Why use keyword-only arguments?",
+          "They force call sites to communicate the meaning of policy/configuration values."
+        ],
+        [
+          "What does / mean in a signature?",
+          "Parameters before it are positional-only."
+        ],
+        [
+          "What does tags=None solve?",
+          "It allows allocating a fresh list for omitted tags, avoiding accidental shared defaults."
+        ],
+        [
+          "What if a caller passes an explicit list?",
+          "The shown add_tag mutates that list; choose and document ownership or make a copy."
+        ]
+      ],
+      "assignment": [
+        "Predict quote(3), quote(4, unit_paise=1200, discount_paise=800), and quote(2,1000,discount_paise=500).",
+        "Try quote(qty=3) and quote(3,2500,100); identify which binding restriction each violates.",
+        "Run the shared-default example, fix it with None, and demonstrate two independent lists.",
+        "Pass an existing list to add_tag and observe the mutation; implement a copy-returning alternative."
+      ],
+      "assignment_answer": "7500, 4000, 1500. Both invalid calls raise TypeError. None produces a new list if omitted; explicit list is mutated, so return [*tags, tag] if a new list is desired.",
+      "quiz": [
+        [
+          "Which call correctly supplies the keyword-only discount?",
+          [
+            "quote(3,2500,100)",
+            "quote(qty=3,discount_paise=100)",
+            "quote(3, discount_paise=100)",
+            "quote(3, discount=100)"
+          ],
+          2,
+          "qty must be positional; discount_paise must use its exact keyword."
+        ],
+        [
+          "When is a list default evaluated?",
+          [
+            "On every return",
+            "When def executes",
+            "At first mutation only",
+            "When the module is deleted"
+          ],
+          1,
+          "The stored default is reused on later omitted-argument calls."
+        ],
+        [
+          "bad_add uses tags=[]. Call bad_add('urgent') and then bad_add('billing') without explicit lists. What is the second result?",
+          [
+            "['billing']",
+            "[]",
+            "['billing', 'urgent']",
+            "['urgent', 'billing']"
+          ],
+          3,
+          "Both calls append to the same default list."
+        ],
+        [
+          "What does quote(2,1000,discount_paise=500) return?",
+          [
+            "1500",
+            "2000",
+            "2500",
+            "500"
+          ],
+          0,
+          "2 × 1000 minus 500 = 1500 paise."
+        ],
+        [
+          "If add_tag receives an explicit list, what does the shown implementation do?",
+          [
+            "Always makes a deep copy",
+            "Mutates that supplied list",
+            "Rejects valid lists",
+            "Uses a separate shared default"
+          ],
+          1,
+          "The None branch only creates a list if no list was supplied."
+        ]
+      ],
+      "lab": "fc-2",
+      "expected_code_output": "default quote: 7500\nnamed quote: 4000\nshared: (['urgent'], ['urgent', 'billing'])\nfresh: ['urgent'] ['billing']\nkeyword-only discount rejected positional call"
+    }
+  },
+  "2/1.3": {
+    "section": {
+      "id": "2/1.3",
+      "number": "1.3",
+      "title": "Scope, return values and pure functions",
+      "status": "upcoming",
+      "concepts": [
+        "A local variable is a name in a function's execution frame. Return hands a value to the caller and exits the function; falling off the end (or a bare return) returns None. Printing sends text to stdout, not a return value.",
+        "A pure function returns the same result for the same unchanged inputs and has no externally visible side effects. It does not mutate input collections, read changing external state or perform I/O."
+      ],
+      "example": "[(3,2500),(2,1000)] gives 9500 paise. display_total prints 9500 but returns None. Adding large_total with with_flag preserves original ['mismatch'].",
+      "tasks": [
+        "Compute the total of [(4,1250),(2,500)] and verify the result with an assert.",
+        "Create a function that prints 42, assign the returned value, and predict what gets printed next.",
+        "Call with_flag twice with the same original list and compare the original and returned lists.",
+        "Refactor a function that calculates, prints and stores an invoice into a pure calculation plus separate I/O steps."
+      ],
+      "check": [
+        "What does a function with only print(5) return?",
+        "None; 5 appears on stdout."
+      ],
+      "interview": [
+        "Why isolate arithmetic from database writes?",
+        "A pure calculation can be tested repeatedly without infrastructure and failures are easier to localize."
+      ],
+      "detail": {
+        "diagram": [
+          "Validated invoice lines",
+          "Compute in local scope",
+          "Return amount without I/O",
+          "Caller decides to display or persist",
+          "Isolated unit test compares result"
+        ],
+        "walkthrough": [
+          "invoice_total takes already validated (quantity, unit_paise) pairs and sums them without modifying the list.",
+          "Assign the returned result to total. A local name does not become a module global just because a function returns.",
+          "Call display_total(total) separately; it writes to stdout and implicitly returns None.",
+          "Use with_flag to return a new list rather than mutating the caller's list. For strings a shallow list copy is enough; nested mutable objects need more care.",
+          "Keep database writes, logs, clock access and model inference outside pure calculations. Unit tests should compare returned values and check the original input remains unchanged."
+        ],
+        "mistake": "A deterministic function that writes to a database is not pure. Mutating a passed list is a side effect even if its return value is predictable.",
+        "practice_check": "6000 paise; a print-only function returns None; original list remains unchanged. A service can call the pure total first, then display or persist at an explicit boundary."
+      },
+      "code": "def invoice_total(lines: list[tuple[int, int]]) -> int:\n    # Input is already validated: (quantity, unit_paise) pairs.\n    return sum(quantity * unit_paise for quantity, unit_paise in lines)\n\n\ndef with_flag(flags: list[str], flag: str) -> list[str]:\n    # Create a new list; do not change the caller's list.\n    return [*flags, flag]\n\n\ndef display_total(total: int) -> None:\n    print(\"display:\", total)\n\n\nif __name__ == \"__main__\":\n    lines = [(3, 2500), (2, 1000)]\n    total = invoice_total(lines)\n    print(\"returned:\", total)\n    returned = display_total(total)\n    print(\"print returns:\", returned)\n    original = [\"mismatch\"]\n    updated = with_flag(original, \"large_total\")\n    print(\"original:\", original)\n    print(\"updated:\", updated)\n    print(\"repeat:\", invoice_total(lines) == total)\n"
+    },
+    "teaching": {
+      "intro": [
+        "A local variable is a name in a function's execution frame. Return hands a value to the caller and exits the function; falling off the end (or a bare return) returns None. Printing sends text to stdout, not a return value.",
+        "A pure function returns the same result for the same unchanged inputs and has no externally visible side effects. It does not mutate input collections, read changing external state or perform I/O."
+      ],
+      "why": "Test invoice arithmetic without a model, database or network. Place side effects in a service/adapter. This mirrors React's preference for predictable state updates and makes FDE failure diagnosis much easier.",
+      "diagram": [
+        "Validated invoice lines",
+        "Compute in local scope",
+        "Return amount without I/O",
+        "Caller decides to display or persist",
+        "Isolated unit test compares result"
+      ],
+      "comparison": {
+        "title": "Pure functions versus side effects",
+        "headers": [
+          "Operation",
+          "Pure?",
+          "Reason"
+        ],
+        "rows": [
+          [
+            "invoice_total(validated_lines)",
+            "Yes",
+            "No I/O or mutation"
+          ],
+          [
+            "with_flag(flags, flag)",
+            "Yes",
+            "Returns a new list of strings"
+          ],
+          [
+            "display_total(total)",
+            "No",
+            "Writes to stdout"
+          ],
+          [
+            "Save to SQLite",
+            "No",
+            "Changes durable state"
+          ],
+          [
+            "Call LLM",
+            "No",
+            "External I/O, possible variability"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Return is data, print is display",
+          "text": "The call stack resumes at the caller when return executes. A return can be assigned, passed into another function or asserted in a test. print is useful for demonstrations, not a substitute."
+        },
+        {
+          "title": "Local scope",
+          "text": "Each ordinary call has its own local variables. A caller cannot directly read the callee's local names; return the data it needs."
+        },
+        {
+          "title": "Pure calculation",
+          "text": "Repeated calls with unchanged validated data produce equal results. Pure logic is small, cheap to test and easy to reuse."
+        },
+        {
+          "title": "Avoid unexpected mutation",
+          "text": "with_flag returns a new list using unpacking. A shallow copy shares nested objects; understand ownership when working with nested customer data."
+        },
+        {
+          "title": "Functional core, imperative shell",
+          "text": "A service orchestrates validation, pure calculations, model calls and persistence. This separates business policy from infrastructure."
+        }
+      ],
+      "interviews": [
+        [
+          "Why isolate arithmetic from database writes?",
+          "A pure calculation can be tested repeatedly without infrastructure and failures are easier to localize."
+        ],
+        [
+          "Does deterministic imply pure?",
+          "No. A deterministic calculation followed by a database write still has a side effect."
+        ],
+        [
+          "Why avoid mutating inputs?",
+          "The caller may reuse them, share them with another step, or assume they are unchanged."
+        ],
+        [
+          "What is a local variable?",
+          "A name bound within a function call; it is distinct from module scope."
+        ]
+      ],
+      "assignment": [
+        "Compute the total of [(4,1250),(2,500)] and verify the result with an assert.",
+        "Create a function that prints 42, assign the returned value, and predict what gets printed next.",
+        "Call with_flag twice with the same original list and compare the original and returned lists.",
+        "Refactor a function that calculates, prints and stores an invoice into a pure calculation plus separate I/O steps."
+      ],
+      "assignment_answer": "6000 paise; a print-only function returns None; original list remains unchanged. A service can call the pure total first, then display or persist at an explicit boundary.",
+      "quiz": [
+        [
+          "What does display_total(9500) return?",
+          [
+            "9500",
+            "'9500'",
+            "True",
+            "None"
+          ],
+          3,
+          "The function prints but has no explicit return value."
+        ],
+        [
+          "Which implementation is pure with validated inputs?",
+          [
+            "Calculate total and write SQLite",
+            "Sum quantity × price and return it",
+            "Read the current time and add it to total",
+            "Append flags to a passed list"
+          ],
+          1,
+          "The sum returns a deterministic result without external state or mutation."
+        ],
+        [
+          "What is invoice_total([(4,1250),(2,500)])?",
+          [
+            "6000",
+            "5000",
+            "3500",
+            "7000"
+          ],
+          0,
+          "4 × 1250 + 2 × 500 = 6000 paise."
+        ],
+        [
+          "with_flag returns [*flags, flag]. What happens to the original list of strings?",
+          [
+            "It is sorted",
+            "It gets one appended flag",
+            "It is unchanged",
+            "It becomes a tuple"
+          ],
+          2,
+          "The unpacking expression constructs a new list."
+        ],
+        [
+          "Why separate stdout from the calculation?",
+          [
+            "So arithmetic always needs a database",
+            "So the caller can choose how to use the return value and tests can assert it",
+            "So return implicitly prints",
+            "So each call modifies shared state"
+          ],
+          1,
+          "Separation makes outputs reusable and calculations testable."
+        ]
+      ],
+      "lab": "fc-3",
+      "expected_code_output": "returned: 9500\ndisplay: 9500\nprint returns: None\noriginal: ['mismatch']\nupdated: ['mismatch', 'large_total']\nrepeat: True"
+    }
+  },
+  "2/1.4": {
+    "section": {
+      "id": "2/1.4",
+      "number": "1.4",
+      "title": "*args, **kwargs and argument unpacking",
+      "status": "upcoming",
+      "concepts": [
+        "In a definition, *args collects remaining positional arguments into a tuple; **kwargs collects unmatched named arguments into a dictionary. The names args and kwargs are conventions; the stars define the behavior.",
+        "At a call site, *iterable expands positional values and **mapping expands named values. The mapping's keyword keys must be strings, and a parameter cannot receive two values."
+      ],
+      "example": "capture(5,*[6,7],**{'x':8}) returns (5, (6,7), {'x':8}). sum_amounts(*[2500,5000]) returns 7500. An approved option is rejected before forwarding.",
+      "tasks": [
+        "Predict capture('INV', *[1,2], **{'priority':'high'}).",
+        "Call sum_amounts(100,200,300) and sum_amounts() and explain the zero case.",
+        "Pass {'priority':'high','note':'review'} through safe_options; test {'approved':True}.",
+        "Explain why build_review('INV-101', **{'invoice_id':'INV-102'}) fails; design an explicit allowed-option contract."
+      ],
+      "check": [
+        "What do *args and **kwargs contain?",
+        "A tuple of extra positional arguments and a dict of extra keyword arguments."
+      ],
+      "interview": [
+        "Are args and kwargs reserved names?",
+        "No. The * and ** syntax determines collection."
+      ],
+      "detail": {
+        "diagram": [
+          "Caller positional values and named values",
+          "Bind named parameters first",
+          "Collect extra positions into tuple",
+          "Collect extra keywords into dictionary",
+          "Validate allowed options before forwarding"
+        ],
+        "walkthrough": [
+          "capture(a,*args,**kwargs) binds a to the first value and collects the remaining values as a tuple and dictionary.",
+          "Use *[6,7] and **{'x':8} to unpack values at a call site. It is the reverse of collection in the definition.",
+          "sum_amounts(*amounts) uses a variadic tuple because the number of amounts is variable; it rejects non-integers and negative values.",
+          "build_review has an explicit invoice_id plus keyword-only priority and note. safe_options rejects unknown keys before forwarding.",
+          "Passing invoice_id both positionally and by keyword raises TypeError during binding. Never treat a customer's approved=True as an authorized action."
+        ],
+        "mistake": "Using **kwargs does not validate allowed options or authorize business actions. Duplicate named binding raises TypeError. Use explicit parameters for known contracts.",
+        "practice_check": "('INV',(1,2),{'priority':'high'}); sums 600 and 0; approved rejected via ValueError; duplicate invoice_id TypeError. Explicit schemas prevent unknown options from meaningfully changing business policy."
+      },
+      "code": "def capture(a, *args, **kwargs):\n    return a, args, kwargs\n\n\ndef sum_amounts(*amounts: int) -> int:\n    if any(type(value) is not int or value < 0 for value in amounts):\n        raise ValueError(\"amounts must be non-negative integers\")\n    return sum(amounts)\n\n\ndef build_review(invoice_id: str, *, priority: str = \"normal\",\n                 note: str = \"\") -> dict:\n    if priority not in (\"normal\", \"high\"):\n        raise ValueError(\"unsupported review priority\")\n    if not isinstance(invoice_id, str) or not invoice_id:\n        raise ValueError(\"invoice_id is required\")\n    if not isinstance(note, str):\n        raise TypeError(\"note must be text\")\n    return {\"invoice_id\": invoice_id, \"priority\": priority, \"note\": note}\n\n\ndef safe_options(raw: dict) -> dict:\n    # Reject rather than blindly forward unexpected customer fields.\n    if raw.keys() - {\"priority\", \"note\"}:\n        raise ValueError(\"unexpected review option\")\n    return dict(raw)\n\n\nif __name__ == \"__main__\":\n    print(\"capture:\", capture(5, *[6, 7], **{\"x\": 8}))\n    print(\"sum:\", sum_amounts(*[2500, 5000]))\n    print(\"review:\", build_review(\"INV-101\", **safe_options({\"priority\": \"high\"})))\n    try:\n        safe_options({\"approved\": True})\n    except ValueError as error:\n        print(\"rejected:\", error)\n    try:\n        build_review(\"INV-101\", **{\"invoice_id\": \"INV-102\"})\n    except TypeError:\n        print(\"duplicate argument rejected\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "In a definition, *args collects remaining positional arguments into a tuple; **kwargs collects unmatched named arguments into a dictionary. The names args and kwargs are conventions; the stars define the behavior.",
+        "At a call site, *iterable expands positional values and **mapping expands named values. The mapping's keyword keys must be strings, and a parameter cannot receive two values."
+      ],
+      "why": "Python decorators, event adapters and SDK wrappers often forward flexible arguments. Keep business and security contracts explicit; validate allowed fields instead of blindly forwarding customer-provided options.",
+      "diagram": [
+        "Caller positional values and named values",
+        "Bind named parameters first",
+        "Collect extra positions into tuple",
+        "Collect extra keywords into dictionary",
+        "Validate allowed options before forwarding"
+      ],
+      "comparison": {
+        "title": "Collection versus expansion",
+        "headers": [
+          "Syntax",
+          "Where used",
+          "Result"
+        ],
+        "rows": [
+          [
+            "*args",
+            "Function definition",
+            "Tuple"
+          ],
+          [
+            "**kwargs",
+            "Function definition",
+            "Dict"
+          ],
+          [
+            "*items",
+            "Function call",
+            "Positional arguments"
+          ],
+          [
+            "**options",
+            "Function call",
+            "Keyword arguments"
+          ],
+          [
+            "keyword-only",
+            "Explicit contract",
+            "Named option required"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Variable positional count",
+          "text": "Use *amounts when callers may provide zero or many values. An empty tuple sums to zero; decide whether that is acceptable for the domain."
+        },
+        {
+          "title": "Forwarding metadata",
+          "text": "Flexible SDK or logging wrappers can collect and forward args/kwargs, but a customer business function should typically have a smaller explicit interface."
+        },
+        {
+          "title": "Unpacking",
+          "text": "capture(5,*[6,7],**{'x':8}) expands into capture(5,6,7,x=8). The original containers are not the same as the collected tuple/dict."
+        },
+        {
+          "title": "Allowlisted fields",
+          "text": "safe_options rejects keys other than priority and note. build_review validates their values. An allowlist alone does not prove the provided values are valid or authorized."
+        },
+        {
+          "title": "Security boundary",
+          "text": "Do not forward arbitrary request.json() as kwargs to privileged tool calls. Model output and customer input remain untrusted; authorization is separate."
+        }
+      ],
+      "interviews": [
+        [
+          "Are args and kwargs reserved names?",
+          "No. The * and ** syntax determines collection."
+        ],
+        [
+          "How does unpacking differ from collecting?",
+          "At calls, * and ** expand an iterable and mapping; at definitions they collect extra values."
+        ],
+        [
+          "Why prefer explicit settings?",
+          "Signatures document accepted fields, support tooling and reduce accidental or unauthorized options."
+        ],
+        [
+          "What is a duplicate binding?",
+          "Supplying one parameter twice, such as invoice_id by position and keyword, raises TypeError."
+        ]
+      ],
+      "assignment": [
+        "Predict capture('INV', *[1,2], **{'priority':'high'}).",
+        "Call sum_amounts(100,200,300) and sum_amounts() and explain the zero case.",
+        "Pass {'priority':'high','note':'review'} through safe_options; test {'approved':True}.",
+        "Explain why build_review('INV-101', **{'invoice_id':'INV-102'}) fails; design an explicit allowed-option contract."
+      ],
+      "assignment_answer": "('INV',(1,2),{'priority':'high'}); sums 600 and 0; approved rejected via ValueError; duplicate invoice_id TypeError. Explicit schemas prevent unknown options from meaningfully changing business policy.",
+      "quiz": [
+        [
+          "What does *args collect in a function definition?",
+          [
+            "A dictionary",
+            "A tuple",
+            "A list",
+            "A string"
+          ],
+          1,
+          "Remaining positional arguments form a tuple."
+        ],
+        [
+          "What is capture(5, *[6,7], **{'x':8})?",
+          [
+            "(5, [6,7], 8)",
+            "(5, {'x':8}, (6,7))",
+            "(5, (6,7), {'x':8})",
+            "(5, (6,7,8), {})"
+          ],
+          2,
+          "5 binds to a; two remaining positional values form args and x forms kwargs."
+        ],
+        [
+          "What does sum_amounts(*[100,200,300]) return?",
+          [
+            "600",
+            "100",
+            "300",
+            "0"
+          ],
+          0,
+          "Each list item is expanded into a positional argument; sum returns 600."
+        ],
+        [
+          "What error results when invoice_id is supplied twice to build_review?",
+          [
+            "KeyError",
+            "IndexError",
+            "ValueError",
+            "TypeError"
+          ],
+          3,
+          "Python cannot bind the same parameter more than once."
+        ],
+        [
+          "Why reject unexpected keys before forwarding **options?",
+          [
+            "To convert all values to integers",
+            "To prevent unrecognized settings from entering a known contract",
+            "To make kwargs positional-only",
+            "To guarantee real authentication"
+          ],
+          1,
+          "Only accepted options should cross the boundary. Authentication is a separate concern."
+        ]
+      ],
+      "lab": "fc-4",
+      "expected_code_output": "capture: (5, (6, 7), {'x': 8})\nsum: 7500\nreview: {'invoice_id': 'INV-101', 'priority': 'high', 'note': ''}\nrejected: unexpected review option\nduplicate argument rejected"
+    }
+  },
+  "2/1.5": {
+    "section": {
+      "id": "2/1.5",
+      "number": "1.5",
+      "title": "LEGB scope, closures and nonlocal",
+      "status": "upcoming",
+      "concepts": [
+        "Python name lookup for ordinary function scopes follows Local, Enclosing, Global and Built-in (LEGB). Assignment in a function normally makes a local binding unless the name is declared global or nonlocal.",
+        "A closure is an inner function retaining access to variables from its enclosing lexical scope after the outer function returns. nonlocal rebinds an existing enclosing variable; global rebinds a module-level name."
+      ],
+      "example": "Independent closure counters A and B: 1, 2, 1. At amount 300, limits 100 and 500 evaluate True and False. Late-binding lambdas both see 500; capturing each limit yields [True,False].",
+      "tasks": [
+        "Predict a(), a(), b(), a(), b() from two make_counter() calls.",
+        "Construct make_minimum(100) and make_minimum(500); test amounts 50, 300 and 500.",
+        "Run the late-binding example and explain why the two buggy lambdas see the final limit.",
+        "Remove nonlocal in a disposable copy and explain the error; design a safe per-request or persistent state alternative."
+      ],
+      "check": [
+        "Why does assigning count inside increment require nonlocal?",
+        "Assignment otherwise creates a local binding; reading it before assignment raises UnboundLocalError."
+      ],
+      "interview": [
+        "What is LEGB?",
+        "Local, Enclosing, Global, Built-in: the ordinary name lookup chain."
+      ],
+      "detail": {
+        "diagram": [
+          "Search local function names",
+          "Search enclosing function scopes",
+          "Search module global names",
+          "Search built-ins",
+          "Use captured value or raise NameError"
+        ],
+        "walkthrough": [
+          "scope_example demonstrates a local variable, enclosing label, module-level LABEL and built-in len.",
+          "make_counter creates a count per factory call. nonlocal count allows increment to rebind the enclosing count, so a(), a(), b() produces 1,2,1.",
+          "make_minimum captures an immutable limit; two returned functions enforce separate thresholds.",
+          "Loop-created lambdas normally look up the same captured loop variable later. Bind limit=limit as a default at definition to capture each number separately.",
+          "broken_counter assigns count without nonlocal, so Python classifies count as local and reading it before assignment raises UnboundLocalError. Avoid global state and use explicit storage for durable/customer-scoped state."
+        ],
+        "mistake": "A closure keeps a reference to a binding, not necessarily a frozen snapshot. A shared counter is not automatically concurrency-safe; not a substitute for SQLite or tenant authorization.",
+        "practice_check": "Counters: 1,2,1,3,2. For 50 both false; for 300 True/False; for 500 both true. Buggy lambdas share a later-resolved binding; default-bound lambdas keep each threshold. Missing nonlocal produces UnboundLocalError."
+      },
+      "code": "LABEL = \"global\"\n\n\ndef scope_example():\n    label = \"enclosing\"\n    def inner():\n        local = \"local\"\n        return local, label, LABEL, len([1, 2])\n    return inner()\n\n\ndef make_counter(start: int = 0):\n    count = start\n    def increment():\n        nonlocal count\n        count += 1\n        return count\n    return increment\n\n\ndef make_minimum(limit: int):\n    def allowed(amount: int) -> bool:\n        return amount >= limit\n    return allowed\n\n\ndef late_binding_examples(amount: int):\n    bad = [lambda value: value >= limit for limit in (100, 500)]\n    good = [lambda value, limit=limit: value >= limit for limit in (100, 500)]\n    return [check(amount) for check in bad], [check(amount) for check in good]\n\n\ndef broken_counter():\n    count = 0\n    def increment():\n        count += 1  # No nonlocal: count is considered local.\n        return count\n    return increment\n\n\nif __name__ == \"__main__\":\n    print(\"LEGB:\", scope_example())\n    a, b = make_counter(), make_counter()\n    print(\"counters:\", a(), a(), b())\n    print(\"minimum:\", make_minimum(100)(300), make_minimum(500)(300))\n    print(\"late binding:\", late_binding_examples(300))\n    try:\n        broken_counter()()\n    except UnboundLocalError:\n        print(\"missing nonlocal rejected\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Python name lookup for ordinary function scopes follows Local, Enclosing, Global and Built-in (LEGB). Assignment in a function normally makes a local binding unless the name is declared global or nonlocal.",
+        "A closure is an inner function retaining access to variables from its enclosing lexical scope after the outer function returns. nonlocal rebinds an existing enclosing variable; global rebinds a module-level name."
+      ],
+      "why": "An FDE can build tenant-specific rule functions and injectable configuration without duplicating code. Keep state scoped and bounded: global mutable dictionaries or shared closure counters are not request isolation, durable storage or thread-safe counters.",
+      "diagram": [
+        "Search local function names",
+        "Search enclosing function scopes",
+        "Search module global names",
+        "Search built-ins",
+        "Use captured value or raise NameError"
+      ],
+      "comparison": {
+        "title": "Scope and bindings",
+        "headers": [
+          "Keyword or place",
+          "Meaning",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Local",
+            "Current function frame",
+            "local = 'local'"
+          ],
+          [
+            "Enclosing",
+            "Outer lexical function",
+            "label = 'enclosing'"
+          ],
+          [
+            "Global",
+            "Module-level name",
+            "LABEL = 'global'"
+          ],
+          [
+            "Built-in",
+            "Python built-in namespace",
+            "len([1,2])"
+          ],
+          [
+            "nonlocal",
+            "Rebind existing enclosing name",
+            "nonlocal count"
+          ],
+          [
+            "global",
+            "Rebind module name",
+            "global count"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Name lookup and shadowing",
+          "text": "A nearer binding wins. Assigning len = 3 locally shadows the built-in function; calling len(...) then fails. Choose descriptive names."
+        },
+        {
+          "title": "Closures as configuration",
+          "text": "make_minimum returns a function that compares an amount with its captured limit. Each factory call has its own binding."
+        },
+        {
+          "title": "Read vs rebind",
+          "text": "Reading an enclosing name needs no nonlocal statement. Updating count with count += 1 rebinds it, and therefore needs nonlocal in the inner function."
+        },
+        {
+          "title": "Late binding",
+          "text": "A loop creates lambdas that refer to the same changing limit binding. Default argument limit=limit uses the current integer at definition time. Immutable limits make this simple."
+        },
+        {
+          "title": "FDE production caution",
+          "text": "Closures are useful for small policy factories, not as a security boundary. Keep caller identity explicit, check access and persist durable state; do not share mutable request data globally."
+        }
+      ],
+      "interviews": [
+        [
+          "What is LEGB?",
+          "Local, Enclosing, Global, Built-in: the ordinary name lookup chain."
+        ],
+        [
+          "What is the difference between nonlocal and global?",
+          "nonlocal rebinds an existing enclosing function name; global targets a module-level name."
+        ],
+        [
+          "What causes late binding in a lambda loop?",
+          "The lambda refers to a shared enclosing binding; when called after the loop it sees the final value."
+        ],
+        [
+          "Is a closure counter production multi-tenant state?",
+          "No. It is process-local and not durable or automatically thread-safe; use explicit tenant-scoped state and authorization."
+        ]
+      ],
+      "assignment": [
+        "Predict a(), a(), b(), a(), b() from two make_counter() calls.",
+        "Construct make_minimum(100) and make_minimum(500); test amounts 50, 300 and 500.",
+        "Run the late-binding example and explain why the two buggy lambdas see the final limit.",
+        "Remove nonlocal in a disposable copy and explain the error; design a safe per-request or persistent state alternative."
+      ],
+      "assignment_answer": "Counters: 1,2,1,3,2. For 50 both false; for 300 True/False; for 500 both true. Buggy lambdas share a later-resolved binding; default-bound lambdas keep each threshold. Missing nonlocal produces UnboundLocalError.",
+      "quiz": [
+        [
+          "What is the normal lookup order in an ordinary nested function?",
+          [
+            "Local, Global, Enclosing, Built-in",
+            "Global, Local, Built-in, Enclosing",
+            "Local, Enclosing, Global, Built-in",
+            "Built-in, Global, Enclosing, Local"
+          ],
+          2,
+          "LEGB searches nearest lexical scope before module and built-ins."
+        ],
+        [
+          "Two independent make_counter() calls create a and b. What is a(), a(), b()?",
+          [
+            "1, 2, 1",
+            "1, 2, 3",
+            "0, 1, 0",
+            "1, 1, 1"
+          ],
+          0,
+          "Each factory creates independent state."
+        ],
+        [
+          "Why does count += 1 without nonlocal cause UnboundLocalError in broken_counter?",
+          [
+            "count is an integer",
+            "The outer function returned None",
+            "The built-in namespace forbids it",
+            "Assignment makes count local, and it is read before binding"
+          ],
+          3,
+          "Python determines the local binding at compile time."
+        ],
+        [
+          "At amount 300, what do the two default-bound checks for 100 and 500 return?",
+          [
+            "[False, False]",
+            "[True, False]",
+            "[True, True]",
+            "[False, True]"
+          ],
+          1,
+          "300 is at least 100 but below 500."
+        ],
+        [
+          "Which use is appropriate for a closure factory?",
+          [
+            "Replacing tenant authorization",
+            "Guaranteeing durable distributed counters",
+            "Creating a simple configured predicate",
+            "Making mutable globals thread-safe"
+          ],
+          2,
+          "A closure can capture configuration; security and durable state require separate controls."
+        ]
+      ],
+      "lab": "fc-5",
+      "expected_code_output": "LEGB: ('local', 'enclosing', 'global', 2)\ncounters: 1 2 1\nminimum: True False\nlate binding: ([False, False], [True, False])\nmissing nonlocal rejected"
+    }
+  }
+}

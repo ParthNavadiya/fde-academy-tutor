@@ -70,10 +70,73 @@ async function finalPythonChecks(){
  await page.getByRole('heading',{name:'Functions, scope and reusable contracts',exact:true}).waitFor();
 
 }
+async function functionContractChecks(){
+ await page.getByRole('button',{name:'Read all 5 lessons',exact:true}).click();
+ await page.getByRole('heading',{name:'Independent closures and captured limits',exact:true}).waitFor();
+ assert.equal(await page.locator('.section-reader').count(),5);
+ assert.equal(await page.locator('.assessment-block').count(),5);
+ const fcScope=n=>page.locator('[id="lesson-2-1.'+n+'"]');
+ const fcLab=n=>fcScope(n).locator('.file-lab');
+ const fcResult=n=>fcLab(n).locator('.lesson-output pre').last();
+ await fcLab(1).getByLabel('Input scenario',{exact:true}).selectOption('Numeric string');
+ assert.match(await fcResult(1).innerText(),/TypeError/);
+ await fcLab(1).getByLabel('Input scenario',{exact:true}).selectOption('Zero quantity');
+ assert.match(await fcResult(1).innerText(),/Return: 0 paise/);
+ await fcLab(2).getByLabel('Quote call',{exact:true}).selectOption('Discount by position');
+ assert.match(await fcLab(2).locator('.lesson-output pre').first().innerText(),/TypeError/);
+ await fcLab(2).getByRole('button',{name:'Add urgent'}).click();
+ await fcLab(2).getByRole('button',{name:'Add billing'}).click();
+ assert.ok((await fcResult(2).innerText()).includes('["urgent","billing"]'));
+ await fcLab(2).getByLabel('Default list policy',{exact:true}).selectOption('Fresh list with None');
+ await fcLab(2).getByRole('button',{name:'Add urgent'}).click();
+ await fcLab(2).getByRole('button',{name:'Add billing'}).click();
+ assert.ok((await fcResult(2).innerText()).includes('Last result: ["billing"]'));
+ await fcLab(3).getByLabel('Calculation output',{exact:true}).selectOption('Print total');
+ assert.match(await fcLab(3).locator('.lesson-output pre').first().innerText(),/Caller receives: None/);
+ await fcLab(3).getByLabel('Flag implementation',{exact:true}).selectOption('Mutate original list');
+ assert.ok((await fcResult(3).innerText()).includes('Original after call: ["mismatch","large_total"]'));
+ await fcLab(3).getByLabel('Flag implementation',{exact:true}).selectOption('Return new list');
+ assert.ok((await fcResult(3).innerText()).includes('Original after call: ["mismatch"]'));
+ await fcLab(4).getByLabel('Argument scenario',{exact:true}).selectOption('Unknown approved option');
+ assert.match(await fcResult(4).innerText(),/ValueError/);
+ await fcLab(4).getByLabel('Argument scenario',{exact:true}).selectOption('Duplicate invoice ID');
+ assert.match(await fcResult(4).innerText(),/TypeError/);
+ await fcLab(5).getByRole('button',{name:'Increment A'}).click();
+ await fcLab(5).getByRole('button',{name:'Increment A'}).click();
+ await fcLab(5).getByRole('button',{name:'Increment B'}).click();
+ assert.ok((await fcLab(5).locator('.lesson-output pre').first().innerText()).includes('A: 2\nB: 1'));
+ assert.ok((await fcResult(5).innerText()).includes('[False, False]'));
+ await fcLab(5).getByLabel('Loop capture',{exact:true}).selectOption('Default-bound limits');
+ assert.ok((await fcResult(5).innerText()).includes('[True, False]'));
+ await fcLab(5).getByLabel('Amount',{exact:true}).selectOption('500');
+ assert.ok((await fcResult(5).innerText()).includes('[True, True]'));
+ const content=await page.request.get(base+'/api/section-lesson/2/1.5').then(r=>r.json());
+ for(const [i,q] of content.quiz.entries()) await fcScope(5).locator('.lesson-question').nth(i).locator('input[type=radio]').nth(q[2]).check();
+ await fcScope(5).getByRole('button',{name:'Submit assessment'}).click();
+ await fcScope(5).locator('.lesson-score').getByText('100/100',{exact:true}).waitFor();
+ await fcScope(5).getByLabel('Your code, explanation or evidence').fill('A and B are independent; counters are not durable.');
+ await fcScope(5).getByRole('button',{name:'Save assignment'}).click();
+ await fcScope(5).getByText('Assignment saved locally.').waitFor();
+ await page.getByRole('button',{name:'1.5 LEGB scope, closures and nonlocal',exact:true}).click();
+ await page.locator('.section-item.selected').getByText('1.5 LEGB scope, closures and nonlocal',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Single lesson',exact:true}).click();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'OOP classes, objects, self and constructors',exact:true}).waitFor();
+}
 try{
  await page.goto(base);
  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
- if(process.env.FDE_BROWSER_MODULE==='5.16'){
+ if(process.env.FDE_BROWSER_MODULE==='2.1'){
+  assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
+  assert.equal((await page.request.post(base+'/api/section',{data:{id:'2/1.1',action:'open'}})).status(),200);
+  await page.reload();
+  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
+  await page.getByRole('button',{name:'Masterclass tutor',exact:true}).click();
+  await page.getByRole('heading',{name:'Functions, scope and reusable contracts',exact:true}).waitFor();
+  await functionContractChecks();
+  assert.deepEqual(errors,[]);
+  console.log('PASS browser: focused Day 2 Module 1, five lessons, simulations, assessment, assignment and Module 2 navigation.');
+ }else if(process.env.FDE_BROWSER_MODULE==='5.16'){
   assert.equal((await page.request.post(base+'/api/availability',{data:{hours:4}})).status(),200);
   assert.equal((await page.request.post(base+'/api/section',{data:{id:'1/5.16.1',action:'open'}})).status(),200);
   await page.reload();
@@ -521,8 +584,7 @@ try{
  await page.getByRole('heading',{name:'*args, **kwargs and argument unpacking',exact:true}).waitFor();
  await page.getByRole('button',{name:'Next section',exact:true}).click();
  await page.getByRole('heading',{name:'LEGB scope, closures and nonlocal'}).waitFor();
- await page.getByRole('button',{name:'Next section',exact:true}).click();
- await page.getByRole('heading',{name:'OOP classes, objects, self and constructors',exact:true}).waitFor();
+ await functionContractChecks();
  await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
  assert.equal(await page.getByLabel('Course day').inputValue(),'1');
