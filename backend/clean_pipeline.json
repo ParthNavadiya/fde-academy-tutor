@@ -1,0 +1,1587 @@
+{
+  "2/5.1": {
+    "section": {
+      "id": "2/5.1",
+      "number": "5.1",
+      "title": "Generators, decorators, SOLID and dependency injection",
+      "status": "upcoming",
+      "concepts": [
+        "Generators yield values on demand, decorators wrap functions to add behavior, and SOLID guides maintainable class boundaries. Dependency injection supplies required collaborators from outside the service.",
+        "These techniques complement rather than replace each other: stream records, instrument the review step, keep the service independent of vendor code and test through a fake provider."
+      ],
+      "example": "Before consumption, provider.calls=0. Asking for the first two valid documents gives words: 2 and words: 1, and exactly two provider calls.",
+      "tasks": [
+        "Run the pipeline and inspect calls before first consumption.",
+        "Request one result, then another, and check provider count.",
+        "Replace the fake provider with another deterministic implementation without changing the service.",
+        "Explain why blank input may be consumed without a provider call."
+      ],
+      "check": [
+        "Run the pipeline and inspect calls before first consumption.",
+        "Calls start at zero and increase only for requested valid outputs. The fake is replaceable behind the same contract. Filtering may inspect more raw inputs than results."
+      ],
+      "interview": [
+        "What does yield do?",
+        "Produces a value and suspends the generator until advanced again."
+      ],
+      "detail": {
+        "diagram": [
+          "Input iterable of documents",
+          "Generator skips blank or non-text records",
+          "Consumer requests one valid record",
+          "Decorated ReviewService.review delegates to injected provider",
+          "Return result and suspend until next demand"
+        ],
+        "walkthrough": [
+          "A call to review_many returns a generator without running its body. The fake provider has zero calls.",
+          "iter_documents strips and filters text. Invalid records are deliberately skipped in this overview; production ingestion may need explicit rejection records.",
+          "Each requested result enters review; trace calls the original function, then prints a completion message without document content.",
+          "The provider is injected via a narrow Summarizer protocol. The word count is a deterministic simulation, not a real summary.",
+          "islice(stream,2) consumes only two yielded results; it can inspect more inputs because filtering skips blanks. Close the unfinished stream when no longer needed."
+        ],
+        "mistake": "Do not assume laziness means zero memory or that it eliminates all I/O. Converting an entire stream to list consumes it. The demonstration uses preloaded strings; stream real files separately and close owned resources.",
+        "practice_check": "Calls start at zero and increase only for requested valid outputs. The fake is replaceable behind the same contract. Filtering may inspect more raw inputs than results."
+      },
+      "code": "from functools import wraps\nfrom itertools import islice\nfrom typing import Protocol\n\n\ndef trace(function):\n    @wraps(function)\n    def wrapper(*args, **kwargs):\n        result = function(*args, **kwargs)\n        print(\"completed:\", function.__name__)\n        return result\n    return wrapper\n\n\ndef iter_documents(records):\n    for text in records:\n        if isinstance(text, str) and text.strip():\n            yield text.strip()\n\n\nclass Summarizer(Protocol):\n    def summarize(self, text: str) -> str: ...\n\n\nclass FakeSummarizer:\n    def __init__(self):\n        self.calls = 0\n\n    def summarize(self, text: str) -> str:\n        self.calls += 1\n        return f\"words: {len(text.split())}\"\n\n\nclass ReviewService:\n    def __init__(self, provider: Summarizer):\n        self.provider = provider\n\n    @trace\n    def review(self, text: str) -> str:\n        return self.provider.summarize(text)\n\n    def review_many(self, records):\n        for text in iter_documents(records):\n            yield self.review(text)\n\n\nif __name__ == \"__main__\":\n    provider = FakeSummarizer()\n    service = ReviewService(provider)\n    stream = service.review_many([\" Alpha beta \", \" \", \"Gamma\", \"Not consumed\"])\n    print(\"before:\", provider.calls)\n    print(\"first two:\", list(islice(stream, 2)))\n    print(\"calls:\", provider.calls)\n    stream.close()\n"
+    },
+    "teaching": {
+      "intro": [
+        "Generators yield values on demand, decorators wrap functions to add behavior, and SOLID guides maintainable class boundaries. Dependency injection supplies required collaborators from outside the service.",
+        "These techniques complement rather than replace each other: stream records, instrument the review step, keep the service independent of vendor code and test through a fake provider."
+      ],
+      "why": "An FDE may process documents or invoice records on an 8 GB laptop. Request only the work needed, isolate the provider, and keep reusable business logic free from network details.",
+      "diagram": [
+        "Input iterable of documents",
+        "Generator skips blank or non-text records",
+        "Consumer requests one valid record",
+        "Decorated ReviewService.review delegates to injected provider",
+        "Return result and suspend until next demand"
+      ],
+      "comparison": {
+        "title": "One pipeline, four techniques",
+        "headers": [
+          "Technique",
+          "Role",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Generator",
+            "Pull items lazily",
+            "iter_documents"
+          ],
+          [
+            "Decorator",
+            "Additional behavior",
+            "trace"
+          ],
+          [
+            "SOLID",
+            "Clear design boundaries",
+            "ReviewService and Summarizer contract"
+          ],
+          [
+            "Dependency injection",
+            "Supply collaborator",
+            "ReviewService(FakeSummarizer())"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Generator pipeline",
+          "text": "A generator produces a new value only when advanced. A filter can inspect several input items to produce one output."
+        },
+        {
+          "title": "Decorator boundary",
+          "text": "trace wraps one synchronous operation and logs completion only after success. It returns the original result."
+        },
+        {
+          "title": "Design boundary",
+          "text": "ReviewService orchestrates; the provider owns summarizing behavior. Small contracts make future adapters easier to replace."
+        },
+        {
+          "title": "Constructor injection",
+          "text": "Choose the provider at the caller/composition root. This avoids a hard-coded hosted service and enables local tests."
+        },
+        {
+          "title": "FDE limits",
+          "text": "No real AI, paid API or document retrieval occurs. Measure actual memory/latency for production workloads."
+        }
+      ],
+      "interviews": [
+        [
+          "What does yield do?",
+          "Produces a value and suspends the generator until advanced again."
+        ],
+        [
+          "What is a decorator?",
+          "A callable that transforms a function or class; a wrapper can add reusable behavior."
+        ],
+        [
+          "Why use dependency injection?",
+          "Replace collaborators and test business behavior without hard-coded external services."
+        ],
+        [
+          "Does a generator always use constant memory?",
+          "No; producer state, materialized input, buffering and consumption determine memory use."
+        ]
+      ],
+      "assignment": [
+        "Run the pipeline and inspect calls before first consumption.",
+        "Request one result, then another, and check provider count.",
+        "Replace the fake provider with another deterministic implementation without changing the service.",
+        "Explain why blank input may be consumed without a provider call."
+      ],
+      "assignment_answer": "Calls start at zero and increase only for requested valid outputs. The fake is replaceable behind the same contract. Filtering may inspect more raw inputs than results.",
+      "quiz": [
+        [
+          "When is the body of review_many first entered?",
+          [
+            "At generator definition",
+            "When its iterator is advanced",
+            "Immediately when the generator object is assigned",
+            "When the class is imported"
+          ],
+          1,
+          "The generator function returns an iterator whose body runs on advancement."
+        ],
+        [
+          "What does trace add in the example?",
+          [
+            "A successful completion message",
+            "Automatic authorization",
+            "SQL persistence",
+            "Actual AI output"
+          ],
+          0,
+          "The wrapper adds a completion message and preserves the result."
+        ],
+        [
+          "What design makes the provider replaceable?",
+          [
+            "Hard-coded provider class",
+            "Global state",
+            "Constructor injection",
+            "Inheriting from the API client"
+          ],
+          2,
+          "The caller supplies a compatible provider."
+        ],
+        [
+          "If the consumer requests two valid summaries, how many fake provider calls occur?",
+          [
+            "Zero",
+            "Four",
+            "Three",
+            "Two"
+          ],
+          3,
+          "Each yielded summary uses one provider call; blanks are skipped."
+        ],
+        [
+          "Which operation drains all remaining generator items?",
+          [
+            "list(stream)",
+            "iter(stream)",
+            "Creating stream",
+            "Assigning a reference"
+          ],
+          0,
+          "list consumes the iterator to exhaustion."
+        ]
+      ],
+      "lab": "cp-1",
+      "expected_code_output": "before: 0\ncompleted: review\ncompleted: review\nfirst two: ['words: 2', 'words: 1']\ncalls: 2"
+    }
+  },
+  "2/5.2": {
+    "section": {
+      "id": "2/5.2",
+      "number": "5.2",
+      "title": "Iterators, generators and lazy processing",
+      "status": "upcoming",
+      "concepts": [
+        "An iterable supplies an iterator; a generator is an iterator created with yield. Lazy processing advances only as demand requires.",
+        "Manage memory with bounded batches and incremental consumers. Filtering may read several raw items for one output, and input that is already a list is already materialized."
+      ],
+      "example": "Input [' A ',' ','B','C'] yields A, B, C. After first next only A was seen; after second, blank and B were also seen. range(5), size 2 gives (0,1),(2,3),(4,).",
+      "tasks": [
+        "Predict seen after zero, one and two calls to next.",
+        "Create a batch iterator with size 2 over five records; consume one batch at a time.",
+        "Try an empty iterable, size 0 and Boolean size; note when errors occur.",
+        "Explain how to process 1,200 invoice records without collecting all processed batches."
+      ],
+      "check": [
+        "Predict seen after zero, one and two calls to next.",
+        "Before consumption seen is empty; first yield reads A; second reads blank and B. Batches preserve order and the final partial tuple. Size errors appear on iteration."
+      ],
+      "interview": [
+        "What is lazy evaluation?",
+        "Compute or fetch values only as they are needed."
+      ],
+      "detail": {
+        "diagram": [
+          "Build iter_nonblank generator",
+          "No records read before next()",
+          "Advance; record raw item and skip blanks",
+          "Yield next nonblank result",
+          "Consume prefix or bounded batches; stop when source exhausted"
+        ],
+        "walkthrough": [
+          "seen is a demonstration trace; it grows with consumed input and is not a bounded-memory production logger.",
+          "next(stream) runs until a nonblank text is yielded or the iterator is exhausted. Second next inspects a blank and B.",
+          "batches validates positive exact int size when first advanced (including rejecting bool), then pulls at most size values via islice.",
+          "A final partial batch is returned, and empty input yields nothing. No padding or invented items.",
+          "Avoid list(batches(...)) for a huge source unless intentionally collecting; iterate over each tuple and release it."
+        ],
+        "mistake": "Generator-function validation is also deferred until first advancement. Do not claim the observed trace is bounded memory, because seen intentionally accumulates inputs.",
+        "practice_check": "Before consumption seen is empty; first yield reads A; second reads blank and B. Batches preserve order and the final partial tuple. Size errors appear on iteration."
+      },
+      "code": "from itertools import islice\n\n\ndef iter_nonblank(records, seen):\n    for text in records:\n        seen.append(text)\n        if isinstance(text, str) and text.strip():\n            yield text.strip()\n\n\ndef batches(items, size: int):\n    if type(size) is not int or size <= 0:\n        raise ValueError(\"positive integer batch size required\")\n    iterator = iter(items)\n    while batch := tuple(islice(iterator, size)):\n        yield batch\n\n\nif __name__ == \"__main__\":\n    seen = []\n    stream = iter_nonblank([\" A \", \" \", \"B\", \"C\"], seen)\n    print(\"before:\", seen)\n    print(\"first:\", next(stream), \"seen:\", seen)\n    print(\"second:\", next(stream), \"seen:\", seen)\n    print(\"remaining:\", list(stream), \"seen:\", seen)\n    print(\"batches:\", list(batches(range(5), 2)))\n    print(\"empty:\", list(batches([], 2)))\n    try:\n        list(batches(range(5), 0))\n    except ValueError as error:\n        print(\"rejected:\", error)\n"
+    },
+    "teaching": {
+      "intro": [
+        "An iterable supplies an iterator; a generator is an iterator created with yield. Lazy processing advances only as demand requires.",
+        "Manage memory with bounded batches and incremental consumers. Filtering may read several raw items for one output, and input that is already a list is already materialized."
+      ],
+      "why": "RAG ingestion, document chunking and offline ETL can process prefixes or bounded batches without building a complete output list. Memory savings depend on the entire pipeline.",
+      "diagram": [
+        "Build iter_nonblank generator",
+        "No records read before next()",
+        "Advance; record raw item and skip blanks",
+        "Yield next nonblank result",
+        "Consume prefix or bounded batches; stop when source exhausted"
+      ],
+      "comparison": {
+        "title": "Eager vs lazy",
+        "headers": [
+          "Approach",
+          "When work occurs",
+          "Memory consequence"
+        ],
+        "rows": [
+          [
+            "List comprehension",
+            "All items now",
+            "Retains output list"
+          ],
+          [
+            "Generator",
+            "On iteration",
+            "Retains generator state"
+          ],
+          [
+            "islice",
+            "Only requested prefix",
+            "Does not consume beyond requested yielded items"
+          ],
+          [
+            "Bounded batches",
+            "At most size per produced batch",
+            "Batch tuple holds up to size items"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Iterable versus iterator",
+          "text": "An iterable can supply an iterator. A generator itself is a one-pass iterator."
+        },
+        {
+          "title": "yield versus return",
+          "text": "yield suspends and resumes execution; return ends the generator. A generator expression can also produce items lazily."
+        },
+        {
+          "title": "Pull-based filtering",
+          "text": "Requesting one output may require reading multiple inputs, especially if records are rejected or skipped."
+        },
+        {
+          "title": "Bounded batch size",
+          "text": "islice(iterator,size) pulls a bounded prefix. Convert that prefix to tuple for the batch, not the entire source."
+        },
+        {
+          "title": "Production consumption",
+          "text": "Use scoped files and bounded downstream buffers. A list of every batch defeats output-memory savings; a growing trace also consumes memory."
+        }
+      ],
+      "interviews": [
+        [
+          "What is lazy evaluation?",
+          "Compute or fetch values only as they are needed."
+        ],
+        [
+          "What is islice useful for?",
+          "Taking a bounded number of items from an iterable without materializing the rest."
+        ],
+        [
+          "Can a generator prefetch input?",
+          "Its implementation may buffer or inspect several items; yield alone does not guarantee one raw input per output."
+        ],
+        [
+          "Why include a partial final batch?",
+          "Do not discard legitimate final records just because the source length is not divisible by batch size."
+        ]
+      ],
+      "assignment": [
+        "Predict seen after zero, one and two calls to next.",
+        "Create a batch iterator with size 2 over five records; consume one batch at a time.",
+        "Try an empty iterable, size 0 and Boolean size; note when errors occur.",
+        "Explain how to process 1,200 invoice records without collecting all processed batches."
+      ],
+      "assignment_answer": "Before consumption seen is empty; first yield reads A; second reads blank and B. Batches preserve order and the final partial tuple. Size errors appear on iteration.",
+      "quiz": [
+        [
+          "What is seen before the first next(stream)?",
+          [
+            "All inputs",
+            "Only A",
+            "[]",
+            "None"
+          ],
+          2,
+          "Generator body has not started."
+        ],
+        [
+          "How many raw elements have been seen after two yielded values A and B from [' A ',' ','B','C']?",
+          [
+            "Three",
+            "Two",
+            "Four",
+            "One"
+          ],
+          0,
+          "The filter inspects the blank between A and B."
+        ],
+        [
+          "What is the final batch for range(5), size 2?",
+          [
+            "(3,4)",
+            "(4,)",
+            "()",
+            "(4,5)"
+          ],
+          1,
+          "Only one item remains after the first two batches."
+        ],
+        [
+          "When does invalid batch size raise in this generator implementation?",
+          [
+            "At import",
+            "Before generator is created",
+            "Never",
+            "On advancement"
+          ],
+          3,
+          "Generator body including validation is deferred."
+        ],
+        [
+          "What can undermine lazy processing memory savings?",
+          [
+            "Collecting all outputs in a list",
+            "Consuming one bounded batch",
+            "Closing an unused iterator",
+            "Using an iterator contract"
+          ],
+          0,
+          "Full materialization retains all outputs."
+        ]
+      ],
+      "lab": "cp-2",
+      "expected_code_output": "before: []\nfirst: A seen: [' A ']\nsecond: B seen: [' A ', ' ', 'B']\nremaining: ['C'] seen: [' A ', ' ', 'B', 'C']\nbatches: [(0, 1), (2, 3), (4,)]\nempty: []\nrejected: positive integer batch size required"
+    }
+  },
+  "2/5.3": {
+    "section": {
+      "id": "2/5.3",
+      "number": "5.3",
+      "title": "Decorators, SOLID and dependency injection",
+      "status": "upcoming",
+      "concepts": [
+        "Decorators centralize cross-cutting behavior such as instrumentation, outcome logging or validation. A wrapper should preserve results and the intended error contract.",
+        "Dependency injection chooses the provider; SOLID encourages focused responsibilities. The same wrapper works on a successful or failing bound method."
+      ],
+      "example": "Successful review of 'two words' returns words: 2. Failing provider raises RuntimeError and events are start, success, start, error.",
+      "tasks": [
+        "Decorate a successful review with an event list.",
+        "Decorate a failing provider and verify RuntimeError still propagates.",
+        "Try blank text and assert no provider invocation and an error event.",
+        "Explain what changes for async or generator instrumentation."
+      ],
+      "check": [
+        "Decorate a successful review with an event list.",
+        "Successful events are start and success; failures are start and error, followed by the exception. No fake success is returned; metadata remains review."
+      ],
+      "interview": [
+        "What is a decorator factory?",
+        "A callable that takes configuration and returns a decorator."
+      ],
+      "detail": {
+        "diagram": [
+          "Create events list and choose provider",
+          "record_outcome(events) builds decorator",
+          "Wrapper records start",
+          "Call original function exactly once",
+          "Record success/return or record error/re-raise"
+        ],
+        "walkthrough": [
+          "The decorator factory receives an injected events list; decorate captures the original bound method.",
+          "@wraps copies common metadata and exposes __wrapped__. The wrapper forwards positional and keyword arguments.",
+          "On ordinary success append success and return the exact result. On Exception append error and re-raise the original exception.",
+          "The service rejects blank text before provider invocation. The wrapper still records an error for a rejected call.",
+          "The decorator does not handle async functions or generator consumption; in those cases wrapping creation differs from wrapping execution."
+        ],
+        "mistake": "Do not catch everything and return a fake success. Avoid printing raw sensitive prompts. Instrumentation can fail too in production; this local list is a simple educational sink.",
+        "practice_check": "Successful events are start and success; failures are start and error, followed by the exception. No fake success is returned; metadata remains review."
+      },
+      "code": "from functools import wraps\nfrom typing import Protocol\n\n\ndef record_outcome(events: list[str]):\n    def decorate(function):\n        @wraps(function)\n        def wrapper(*args, **kwargs):\n            events.append(\"start:\" + function.__name__)\n            try:\n                result = function(*args, **kwargs)\n            except Exception:\n                events.append(\"error:\" + function.__name__)\n                raise\n            events.append(\"success:\" + function.__name__)\n            return result\n        return wrapper\n    return decorate\n\n\nclass Summarizer(Protocol):\n    def summarize(self, text: str) -> str: ...\n\n\nclass FakeSummarizer:\n    def summarize(self, text: str) -> str:\n        return f\"words: {len(text.split())}\"\n\n\nclass FailingSummarizer:\n    def summarize(self, text: str) -> str:\n        raise RuntimeError(\"provider unavailable\")\n\n\nclass ReviewService:\n    def __init__(self, provider: Summarizer):\n        self.provider = provider\n\n    def review(self, text: str) -> str:\n        if not isinstance(text, str) or not text.strip():\n            raise ValueError(\"nonblank text required\")\n        return self.provider.summarize(text)\n\n\nif __name__ == \"__main__\":\n    events = []\n    successful = record_outcome(events)(ReviewService(FakeSummarizer()).review)\n    failing = record_outcome(events)(ReviewService(FailingSummarizer()).review)\n    print(\"result:\", successful(\"two words\"))\n    try:\n        failing(\"two words\")\n    except RuntimeError as error:\n        print(\"propagated:\", error)\n    print(\"events:\", events)\n    print(\"method:\", successful.__name__)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Decorators centralize cross-cutting behavior such as instrumentation, outcome logging or validation. A wrapper should preserve results and the intended error contract.",
+        "Dependency injection chooses the provider; SOLID encourages focused responsibilities. The same wrapper works on a successful or failing bound method."
+      ],
+      "why": "An FDE wants consistent workflow observability without duplicating logging code or accidentally swallowing provider failures. Local outcome events enable deterministic tests.",
+      "diagram": [
+        "Create events list and choose provider",
+        "record_outcome(events) builds decorator",
+        "Wrapper records start",
+        "Call original function exactly once",
+        "Record success/return or record error/re-raise"
+      ],
+      "comparison": {
+        "title": "Separation of concerns",
+        "headers": [
+          "Component",
+          "Responsibility",
+          "Does not do"
+        ],
+        "rows": [
+          [
+            "ReviewService",
+            "Validate text and orchestrate",
+            "Choose hosted provider"
+          ],
+          [
+            "Summarizer",
+            "Provider operation",
+            "Own workflow logging policy"
+          ],
+          [
+            "record_outcome",
+            "Start/success/error events",
+            "Invent success for failed call"
+          ],
+          [
+            "Caller",
+            "Inject dependencies",
+            "Repeat wrapper implementation"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Decorator factory",
+          "text": "Calling record_outcome(events) returns a decorator, which receives the function and returns a wrapper."
+        },
+        {
+          "title": "Metadata",
+          "text": "functools.wraps helps retain name, docstring and function metadata. It does not fully preserve runtime call behavior by itself."
+        },
+        {
+          "title": "Error propagation",
+          "text": "Record failure and use bare raise to preserve the exception. Do not hide provider failure from orchestration."
+        },
+        {
+          "title": "SOLID relationship",
+          "text": "Keep instrumentation separate from provider/business responsibilities. This does not guarantee perfect single responsibility; track meaningful reasons to change."
+        },
+        {
+          "title": "DI relationship",
+          "text": "Inject a fake or failing provider to test outcomes and inject the event sink to inspect instrumentation without a remote logging service."
+        }
+      ],
+      "interviews": [
+        [
+          "What is a decorator factory?",
+          "A callable that takes configuration and returns a decorator."
+        ],
+        [
+          "Why use functools.wraps?",
+          "To preserve useful wrapped-function metadata and __wrapped__."
+        ],
+        [
+          "What should a wrapper return?",
+          "The wrapped operation's intended result, unless its explicit contract says otherwise."
+        ],
+        [
+          "Should a provider failure be logged as success?",
+          "No; record failure and preserve the error contract or implement an explicit recovery policy."
+        ]
+      ],
+      "assignment": [
+        "Decorate a successful review with an event list.",
+        "Decorate a failing provider and verify RuntimeError still propagates.",
+        "Try blank text and assert no provider invocation and an error event.",
+        "Explain what changes for async or generator instrumentation."
+      ],
+      "assignment_answer": "Successful events are start and success; failures are start and error, followed by the exception. No fake success is returned; metadata remains review.",
+      "quiz": [
+        [
+          "What must the wrapper do with the successful return value?",
+          [
+            "Return it",
+            "Always return None",
+            "Convert it to an error",
+            "Call the provider again"
+          ],
+          0,
+          "The decorator preserves the original successful result."
+        ],
+        [
+          "What happens after a RuntimeError in the wrapped function?",
+          [
+            "Logs success",
+            "Logs error and re-raises",
+            "Returns a dummy result",
+            "Discards all events"
+          ],
+          1,
+          "The wrapper records error and preserves the exception."
+        ],
+        [
+          "What does @wraps help preserve?",
+          [
+            "Provider permissions",
+            "Database commits",
+            "Function metadata",
+            "Model truth"
+          ],
+          2,
+          "wraps preserves metadata such as __name__ and __wrapped__."
+        ],
+        [
+          "What is record_outcome(events) before a function is supplied?",
+          [
+            "Provider call",
+            "Result of review",
+            "Final receipt",
+            "Decorator factory result"
+          ],
+          3,
+          "It returns the decorator that will receive the function."
+        ],
+        [
+          "Why inject a fake provider?",
+          [
+            "Test outcomes without external service calls",
+            "Guarantee factual correctness",
+            "Avoid all tests",
+            "Change the method signature"
+          ],
+          0,
+          "A controlled dependency makes behavior testable offline."
+        ]
+      ],
+      "lab": "cp-3",
+      "expected_code_output": "result: words: 2\npropagated: provider unavailable\nevents: ['start:review', 'success:review', 'start:review', 'error:review']\nmethod: review"
+    }
+  },
+  "2/5.4": {
+    "section": {
+      "id": "2/5.4",
+      "number": "5.4",
+      "title": "Iterable protocol, next and generator exhaustion",
+      "status": "upcoming",
+      "concepts": [
+        "The iterator protocol uses iter(obj) and next(iterator), which returns a value or raises StopIteration. Iterables can often create fresh iterators; an iterator is typically its own iterable.",
+        "Generators are single-pass iterators. Once exhausted, calling iter on the same generator does not restart it; create a fresh generator instead."
+      ],
+      "example": "Two list iterators begin at A; generator consumption yields ['A','B'] then []; fresh generator yields A and B. Closing started tracked generator logs opened, closed.",
+      "tasks": [
+        "Advance two separate iterators on the same list.",
+        "Consume a generator twice and reconstruct a fresh one.",
+        "Use next(iterator,'end') after exhaustion and then next without default.",
+        "Start a tracked generator and close it before the second yield."
+      ],
+      "check": [
+        "Advance two separate iterators on the same list.",
+        "Independent list iterators begin at A. A consumed generator stays exhausted; fresh call yields values again. Exhaustion default returns end, no-default raises StopIteration, started close logs cleanup."
+      ],
+      "interview": [
+        "How does next know iteration has ended?",
+        "The iterator raises StopIteration."
+      ],
+      "detail": {
+        "diagram": [
+          "Create two iterators over same list",
+          "Advance one independently",
+          "Reach exhaustion and observe default or StopIteration",
+          "Consume one generator; second list is empty",
+          "Create fresh generator; close unfinished tracked generator"
+        ],
+        "walkthrough": [
+          "iter(values) returns a list iterator. Two separate iterators can advance independently.",
+          "next(a) returns the next item; after exhaustion next(a) raises StopIteration unless a default is supplied.",
+          "A for loop catches StopIteration internally. Do not manually raise StopIteration inside generator body to signal completion; use return.",
+          "list(stream) consumes remaining outputs. iter(stream) is stream. A new call to document_ids creates a fresh iterator.",
+          "tracked uses try/finally; once it has started, closing before exhaustion runs cleanup. Closing a never-started generator does not execute its body."
+        ],
+        "mistake": "Do not assume all iterables are repeatable or generators restart automatically. Ensure explicit closing/ownership for resources; finally is not a substitute for correctly managing every external handle.",
+        "practice_check": "Independent list iterators begin at A. A consumed generator stays exhausted; fresh call yields values again. Exhaustion default returns end, no-default raises StopIteration, started close logs cleanup."
+      },
+      "code": "def document_ids():\n    yield \"A\"\n    yield \"B\"\n\n\ndef tracked(events):\n    try:\n        events.append(\"opened\")\n        yield \"first\"\n        yield \"second\"\n    finally:\n        events.append(\"closed\")\n\n\nif __name__ == \"__main__\":\n    values = [\"A\", \"B\"]\n    a, b = iter(values), iter(values)\n    print(\"separate iterators:\", next(a), next(b))\n    print(\"next A:\", next(a))\n    print(\"default:\", next(a, \"<end>\"))\n    try:\n        next(a)\n    except StopIteration:\n        print(\"StopIteration\")\n    stream = document_ids()\n    print(\"iterator is self:\", iter(stream) is stream)\n    print(\"consume once:\", list(stream))\n    print(\"exhausted:\", list(stream))\n    print(\"fresh:\", list(document_ids()))\n    events = []\n    resource = tracked(events)\n    print(\"before:\", events)\n    print(\"yield:\", next(resource), events)\n    resource.close()\n    print(\"after close:\", events)\n"
+    },
+    "teaching": {
+      "intro": [
+        "The iterator protocol uses iter(obj) and next(iterator), which returns a value or raises StopIteration. Iterables can often create fresh iterators; an iterator is typically its own iterable.",
+        "Generators are single-pass iterators. Once exhausted, calling iter on the same generator does not restart it; create a fresh generator instead."
+      ],
+      "why": "An FDE must know whether a file/stream can be reused and when resources need closing. Accidentally consuming a stream for logging can leave nothing for inference.",
+      "diagram": [
+        "Create two iterators over same list",
+        "Advance one independently",
+        "Reach exhaustion and observe default or StopIteration",
+        "Consume one generator; second list is empty",
+        "Create fresh generator; close unfinished tracked generator"
+      ],
+      "comparison": {
+        "title": "Iteration behavior",
+        "headers": [
+          "Operation",
+          "List",
+          "Generator"
+        ],
+        "rows": [
+          [
+            "iter(obj)",
+            "New iterator",
+            "Same iterator"
+          ],
+          [
+            "next(obj)",
+            "Not directly",
+            "Next yielded value"
+          ],
+          [
+            "Repeated iteration",
+            "Fresh list iterator",
+            "Exhausted after consumption"
+          ],
+          [
+            "next(iterator, default)",
+            "Default on exhaustion",
+            "Default on exhaustion"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Iterable protocol",
+          "text": "iter asks an object for an iterator, usually via __iter__. next calls the iterator's __next__."
+        },
+        {
+          "title": "StopIteration",
+          "text": "Iterator exhaustion is normal. next(iterator, default) substitutes default only for exhaustion, not other exceptions."
+        },
+        {
+          "title": "Fresh vs exhausted",
+          "text": "List iteration can start again; generator identity is retained and state is consumed. A fresh generator requires a new function call."
+        },
+        {
+          "title": "Resource cleanup",
+          "text": "A started generator with a finally block can perform cleanup when closed or exhausted. Use context managers around real files and resources."
+        },
+        {
+          "title": "FDE stream handling",
+          "text": "Do not materialize a streaming model response just to inspect it and then expect a second consumer to receive it. Decide how to replay or tee with bounded storage."
+        }
+      ],
+      "interviews": [
+        [
+          "How does next know iteration has ended?",
+          "The iterator raises StopIteration."
+        ],
+        [
+          "What does next(iterator, default) do?",
+          "Returns default on exhaustion; unrelated exceptions still propagate."
+        ],
+        [
+          "Can a generator be restarted with iter(generator)?",
+          "No. It returns the same iterator; create a fresh generator."
+        ],
+        [
+          "Why use try/finally inside a generator?",
+          "To release owned resources when a started generator completes or closes."
+        ]
+      ],
+      "assignment": [
+        "Advance two separate iterators on the same list.",
+        "Consume a generator twice and reconstruct a fresh one.",
+        "Use next(iterator,'end') after exhaustion and then next without default.",
+        "Start a tracked generator and close it before the second yield."
+      ],
+      "assignment_answer": "Independent list iterators begin at A. A consumed generator stays exhausted; fresh call yields values again. Exhaustion default returns end, no-default raises StopIteration, started close logs cleanup.",
+      "quiz": [
+        [
+          "Which expression obtains an iterator over a list?",
+          [
+            "next(values)",
+            "iter(values)",
+            "values.__class__",
+            "list(values)"
+          ],
+          1,
+          "iter returns an iterator."
+        ],
+        [
+          "What does next(exhausted_iterator,'end') return?",
+          [
+            "'end'",
+            "The first item",
+            "None regardless of default",
+            "A new iterator"
+          ],
+          0,
+          "The explicit default is returned on exhaustion."
+        ],
+        [
+          "What does iter(stream) is stream mean for a generator?",
+          [
+            "The generator is a list",
+            "It repeats automatically",
+            "It is its own iterator",
+            "It creates a fresh iterator"
+          ],
+          2,
+          "Generator iteration shares its state."
+        ],
+        [
+          "After list(stream) consumes a two-item generator, what is list(stream) again?",
+          [
+            "Two items",
+            "One item",
+            "TypeError",
+            "[]"
+          ],
+          3,
+          "The same generator is exhausted."
+        ],
+        [
+          "What happens to the started tracked generator on close()?",
+          [
+            "Its finally block runs",
+            "It restarts",
+            "It ignores cleanup",
+            "It always produces second"
+          ],
+          0,
+          "close triggers cleanup in this started try/finally generator."
+        ]
+      ],
+      "lab": "cp-4",
+      "expected_code_output": "separate iterators: A A\nnext A: B\ndefault: <end>\nStopIteration\niterator is self: True\nconsume once: ['A', 'B']\nexhausted: []\nfresh: ['A', 'B']\nbefore: []\nyield: first ['opened']\nafter close: ['opened', 'closed']"
+    }
+  },
+  "2/5.5": {
+    "section": {
+      "id": "2/5.5",
+      "number": "5.5",
+      "title": "Decorator wrappers, functools.wraps and arguments",
+      "status": "upcoming",
+      "concepts": [
+        "A decorator wrapper uses *args and **kwargs to receive arbitrary positional and keyword arguments. functools.wraps preserves useful original-function metadata.",
+        "A configured decorator factory can validate a named parameter by binding the real function signature. ParamSpec and TypeVar express preservation of the callable's parameter and result types for static tooling."
+      ],
+      "example": "summarize('one two') returns Review: 2 words; keyword call prefix='Result' returns Result: 2 words. A blank, missing text, or duplicate text raises before wrapped call.",
+      "tasks": [
+        "Call summarize with positional text and keyword text plus prefix.",
+        "Try blank text, missing text and duplicate text; record errors.",
+        "Inspect __name__, __doc__, __wrapped__ and signature.",
+        "Decorate a function with a default text value and verify the default is validated."
+      ],
+      "check": [
+        "Call summarize with positional text and keyword text plus prefix.",
+        "Valid calls preserve returned strings. Blank text raises ValueError; missing or duplicate text raises TypeError from binding. Metadata remains summarize. apply_defaults exposes default text."
+      ],
+      "interview": [
+        "What is *args vs **kwargs?",
+        "*args collects positional arguments; **kwargs collects keyword arguments."
+      ],
+      "detail": {
+        "diagram": [
+          "Configure min_length=3",
+          "Decorator captures signature of function declaring text",
+          "Wrapper binds call and applies defaults",
+          "Validate text type and trimmed length",
+          "Forward original arguments and return result"
+        ],
+        "walkthrough": [
+          "requires_text checks positive exact integer min_length at decoration time. The wrapped function must declare text.",
+          "signature(function) is captured once. bind rejects missing or duplicate arguments before calling the underlying operation.",
+          "BoundArguments maps positional and keyword inputs to names; apply_defaults fills omitted default fields.",
+          "Check the trimmed text length (internal spaces still count). Do not silently alter forwarded text; the function receives original arguments.",
+          "@wraps preserves useful metadata and inspect.signature normally follows __wrapped__. ParamSpec and TypeVar express a typing relation, not runtime validation."
+        ],
+        "mistake": "Do not use kwargs.get('text') alone: it misses positional input. Do not forget to return the result or swallow exceptions. This example handles synchronous regular functions, not async or streaming wrappers.",
+        "practice_check": "Valid calls preserve returned strings. Blank text raises ValueError; missing or duplicate text raises TypeError from binding. Metadata remains summarize. apply_defaults exposes default text."
+      },
+      "code": "from functools import wraps\nfrom inspect import signature\nfrom typing import ParamSpec, TypeVar, Callable\n\nP = ParamSpec(\"P\")\nR = TypeVar(\"R\")\n\n\ndef requires_text(min_length: int):\n    if type(min_length) is not int or min_length <= 0:\n        raise ValueError(\"positive integer min_length required\")\n\n    def decorate(function: Callable[P, R]) -> Callable[P, R]:\n        sig = signature(function)\n        if \"text\" not in sig.parameters:\n            raise TypeError(\"decorated function must declare text\")\n\n        @wraps(function)\n        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:\n            bound = sig.bind(*args, **kwargs)\n            bound.apply_defaults()\n            text = bound.arguments[\"text\"]\n            if not isinstance(text, str) or len(text.strip()) < min_length:\n                raise ValueError(f\"text requires {min_length} characters after stripping\")\n            return function(*args, **kwargs)\n        return wrapper\n    return decorate\n\n\n@requires_text(3)\ndef summarize(text: str, *, prefix: str = \"Review\") -> str:\n    \"\"\"Return a local word-count summary.\"\"\"\n    return f\"{prefix}: {len(text.split())} words\"\n\n\nif __name__ == \"__main__\":\n    print(\"positional:\", summarize(\"one two\"))\n    print(\"keyword:\", summarize(text=\"one two\", prefix=\"Result\"))\n    print(\"name:\", summarize.__name__)\n    print(\"signature:\", signature(summarize))\n    print(\"doc:\", summarize.__doc__)\n    for args, kwargs in [((\" \",), {}), ((), {}), ((\"one\",), {\"text\": \"two\"})]:\n        try:\n            summarize(*args, **kwargs)\n        except (ValueError, TypeError) as error:\n            print(type(error).__name__ + \":\", error)\n"
+    },
+    "teaching": {
+      "intro": [
+        "A decorator wrapper uses *args and **kwargs to receive arbitrary positional and keyword arguments. functools.wraps preserves useful original-function metadata.",
+        "A configured decorator factory can validate a named parameter by binding the real function signature. ParamSpec and TypeVar express preservation of the callable's parameter and result types for static tooling."
+      ],
+      "why": "FDE service decorators often enforce input limits, record latency or trace actions. Reliable wrappers must handle positional and keyword calls, missing/duplicate arguments, defaults and returned values without invoking a rejected operation.",
+      "diagram": [
+        "Configure min_length=3",
+        "Decorator captures signature of function declaring text",
+        "Wrapper binds call and applies defaults",
+        "Validate text type and trimmed length",
+        "Forward original arguments and return result"
+      ],
+      "comparison": {
+        "title": "Wrapper pieces",
+        "headers": [
+          "Piece",
+          "Purpose",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Factory",
+            "Validate configuration",
+            "requires_text(3)"
+          ],
+          [
+            "signature + bind",
+            "Map actual call to declared parameters",
+            "text='one two'"
+          ],
+          [
+            "apply_defaults",
+            "Include omitted defaults",
+            "prefix='Review'"
+          ],
+          [
+            "wraps",
+            "Preserve metadata",
+            "__name__, __wrapped__"
+          ],
+          [
+            "*args/**kwargs",
+            "Forward original call",
+            "function(*args, **kwargs)"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Decorator syntax",
+          "text": "@requires_text(3) is shorthand for summarize = requires_text(3)(summarize). Decoration runs when function is defined."
+        },
+        {
+          "title": "Argument forwarding",
+          "text": "*args captures positional arguments and **kwargs captures named ones. Forward both exactly once to avoid changing behavior."
+        },
+        {
+          "title": "Signature binding",
+          "text": "inspect.signature(...).bind validates argument binding against the original signature. Unlike bind_partial it rejects required missing parameters."
+        },
+        {
+          "title": "Metadata and typing",
+          "text": "wraps copies function metadata and enables introspection; ParamSpec tracks parameters and TypeVar tracks return type. Neither enforces runtime data correctness."
+        },
+        {
+          "title": "Explicit input limits",
+          "text": "Positive minimum length is a domain choice. Real APIs also require appropriate maximum size, authorization, and sensitive-data handling."
+        }
+      ],
+      "interviews": [
+        [
+          "What is *args vs **kwargs?",
+          "*args collects positional arguments; **kwargs collects keyword arguments."
+        ],
+        [
+          "Why use signature.bind?",
+          "It correctly maps both positional and named values and rejects invalid bindings."
+        ],
+        [
+          "What does apply_defaults do?",
+          "Fills default values into the bound arguments mapping."
+        ],
+        [
+          "Does wraps enforce annotations?",
+          "No. It preserves metadata; runtime validation requires explicit code."
+        ]
+      ],
+      "assignment": [
+        "Call summarize with positional text and keyword text plus prefix.",
+        "Try blank text, missing text and duplicate text; record errors.",
+        "Inspect __name__, __doc__, __wrapped__ and signature.",
+        "Decorate a function with a default text value and verify the default is validated."
+      ],
+      "assignment_answer": "Valid calls preserve returned strings. Blank text raises ValueError; missing or duplicate text raises TypeError from binding. Metadata remains summarize. apply_defaults exposes default text.",
+      "quiz": [
+        [
+          "What captures keyword arguments in a wrapper?",
+          [
+            "*args",
+            "**kwargs",
+            "return",
+            "yield"
+          ],
+          1,
+          "**kwargs is the keyword mapping."
+        ],
+        [
+          "Why bind the original signature instead of reading kwargs only?",
+          [
+            "To handle positional and keyword arguments correctly",
+            "To run the function twice",
+            "To skip validation",
+            "To mutate the original function"
+          ],
+          0,
+          "Binding maps all supplied arguments to declared names."
+        ],
+        [
+          "What does apply_defaults do?",
+          [
+            "Execute function",
+            "Remove all parameters",
+            "Populate omitted defaults",
+            "Convert all values to str"
+          ],
+          2,
+          "Defaults are added to the bound argument representation."
+        ],
+        [
+          "What happens if text is supplied positionally and by keyword?",
+          [
+            "Always prefer keyword",
+            "Return both values",
+            "Silently discard one",
+            "TypeError before function call"
+          ],
+          3,
+          "Signature binding rejects multiple values for one parameter."
+        ],
+        [
+          "Which pair helps preserve callable parameter and return typing?",
+          [
+            "ParamSpec and TypeVar",
+            "list and dict",
+            "iter and next",
+            "int and str"
+          ],
+          0,
+          "ParamSpec tracks parameters, TypeVar tracks return type."
+        ]
+      ],
+      "lab": "cp-5",
+      "expected_code_output": "positional: Review: 2 words\nkeyword: Result: 2 words\nname: summarize\nsignature: (text: str, *, prefix: str = 'Review') -> str\ndoc: Return a local word-count summary.\nValueError: text requires 3 characters after stripping\nTypeError: missing a required argument: 'text'\nTypeError: multiple values for argument 'text'"
+    }
+  },
+  "2/5.6": {
+    "section": {
+      "id": "2/5.6",
+      "number": "5.6",
+      "title": "Single responsibility and open-closed design",
+      "status": "upcoming",
+      "concepts": [
+        "Single Responsibility Principle (SRP): a component should have one primary reason to change, aligned with its responsibility. Open-Closed Principle (OCP): support intended extensions without repeatedly modifying stable core policy.",
+        "Separate parsing from summarization and inject a registry of compatible parsers. Register a new format at the composition root instead of adding branches throughout the service."
+      ],
+      "example": "Text sample yields records: 2, CSV sample yields records: 2, extended pipe parser yields records: 3. Original service rejects pipe.",
+      "tasks": [
+        "Run text and CSV inputs and compare record counts.",
+        "Register PipeParser in an extended registry without changing process.",
+        "Verify original service rejects pipe and rejects non-text input.",
+        "Add a new local parser and one behavioral test."
+      ],
+      "check": [
+        "Run text and CSV inputs and compare record counts.",
+        "Text/CSV return 2; extended pipe returns 3. Original rejects unsupported format. A compatible parser may be added at assembly time, while parsing and summary remain separate."
+      ],
+      "interview": [
+        "What is SRP?",
+        "A component should have one primary reason to change aligned with its responsibility."
+      ],
+      "detail": {
+        "diagram": [
+          "Caller selects parser registry",
+          "Service validates input type and supported format",
+          "Delegate parsing to selected implementation",
+          "Summarize resulting rows",
+          "Add pipe parser by composing new registry, core unchanged"
+        ],
+        "walkthrough": [
+          "Parser protocol defines parse(text) -> list[str]. The examples use small in-memory synthetic text.",
+          "TextParser strips and skips blank lines; CsvParser uses csv.reader with StringIO to handle quoted fields/newlines; PipeParser splits pipe-delimited tokens.",
+          "ProcessingService makes a shallow copy of the parser registry. It validates text type and supported format before invoking parser.",
+          "summarize owns deterministic record count, separate from parsing. The controller can decide how to report errors.",
+          "An extended registry adds PipeParser without changing process logic. The original registry still rejects pipe."
+        ],
+        "mistake": "OCP is not a rule never to edit code; fix bugs and evolve contracts as needed. Do not over-engineer an abstraction for every small function. CSV input needs schema and size validation in production, not just parsing.",
+        "practice_check": "Text/CSV return 2; extended pipe returns 3. Original rejects unsupported format. A compatible parser may be added at assembly time, while parsing and summary remain separate."
+      },
+      "code": "import csv\nfrom io import StringIO\nfrom typing import Protocol\n\n\nclass Parser(Protocol):\n    def parse(self, text: str) -> list[str]: ...\n\n\nclass TextParser:\n    def parse(self, text: str) -> list[str]:\n        return [line.strip() for line in text.splitlines() if line.strip()]\n\n\nclass CsvParser:\n    def parse(self, text: str) -> list[str]:\n        return [\" | \".join(row) for row in csv.reader(StringIO(text, newline=\"\")) if row]\n\n\nclass PipeParser:\n    def parse(self, text: str) -> list[str]:\n        return [part.strip() for part in text.split(\"|\") if part.strip()]\n\n\ndef summarize(rows: list[str]) -> str:\n    return f\"records: {len(rows)}\"\n\n\nclass ProcessingService:\n    def __init__(self, parsers: dict[str, Parser]):\n        self.parsers = dict(parsers)\n\n    def process(self, kind: str, text: str) -> str:\n        if not isinstance(text, str):\n            raise TypeError(\"text must be a string\")\n        if not isinstance(kind, str) or kind not in self.parsers:\n            raise ValueError(\"unsupported format\")\n        rows = self.parsers[kind].parse(text)\n        return summarize(rows)\n\n\nif __name__ == \"__main__\":\n    original = {\"text\": TextParser(), \"csv\": CsvParser()}\n    service = ProcessingService(original)\n    print(\"text:\", service.process(\"text\", \"A\\n\\nB\"))\n    print(\"csv:\", service.process(\"csv\", \"A,1\\nB,2\"))\n    extended = ProcessingService({**original, \"pipe\": PipeParser()})\n    print(\"pipe:\", extended.process(\"pipe\", \"A | B | C\"))\n    try:\n        service.process(\"pipe\", \"A | B\")\n    except ValueError as error:\n        print(\"original rejected:\", error)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Single Responsibility Principle (SRP): a component should have one primary reason to change, aligned with its responsibility. Open-Closed Principle (OCP): support intended extensions without repeatedly modifying stable core policy.",
+        "Separate parsing from summarization and inject a registry of compatible parsers. Register a new format at the composition root instead of adding branches throughout the service."
+      ],
+      "why": "FDE customer integrations frequently introduce document formats and adapters. Clear extension points reduce risk to existing customer workflows, while preserving explicit unsupported-format errors.",
+      "diagram": [
+        "Caller selects parser registry",
+        "Service validates input type and supported format",
+        "Delegate parsing to selected implementation",
+        "Summarize resulting rows",
+        "Add pipe parser by composing new registry, core unchanged"
+      ],
+      "comparison": {
+        "title": "Responsibilities and extension points",
+        "headers": [
+          "Component",
+          "Responsibility",
+          "Extension"
+        ],
+        "rows": [
+          [
+            "TextParser",
+            "Split nonblank lines",
+            "New parser independent"
+          ],
+          [
+            "CsvParser",
+            "Parse CSV using standard library",
+            "Quoted CSV syntax"
+          ],
+          [
+            "PipeParser",
+            "Split pipe records",
+            "Register new format"
+          ],
+          [
+            "summarize",
+            "Count parsed records",
+            "Independent policy"
+          ],
+          [
+            "ProcessingService",
+            "Route and orchestrate",
+            "Inject parser registry"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "SRP",
+          "text": "Separate parsing, counting, and orchestrating responsibilities; different input-format changes do not require altering summary policy."
+        },
+        {
+          "title": "OCP",
+          "text": "Design for likely variation. A parser registry enables new compatible format adapters without changing the stable processing method."
+        },
+        {
+          "title": "Parser contract",
+          "text": "All adapters return list[str] for accepted input; behavior must be defined, tested and appropriate for the customer format."
+        },
+        {
+          "title": "Composition root",
+          "text": "Assemble the registry outside the service. The shallow copy prevents later map changes from changing its routing table, but provider objects remain shared."
+        },
+        {
+          "title": "FDE production limits",
+          "text": "Handle untrusted file size, schema, encoding, malformed files and errors before expensive model operations. This lab counts records, not actual AI analysis."
+        }
+      ],
+      "interviews": [
+        [
+          "What is SRP?",
+          "A component should have one primary reason to change aligned with its responsibility."
+        ],
+        [
+          "What is OCP?",
+          "Design stable code with explicit extension points for intended changes."
+        ],
+        [
+          "Why a parser registry?",
+          "Choose a compatible implementation without editing a branch chain for each format."
+        ],
+        [
+          "Does OCP forbid bug fixes?",
+          "No. It is a design guideline, not a ban on modification."
+        ]
+      ],
+      "assignment": [
+        "Run text and CSV inputs and compare record counts.",
+        "Register PipeParser in an extended registry without changing process.",
+        "Verify original service rejects pipe and rejects non-text input.",
+        "Add a new local parser and one behavioral test."
+      ],
+      "assignment_answer": "Text/CSV return 2; extended pipe returns 3. Original rejects unsupported format. A compatible parser may be added at assembly time, while parsing and summary remain separate.",
+      "quiz": [
+        [
+          "Which component should parse a quoted CSV field?",
+          [
+            "CsvParser",
+            "ProcessingService only",
+            "summarize",
+            "A notification provider"
+          ],
+          0,
+          "Parsing syntax belongs in the format adapter."
+        ],
+        [
+          "What principle separates parsing and counting responsibilities?",
+          [
+            "LSP",
+            "SRP",
+            "ISP",
+            "DIP"
+          ],
+          1,
+          "SRP favors a focused reason to change."
+        ],
+        [
+          "How is an additional format supported without editing process?",
+          [
+            "Append a hard-coded branch everywhere",
+            "Change every caller",
+            "Register a compatible parser",
+            "Remove input validation"
+          ],
+          2,
+          "The registry provides an intended extension point."
+        ],
+        [
+          "What should original service do for unsupported pipe format?",
+          [
+            "Guess a parser",
+            "Silently skip input",
+            "Return success",
+            "Raise ValueError"
+          ],
+          3,
+          "Unsupported formats are explicitly rejected."
+        ],
+        [
+          "Is OCP a prohibition on modifying any source code?",
+          [
+            "No",
+            "Yes",
+            "Only for dataclasses",
+            "Only for generators"
+          ],
+          0,
+          "Bug fixes and evolving contracts remain necessary."
+        ]
+      ],
+      "lab": "cp-6",
+      "expected_code_output": "text: records: 2\ncsv: records: 2\npipe: records: 3\noriginal rejected: unsupported format"
+    }
+  },
+  "2/5.7": {
+    "section": {
+      "id": "2/5.7",
+      "number": "5.7",
+      "title": "Liskov, interface segregation and dependency inversion",
+      "status": "upcoming",
+      "concepts": [
+        "Liskov Substitution Principle (LSP): implementations must honor the semantic contract expected by their clients. Interface Segregation Principle (ISP): clients should depend only on operations they need.",
+        "Dependency Inversion Principle (DIP): high-level policy and low-level details depend on abstractions rather than policy depending directly on concrete low-level implementation. Injection is one way to realize this design."
+      ],
+      "example": "Both compatible providers return nonblank strings. BrokenSummarizer triggers ValueError. No health method is necessary for the review interface.",
+      "tasks": [
+        "Run both compatible providers on the same nonblank text.",
+        "Inject BrokenSummarizer and verify rejection.",
+        "Explain why a health check is not required by review.",
+        "Write reusable contract tests for nonblank output and rejection before invocation."
+      ],
+      "check": [
+        "Run both compatible providers on the same nonblank text.",
+        "Compatible providers honor expected output; broken provider violates it despite annotation. The review protocol is narrow; caller selects implementation."
+      ],
+      "interview": [
+        "What is LSP?",
+        "A replacement must satisfy the meaningful behavior promised by the base or interface contract."
+      ],
+      "detail": {
+        "diagram": [
+          "Define minimal Summarizer protocol",
+          "Define separate health capability",
+          "Inject compatible provider into review service",
+          "Validate nonblank input then call summarize",
+          "Validate nonblank string result; reject broken implementation"
+        ],
+        "walkthrough": [
+          "CountSummarizer and PrefixSummarizer return distinct deterministic descriptions with a shared nonblank string contract.",
+          "BrokenSummarizer declares a str return but returns None. Annotation alone does not guarantee semantics.",
+          "ReviewService validates input before call and output afterward. This detects one contract violation, not every possible factual or provider issue.",
+          "HealthCheck is a separate protocol. Review accepts providers without health/admin operations because it only needs summarize.",
+          "DIP is the architectural dependency direction; DI is the assembly mechanism. Both help avoid coupling to one provider or package."
+        ],
+        "mistake": "Do not reduce LSP to isinstance or identical method names. A structurally compatible provider can still violate preconditions, postconditions, error or side-effect semantics. Separate interfaces should reflect client needs, not arbitrary one-method classes.",
+        "practice_check": "Compatible providers honor expected output; broken provider violates it despite annotation. The review protocol is narrow; caller selects implementation."
+      },
+      "code": "from typing import Protocol\n\n\nclass Summarizer(Protocol):\n    def summarize(self, text: str) -> str: ...\n\n\nclass HealthCheck(Protocol):\n    def healthy(self) -> bool: ...\n\n\nclass CountSummarizer:\n    def summarize(self, text: str) -> str:\n        return f\"words: {len(text.split())}\"\n\n\nclass PrefixSummarizer:\n    def summarize(self, text: str) -> str:\n        return \"summary: \" + text[:20]\n\n\nclass BrokenSummarizer:\n    def summarize(self, text: str) -> str:\n        return None  # deliberately violates the return contract\n\n\nclass ReviewService:\n    def __init__(self, provider: Summarizer):\n        self.provider = provider\n\n    def review(self, text: str) -> str:\n        if not isinstance(text, str) or not text.strip():\n            raise ValueError(\"nonblank text required\")\n        output = self.provider.summarize(text)\n        if not isinstance(output, str) or not output.strip():\n            raise ValueError(\"provider must return nonblank text\")\n        return output\n\n\nif __name__ == \"__main__\":\n    for provider in (CountSummarizer(), PrefixSummarizer()):\n        print(type(provider).__name__, ReviewService(provider).review(\"alpha beta\"))\n    try:\n        ReviewService(BrokenSummarizer()).review(\"alpha beta\")\n    except ValueError as error:\n        print(\"contract rejected:\", error)\n    print(\"health required by review:\", False)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Liskov Substitution Principle (LSP): implementations must honor the semantic contract expected by their clients. Interface Segregation Principle (ISP): clients should depend only on operations they need.",
+        "Dependency Inversion Principle (DIP): high-level policy and low-level details depend on abstractions rather than policy depending directly on concrete low-level implementation. Injection is one way to realize this design."
+      ],
+      "why": "AI provider adapters can have different internals but must obey the business contract. A runtime return check and contract tests complement structural type hints; optional admin functions should not pollute the review interface.",
+      "diagram": [
+        "Define minimal Summarizer protocol",
+        "Define separate health capability",
+        "Inject compatible provider into review service",
+        "Validate nonblank input then call summarize",
+        "Validate nonblank string result; reject broken implementation"
+      ],
+      "comparison": {
+        "title": "Three SOLID principles",
+        "headers": [
+          "Principle",
+          "Design question",
+          "Example"
+        ],
+        "rows": [
+          [
+            "LSP",
+            "Can replacement honor promised behavior?",
+            "Nonblank summary for valid text"
+          ],
+          [
+            "ISP",
+            "Does caller depend only on needed operations?",
+            "Summarizer separate from HealthCheck"
+          ],
+          [
+            "DIP",
+            "Does policy depend on abstractions?",
+            "ReviewService depends on Summarizer"
+          ],
+          [
+            "DI",
+            "How is implementation supplied?",
+            "Constructor injection"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "LSP",
+          "text": "Substitutable providers preserve the behavior clients rely on. They can produce different summaries while honoring the stated nonblank output contract."
+        },
+        {
+          "title": "ISP",
+          "text": "A review client needs summarize, not necessarily health, billing or administration. Use focused capabilities."
+        },
+        {
+          "title": "DIP",
+          "text": "High-level ReviewService knows the Summarizer contract rather than concrete vendor details. Low-level adapters implement that contract."
+        },
+        {
+          "title": "DI versus DIP",
+          "text": "Injection passes a collaborator from outside; inversion describes depending on abstractions. Injecting a concrete type can still leave tight architectural coupling."
+        },
+        {
+          "title": "Contract tests",
+          "text": "Run the same behavioral assertions against each provider. Check valid/invalid input and output/failure semantics; real model quality requires separate evaluation."
+        }
+      ],
+      "interviews": [
+        [
+          "What is LSP?",
+          "A replacement must satisfy the meaningful behavior promised by the base or interface contract."
+        ],
+        [
+          "What is ISP?",
+          "Clients should depend on the operations they actually require."
+        ],
+        [
+          "What is DIP?",
+          "High-level policies and low-level implementations depend on abstractions rather than direct concrete coupling."
+        ],
+        [
+          "Are dependency injection and dependency inversion identical?",
+          "No. Injection is a technique for assembly; inversion is a design principle about dependency direction."
+        ]
+      ],
+      "assignment": [
+        "Run both compatible providers on the same nonblank text.",
+        "Inject BrokenSummarizer and verify rejection.",
+        "Explain why a health check is not required by review.",
+        "Write reusable contract tests for nonblank output and rejection before invocation."
+      ],
+      "assignment_answer": "Compatible providers honor expected output; broken provider violates it despite annotation. The review protocol is narrow; caller selects implementation.",
+      "quiz": [
+        [
+          "Which principle requires a replacement provider to honor the behavioral contract?",
+          [
+            "LSP",
+            "SRP",
+            "OCP",
+            "ISP"
+          ],
+          0,
+          "Substitution is about semantic compatibility."
+        ],
+        [
+          "Which principle motivates separate Summarizer and HealthCheck?",
+          [
+            "DIP",
+            "ISP",
+            "OCP",
+            "LSP"
+          ],
+          1,
+          "Clients need not depend on unrelated capabilities."
+        ],
+        [
+          "ReviewService imports an abstraction rather than a fixed vendor implementation. Which principle?",
+          [
+            "SRP",
+            "ISP",
+            "DIP",
+            "LSP"
+          ],
+          2,
+          "The policy depends on an abstraction."
+        ],
+        [
+          "What happens when BrokenSummarizer returns None?",
+          [
+            "Success",
+            "Convert to string automatically",
+            "Call again",
+            "ValueError"
+          ],
+          3,
+          "The service enforces a nonblank string contract."
+        ],
+        [
+          "What is constructor injection?",
+          [
+            "Supplying a collaborator at construction",
+            "Runtime type enforcement",
+            "A subclass-only feature",
+            "An automatic retry"
+          ],
+          0,
+          "Dependency injection is how dependencies are supplied."
+        ]
+      ],
+      "lab": "cp-7",
+      "expected_code_output": "CountSummarizer words: 2\nPrefixSummarizer summary: alpha beta\ncontract rejected: provider must return nonblank text\nhealth required by review: False"
+    }
+  },
+  "2/5.8": {
+    "section": {
+      "id": "2/5.8",
+      "number": "5.8",
+      "title": "Small clean architecture coding exercise",
+      "status": "upcoming",
+      "concepts": [
+        "Clean architecture separates domain contracts, application use cases, adapters and composition. Assemble dependencies at the boundary and keep business behavior independent of vendor details.",
+        "This compact single-file lab demonstrates a validated request, immutable result, injected repository/provider, scoped replay, explicit conflicts, and lazy sequential processing."
+      ],
+      "example": "Before consumption calls=0. First request calls provider once; exact replay remains one; same doc ID in another tenant calls provider again; changed content conflict keeps calls at two and rows at two.",
+      "tasks": [
+        "Run the end-to-end demo and predict calls/rows before and after each step.",
+        "Replay same tenant/doc/content, then try changed content and another tenant.",
+        "Inject a failing or invalid-output fake and verify no record is saved.",
+        "Sketch production additions for durable concurrent review and authorized tenant identity."
+      ],
+      "check": [
+        "Run the end-to-end demo and predict calls/rows before and after each step.",
+        "0 calls before iteration; first 1, replay remains 1, other tenant 2, conflict remains 2. Two rows. Invalid/failed provider output is not saved. Production guarantees require additional architecture."
+      ],
+      "interview": [
+        "What is a clean architecture port?",
+        "An abstraction describing operations a use case needs from external collaborators."
+      ],
+      "detail": {
+        "diagram": [
+          "Validated ReviewRequest with tenant/doc IDs/text",
+          "Compute SHA-256 content fingerprint",
+          "Lookup scoped (tenant, document ID) key",
+          "Replay identical content or reject changed content",
+          "If new, call provider and validate summary; save result",
+          "Yield result; next request waits for consumer"
+        ],
+        "walkthrough": [
+          "ReviewRequest validates nonblank string IDs (max 64 characters) and nonblank text (max 10000); values are frozen. Text fingerprint uses exact UTF-8 content, not normalized content.",
+          "The service assumes a trusted caller has established authorized tenant scope; the tenant string in the lab is not proof of identity.",
+          "A saved result with matching scoped ID and content digest is returned without another provider call; a changed digest raises ValueError before provider use.",
+          "New requests call the injected provider, validate nonblank string output and save the record. Provider error or invalid result prevents save in this sequential example.",
+          "review_many yields results in order on demand and stops on an exception. Memory storage is temporary. Real durability, versioned policy/model cache keys, concurrent uniqueness and authorization need separate design."
+        ],
+        "mistake": "Do not call this transactionally exactly-once or tenant secure: scope keys separate records, but auth, concurrency, durability, versioned review policy and recovery are not implemented. A fingerprint is not encryption; sensitive data retention requires design.",
+        "practice_check": "0 calls before iteration; first 1, replay remains 1, other tenant 2, conflict remains 2. Two rows. Invalid/failed provider output is not saved. Production guarantees require additional architecture."
+      },
+      "code": "from dataclasses import dataclass\nfrom hashlib import sha256\nfrom typing import Iterable, Iterator, Protocol\n\n\n@dataclass(frozen=True)\nclass ReviewRequest:\n    tenant: str\n    document_id: str\n    text: str\n\n    def __post_init__(self):\n        for value in (self.tenant, self.document_id):\n            if not isinstance(value, str) or not value.strip() or len(value) > 64:\n                raise ValueError(\"tenant and document ID require 1 to 64 characters\")\n        if not isinstance(self.text, str) or not self.text.strip() or len(self.text) > 10000:\n            raise ValueError(\"document requires 1 to 10000 characters\")\n\n    def fingerprint(self) -> str:\n        return sha256(self.text.encode(\"utf-8\")).hexdigest()\n\n\n@dataclass(frozen=True)\nclass ReviewResult:\n    tenant: str\n    document_id: str\n    fingerprint: str\n    summary: str\n\n\nclass Summarizer(Protocol):\n    def summarize(self, text: str) -> str: ...\n\n\nclass Repository(Protocol):\n    def get(self, tenant: str, document_id: str) -> ReviewResult | None: ...\n    def save(self, result: ReviewResult) -> None: ...\n\n\nclass MemoryRepository:\n    def __init__(self):\n        self.rows: dict[tuple[str, str], ReviewResult] = {}\n\n    def get(self, tenant: str, document_id: str) -> ReviewResult | None:\n        return self.rows.get((tenant, document_id))\n\n    def save(self, result: ReviewResult) -> None:\n        self.rows[result.tenant, result.document_id] = result\n\n\nclass RecordingSummarizer:\n    def __init__(self):\n        self.calls = 0\n\n    def summarize(self, text: str) -> str:\n        self.calls += 1\n        return f\"words: {len(text.split())}\"\n\n\nclass ReviewService:\n    def __init__(self, provider: Summarizer, repository: Repository):\n        self.provider = provider\n        self.repository = repository\n\n    def review(self, request: ReviewRequest) -> ReviewResult:\n        digest = request.fingerprint()\n        old = self.repository.get(request.tenant, request.document_id)\n        if old is not None:\n            if old.fingerprint != digest:\n                raise ValueError(\"document ID already used with different content\")\n            return old\n        summary = self.provider.summarize(request.text)\n        if not isinstance(summary, str) or not summary.strip():\n            raise ValueError(\"invalid provider response\")\n        result = ReviewResult(request.tenant, request.document_id, digest, summary)\n        self.repository.save(result)\n        return result\n\n    def review_many(self, requests: Iterable[ReviewRequest]) -> Iterator[ReviewResult]:\n        for request in requests:\n            yield self.review(request)\n\n\nif __name__ == \"__main__\":\n    provider = RecordingSummarizer()\n    repository = MemoryRepository()\n    service = ReviewService(provider, repository)\n    a = ReviewRequest(\"a\", \"D1\", \"alpha beta\")\n    b = ReviewRequest(\"b\", \"D1\", \"gamma\")\n    stream = service.review_many([a, a, b])\n    print(\"before:\", provider.calls)\n    print(\"first:\", next(stream).summary, \"calls:\", provider.calls)\n    print(\"replay:\", next(stream).summary, \"calls:\", provider.calls)\n    print(\"other tenant:\", next(stream).summary, \"calls:\", provider.calls)\n    try:\n        service.review(ReviewRequest(\"a\", \"D1\", \"changed\"))\n    except ValueError as error:\n        print(\"conflict:\", error)\n    print(\"rows:\", len(repository.rows), \"calls:\", provider.calls)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Clean architecture separates domain contracts, application use cases, adapters and composition. Assemble dependencies at the boundary and keep business behavior independent of vendor details.",
+        "This compact single-file lab demonstrates a validated request, immutable result, injected repository/provider, scoped replay, explicit conflicts, and lazy sequential processing."
+      ],
+      "why": "An FDE must design testable AI workflows that avoid unnecessary model calls on replay, separate customer keys and reject broken provider responses before storing results. This is an educational in-memory sequential model, not production authorization or exactly-once delivery.",
+      "diagram": [
+        "Validated ReviewRequest with tenant/doc IDs/text",
+        "Compute SHA-256 content fingerprint",
+        "Lookup scoped (tenant, document ID) key",
+        "Replay identical content or reject changed content",
+        "If new, call provider and validate summary; save result",
+        "Yield result; next request waits for consumer"
+      ],
+      "comparison": {
+        "title": "Clean architecture responsibilities",
+        "headers": [
+          "Layer",
+          "Role",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Domain",
+            "Request constraints and result values",
+            "ReviewRequest, ReviewResult"
+          ],
+          [
+            "Application",
+            "Orchestration/replay/conflict rules",
+            "ReviewService"
+          ],
+          [
+            "Ports",
+            "Required contracts",
+            "Summarizer, Repository"
+          ],
+          [
+            "Adapters",
+            "Local implementations",
+            "RecordingSummarizer, MemoryRepository"
+          ],
+          [
+            "Composition",
+            "Assemble dependencies",
+            "Caller creates service"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Domain layer",
+          "text": "Frozen ReviewRequest validates input and ReviewResult carries only scoped key, fingerprint and summary. Ports describe the operations clients need."
+        },
+        {
+          "title": "Application use case",
+          "text": "ReviewService owns replay/conflict/validation/save order, independent of specific memory or model code."
+        },
+        {
+          "title": "Adapter and DI",
+          "text": "RecordingSummarizer counts words locally; MemoryRepository holds results under tenant/document keys. Inject both from the composition root."
+        },
+        {
+          "title": "Lazy, sequential workflow",
+          "text": "The generator processes one request per next call. An exception terminates this simple stream; a production batch may need per-item error envelopes."
+        },
+        {
+          "title": "Production boundaries",
+          "text": "Add authenticated tenant scope, durable uniqueness, transactions or concurrency policy, timeouts, recovery, model/prompt-version cache key, audit and quality evaluation. Replay here is sequential only."
+        }
+      ],
+      "interviews": [
+        [
+          "What is a clean architecture port?",
+          "An abstraction describing operations a use case needs from external collaborators."
+        ],
+        [
+          "Why use scoped repository keys?",
+          "Avoid accidental collisions between different tenant records; authorization is still required."
+        ],
+        [
+          "How does exact replay avoid a provider call?",
+          "The service looks up the scoped key and returns the existing result when the fingerprint matches."
+        ],
+        [
+          "What if provider output is invalid?",
+          "Reject before save; real systems also need explicit recovery and observability."
+        ]
+      ],
+      "assignment": [
+        "Run the end-to-end demo and predict calls/rows before and after each step.",
+        "Replay same tenant/doc/content, then try changed content and another tenant.",
+        "Inject a failing or invalid-output fake and verify no record is saved.",
+        "Sketch production additions for durable concurrent review and authorized tenant identity."
+      ],
+      "assignment_answer": "0 calls before iteration; first 1, replay remains 1, other tenant 2, conflict remains 2. Two rows. Invalid/failed provider output is not saved. Production guarantees require additional architecture.",
+      "quiz": [
+        [
+          "Where does replay/conflict policy belong?",
+          [
+            "Application use case",
+            "CSV parser",
+            "UI color theme",
+            "Provider's word counter"
+          ],
+          0,
+          "The service owns business orchestration rules."
+        ],
+        [
+          "What occurs on identical scoped replay?",
+          [
+            "Always call provider again",
+            "Return stored result without another call",
+            "Delete cached record",
+            "Raise conflict"
+          ],
+          1,
+          "Matching fingerprint returns the existing result."
+        ],
+        [
+          "What occurs for same tenant/doc ID with changed content?",
+          [
+            "Always overwrite",
+            "Use unrelated tenant record",
+            "Raise conflict before provider call",
+            "Return invented summary"
+          ],
+          2,
+          "A different digest for that key is a conflict."
+        ],
+        [
+          "How many rows/calls after first, replay, other tenant, then conflict?",
+          [
+            "3 rows, 4 calls",
+            "1 row, 1 call",
+            "2 rows, 4 calls",
+            "2 rows, 2 calls"
+          ],
+          3,
+          "Replay and conflict do not call provider; other tenant has distinct key."
+        ],
+        [
+          "What guarantee is absent from this sequential memory lab?",
+          [
+            "Production concurrent exactly-once processing",
+            "A scoped dictionary key",
+            "Deterministic fake output",
+            "Validation of nonblank text"
+          ],
+          0,
+          "Concurrent durability and exactly-once semantics require real design."
+        ]
+      ],
+      "lab": "cp-8",
+      "expected_code_output": "before: 0\nfirst: words: 2 calls: 1\nreplay: words: 2 calls: 1\nother tenant: words: 1 calls: 2\nconflict: document ID already used with different content\nrows: 2 calls: 2"
+    }
+  }
+}

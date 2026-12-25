@@ -305,10 +305,91 @@ async function dataContractChecks(){
  await page.getByRole('heading',{name:'Generators, decorators, SOLID and dependency injection',exact:true}).waitFor();
 }
 
+async function cleanPipelineChecks(){
+ await page.getByRole('button',{name:'Read all 8 lessons',exact:true}).click();
+ await page.getByRole('heading',{name:'Small clean architecture coding exercise',exact:true}).waitFor();
+ assert.equal(await page.locator('.section-reader').count(),8);
+ assert.equal(await page.locator('.assessment-block').count(),8);
+ const scope=n=>page.locator('[id="lesson-2-5.'+n+'"]');
+ const lab=n=>scope(n).locator('.file-lab');
+ const result=n=>lab(n).locator('.lesson-output pre').last();
+ assert.match(await result(1).innerText(),/Provider calls: 0/);
+ await lab(1).getByRole('button',{name:'Request next review'}).click();
+ await lab(1).getByRole('button',{name:'Request next review'}).click();
+ assert.match(await result(1).innerText(),/Provider calls: 2/);
+ await lab(2).getByRole('button',{name:'Advance next()'}).click();
+ await lab(2).getByRole('button',{name:'Advance next()'}).click();
+ assert.ok((await lab(2).locator('.lesson-output pre').first().innerText()).includes('Seen: [" A "," ","B"]'));
+ await lab(2).getByLabel('Batch size').selectOption('0');
+ assert.match(await result(2).innerText(),/ValueError/);
+ await lab(3).getByLabel('Review outcome').selectOption('Failing provider');
+ assert.match(await result(3).innerText(),/RuntimeError/);
+ assert.match(await result(3).innerText(),/error:review/);
+ await lab(4).getByRole('button',{name:'next()',exact:true}).click();
+ await lab(4).getByRole('button',{name:'next()',exact:true}).click();
+ await lab(4).getByRole('button',{name:'next()',exact:true}).click();
+ assert.match(await lab(4).locator('.lesson-output pre').first().innerText(),/StopIteration/);
+ await lab(4).getByRole('button',{name:'next(default)',exact:true}).click();
+ assert.match(await lab(4).locator('.lesson-output pre').first().innerText(),/Default: <end>/);
+ await lab(4).getByRole('button',{name:'Start tracked generator'}).click();
+ await lab(4).getByRole('button',{name:'Close tracked generator'}).click();
+ assert.ok((await result(4).innerText()).includes('["opened","closed"]'));
+ await lab(5).getByLabel('Decorated call').selectOption('Keyword text');
+ assert.match(await result(5).innerText(),/Result: 2 words/);
+ await lab(5).getByLabel('Decorated call').selectOption('Duplicate text');
+ assert.match(await result(5).innerText(),/TypeError/);
+ await lab(6).getByLabel('Document format').selectOption('pipe');
+ assert.match(await result(6).innerText(),/unsupported format/);
+ await lab(6).getByRole('button',{name:'Register pipe parser'}).click();
+ assert.match(await result(6).innerText(),/records: 3/);
+ await lab(7).getByLabel('Provider implementation').selectOption('BrokenSummarizer');
+ assert.match(await result(7).innerText(),/ValueError/);
+ await lab(8).getByRole('button',{name:'Submit review'}).click();
+ assert.match(await result(8).innerText(),/Provider calls: 1/);
+ await lab(8).getByLabel('Review request').selectOption('Exact replay');
+ await lab(8).getByRole('button',{name:'Submit review'}).click();
+ assert.match(await result(8).innerText(),/Replay/);
+ assert.match(await result(8).innerText(),/Provider calls: 1/);
+ await lab(8).getByLabel('Review request').selectOption('Changed content');
+ await lab(8).getByRole('button',{name:'Submit review'}).click();
+ assert.match(await result(8).innerText(),/content conflict/);
+ await lab(8).getByLabel('Review request').selectOption('Other tenant');
+ await lab(8).getByRole('button',{name:'Submit review'}).click();
+ assert.match(await result(8).innerText(),/Rows: 2/);
+ assert.match(await result(8).innerText(),/Provider calls: 2/);
+ await lab(8).getByRole('button',{name:'Reset workflow'}).click();
+ await lab(8).getByLabel('Review request').selectOption('Invalid provider output');
+ await lab(8).getByRole('button',{name:'Submit review'}).click();
+ assert.match(await result(8).innerText(),/invalid provider response/);
+ assert.match(await result(8).innerText(),/Rows: 0/);
+ const lesson=await page.request.get(base+'/api/section-lesson/2/5.8').then(r=>r.json());
+ for(const [i,q] of lesson.quiz.entries()) await scope(8).locator('.lesson-question').nth(i).locator('input[type=radio]').nth(q[2]).check();
+ await scope(8).getByRole('button',{name:'Submit assessment'}).click();
+ await scope(8).locator('.lesson-score').getByText('100/100',{exact:true}).waitFor();
+ await scope(8).getByLabel('Your code, explanation or evidence').fill('Sequential replay is not concurrent exactly-once processing.');
+ await scope(8).getByRole('button',{name:'Save assignment'}).click();
+ await scope(8).getByText('Assignment saved locally.').waitFor();
+ await page.getByRole('button',{name:'5.8 Small clean architecture coding exercise',exact:true}).click();
+ await page.locator('.section-item.selected').getByText('5.8 Small clean architecture coding exercise',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Single lesson',exact:true}).click();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'Exceptions and control flow',exact:true}).waitFor();
+}
+
 try{
  await page.goto(base);
  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
- if(process.env.FDE_BROWSER_MODULE==='2.4'){
+ if(process.env.FDE_BROWSER_MODULE==='2.5'){
+  assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
+  assert.equal((await page.request.post(base+'/api/section',{data:{id:'2/5.1',action:'open'}})).status(),200);
+  await page.reload();
+  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
+  await page.getByRole('button',{name:'Masterclass tutor',exact:true}).click();
+  await page.getByRole('heading',{name:'Generators, decorators, SOLID and dependency injection',exact:true}).waitFor();
+  await cleanPipelineChecks();
+  assert.deepEqual(errors,[]);
+  console.log('PASS browser: focused Day 2 Module 5, eight lessons, simulations, assessment, assignment and Day 3 navigation.');
+ }else if(process.env.FDE_BROWSER_MODULE==='2.4'){
   assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
   assert.equal((await page.request.post(base+'/api/section',{data:{id:'2/4.1',action:'open'}})).status(),200);
   await page.reload();
@@ -800,6 +881,7 @@ try{
  await oopClassChecks();
  await oopPillarChecks();
  await dataContractChecks();
+ await cleanPipelineChecks();
  await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
  assert.equal(await page.getByLabel('Course day').inputValue(),'1');
