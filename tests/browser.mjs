@@ -376,10 +376,66 @@ async function cleanPipelineChecks(){
  await page.getByRole('heading',{name:'Exceptions and control flow',exact:true}).waitFor();
 }
 
+async function exceptionFlowChecks(){
+ await page.getByRole('button',{name:'Read all 4 lessons',exact:true}).click();
+ await page.getByRole('heading',{name:'Exception chaining and error taxonomy',exact:true}).waitFor();
+ assert.equal(await page.locator('.section-reader').count(),4);
+ assert.equal(await page.locator('.assessment-block').count(),4);
+ const scope=n=>page.locator('[id="lesson-3-1.'+n+'"]');
+ const lab=n=>scope(n).locator('.file-lab');
+ const result=n=>lab(n).locator('.lesson-output pre').last();
+ await lab(1).getByLabel('Quantity text').selectOption('1001');
+ assert.match(await result(1).innerText(),/review: invalid quantity/);
+ await lab(1).getByLabel('Quantity text').selectOption('1000');
+ assert.match(await result(1).innerText(),/accepted: 1000/);
+ await lab(2).getByLabel('Attempt scenario').selectOption('Invalid integer');
+ assert.match(await result(2).innerText(),/except: invalid integer/);
+ assert.match(await result(2).innerText(),/finally: finished attempt/);
+ await lab(2).getByLabel('Attempt scenario').selectOption('Downstream failure');
+ assert.match(await result(2).innerText(),/RuntimeError propagated/);
+ await lab(3).getByLabel('Document scenario').selectOption('Malformed JSON');
+ assert.match(await result(3).innerText(),/review: malformed JSON/);
+ assert.match(await result(3).innerText(),/Closed: True/);
+ await lab(3).getByLabel('Document scenario').selectOption('Missing file');
+ assert.match(await result(3).innerText(),/Opened: False/);
+ await lab(4).getByLabel('Review scenario').selectOption('Malformed JSON');
+ assert.match(await result(4).innerText(),/400 document needs correction/);
+ assert.match(await result(4).innerText(),/Provider calls: 0/);
+ await lab(4).getByLabel('Review scenario').selectOption('Provider timeout');
+ assert.match(await result(4).innerText(),/503 provider temporarily unavailable/);
+ assert.match(await result(4).innerText(),/Cause: TimeoutError/);
+ await lab(4).getByLabel('Review scenario').selectOption('Invalid provider output');
+ assert.match(await result(4).innerText(),/502 invalid provider response/);
+ await lab(4).getByLabel('Review scenario').selectOption('Unexpected provider bug');
+ assert.match(await result(4).innerText(),/TypeError propagated/);
+ const lesson=await page.request.get(base+'/api/section-lesson/3/1.4').then(r=>r.json());
+ for(const [i,q] of lesson.quiz.entries()) await scope(4).locator('.lesson-question').nth(i).locator('input[type=radio]').nth(q[2]).check();
+ await scope(4).getByRole('button',{name:'Submit assessment'}).click();
+ await scope(4).locator('.lesson-score').getByText('100/100',{exact:true}).waitFor();
+ await scope(4).getByLabel('Your code, explanation or evidence').fill('Preserve the cause and expose safe messages.');
+ await scope(4).getByRole('button',{name:'Save assignment'}).click();
+ await scope(4).getByText('Assignment saved locally.').waitFor();
+ await page.getByRole('button',{name:'1.4 Exception chaining and error taxonomy',exact:true}).click();
+ await page.locator('.section-item.selected').getByText('1.4 Exception chaining and error taxonomy',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Single lesson',exact:true}).click();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'Custom errors, logs and validation',exact:true}).waitFor();
+}
+
 try{
  await page.goto(base);
  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
- if(process.env.FDE_BROWSER_MODULE==='2.5'){
+ if(process.env.FDE_BROWSER_MODULE==='3.1'){
+  assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
+  assert.equal((await page.request.post(base+'/api/section',{data:{id:'3/1.1',action:'open'}})).status(),200);
+  await page.reload();
+  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
+  await page.getByRole('button',{name:'Masterclass tutor',exact:true}).click();
+  await page.getByRole('heading',{name:'Exceptions and control flow',exact:true}).waitFor();
+  await exceptionFlowChecks();
+  assert.deepEqual(errors,[]);
+  console.log('PASS browser: focused Day 3 Module 1, four lessons, simulations, assessment, assignment and Module 2 navigation.');
+ }else if(process.env.FDE_BROWSER_MODULE==='2.5'){
   assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
   assert.equal((await page.request.post(base+'/api/section',{data:{id:'2/5.1',action:'open'}})).status(),200);
   await page.reload();
@@ -882,6 +938,7 @@ try{
  await oopPillarChecks();
  await dataContractChecks();
  await cleanPipelineChecks();
+ await exceptionFlowChecks();
  await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
  assert.equal(await page.getByLabel('Course day').inputValue(),'1');

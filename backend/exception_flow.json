@@ -1,0 +1,791 @@
+{
+  "3/1.1": {
+    "section": {
+      "id": "3/1.1",
+      "number": "1.1",
+      "title": "Exceptions and control flow",
+      "status": "upcoming",
+      "concepts": [
+        "An exception is a Python object that signals an abnormal runtime condition. Control leaves the failing statement and Python searches outward for a matching handler.",
+        "Validate business values deliberately and catch expected failures at a boundary that can make a useful decision. Unexpected programming errors should normally propagate."
+      ],
+      "example": "Input ['4', 'abc', '0', '12', '1001'] produces accepted 4, review, review, accepted 12, review. Valid records after failures still run.",
+      "tasks": [
+        "Predict the five outputs before running the example.",
+        "Test '1', '1000', '1001', '-1', ' 4 ', and '3.5'.",
+        "Try a non-string input and explain the explicit ValueError.",
+        "Modify the business limit to 500 and add matching boundary tests."
+      ],
+      "check": [
+        "Predict the five outputs before running the example.",
+        "Accepted: 1, 1000 and surrounding-whitespace 4. Invalid: 1001, -1, fractional text and non-string inputs. After a 500 limit, 500 passes and 501 fails. Each rejected record is explicitly routed to review."
+      ],
+      "interview": [
+        "What happens when Python raises an exception?",
+        "Normal execution stops at the failing statement and control searches for a matching handler."
+      ],
+      "detail": {
+        "diagram": [
+          "Receive quantity as integer text",
+          "Convert with int and enforce range 1–1000",
+          "If ValueError: mark this record for review",
+          "Otherwise accept the parsed quantity",
+          "Continue to next record"
+        ],
+        "walkthrough": [
+          "parse_quantity requires text and uses int(raw). Python int accepts surrounding whitespace and signed integer text; this is not a strict digits-only format.",
+          "Conversion of 'abc' raises ValueError; a converted 0 or 1001 also fails our illustrative business range through explicit raise.",
+          "Only parse_quantity is in the protected try. The matching handler marks invalid values for review; successful results are produced in else.",
+          "The loop handles a known invalid record individually. A programming bug such as an unexpected TypeError from inside a different code path is not swallowed.",
+          "Do not silently default a malformed quantity to zero. A review outcome is explicit; the example collects a small list, not an unbounded production stream."
+        ],
+        "mistake": "Do not use except: pass or mark failed rows as successful. A syntax error in a file may prevent any of that file from executing; runtime exceptions are different.",
+        "practice_check": "Accepted: 1, 1000 and surrounding-whitespace 4. Invalid: 1001, -1, fractional text and non-string inputs. After a 500 limit, 500 passes and 501 fails. Each rejected record is explicitly routed to review."
+      },
+      "code": "def parse_quantity(raw: str) -> int:\n    \"\"\"Accept integer text and require a quantity from 1 to 1000.\"\"\"\n    if not isinstance(raw, str):\n        raise ValueError(\"quantity must be text\")\n    quantity = int(raw)\n    if not 1 <= quantity <= 1000:\n        raise ValueError(\"quantity outside range\")\n    return quantity\n\n\ndef review_quantities(records):\n    results = []\n    for raw in records:\n        try:\n            quantity = parse_quantity(raw)\n        except ValueError:\n            results.append(\"review: invalid quantity\")\n        else:\n            results.append(f\"accepted: {quantity}\")\n    return results\n\n\nif __name__ == \"__main__\":\n    for result in review_quantities([\"4\", \"abc\", \"0\", \"12\", \"1001\"]):\n        print(result)\n"
+    },
+    "teaching": {
+      "intro": [
+        "An exception is a Python object that signals an abnormal runtime condition. Control leaves the failing statement and Python searches outward for a matching handler.",
+        "Validate business values deliberately and catch expected failures at a boundary that can make a useful decision. Unexpected programming errors should normally propagate."
+      ],
+      "why": "Customer invoice records can contain letters, missing quantities or numbers outside agreed limits. One bad record should become a review item, not stop all valid invoice records or silently become zero.",
+      "diagram": [
+        "Receive quantity as integer text",
+        "Convert with int and enforce range 1–1000",
+        "If ValueError: mark this record for review",
+        "Otherwise accept the parsed quantity",
+        "Continue to next record"
+      ],
+      "comparison": {
+        "title": "Common error categories",
+        "headers": [
+          "Error",
+          "Example",
+          "Expected action"
+        ],
+        "rows": [
+          [
+            "ValueError",
+            "int('abc')",
+            "Validate/reroute input"
+          ],
+          [
+            "TypeError",
+            "unsupported operand or wrong call",
+            "Investigate contract or bug"
+          ],
+          [
+            "KeyError",
+            "required dictionary key missing",
+            "Validate required fields"
+          ],
+          [
+            "FileNotFoundError",
+            "Missing local input file",
+            "Report missing resource"
+          ],
+          [
+            "TimeoutError",
+            "Provider unavailable in time",
+            "Classify transient failure; use bounded policy later"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Exceptions vs ordinary branches",
+          "text": "Use if for predictable business decisions and raise for contract violations. Catch exception classes specifically rather than treating all errors alike."
+        },
+        {
+          "title": "Exception hierarchy",
+          "text": "ValueError and TypeError derive from Exception. KeyboardInterrupt and SystemExit derive directly from BaseException; do not catch BaseException for ordinary business error recovery."
+        },
+        {
+          "title": "Input contracts",
+          "text": "The range 1–1000 is an example business rule. The parse function validates type, integer syntax and numerical range; booleans are rejected because only text is accepted."
+        },
+        {
+          "title": "Continue safely",
+          "text": "The handler applies to a single record, not the whole batch, so valid later records are still processed."
+        },
+        {
+          "title": "FDE customer communication",
+          "text": "Record accepted/review counts and preserve the original row through a controlled review workflow. This demo intentionally returns only non-sensitive status messages; production needs record correlation and durable results."
+        }
+      ],
+      "interviews": [
+        [
+          "What happens when Python raises an exception?",
+          "Normal execution stops at the failing statement and control searches for a matching handler."
+        ],
+        [
+          "Why not catch every exception?",
+          "It can hide defects and cancellation or exit signals; handle only failures whose recovery is defined."
+        ],
+        [
+          "Why is zero a bad fallback for invalid invoice quantity?",
+          "It changes customer business facts and can create incorrect amounts or false success."
+        ],
+        [
+          "Where should exceptions be caught in a batch?",
+          "At the boundary responsible for deciding whether to reject an item, continue or abort."
+        ]
+      ],
+      "assignment": [
+        "Predict the five outputs before running the example.",
+        "Test '1', '1000', '1001', '-1', ' 4 ', and '3.5'.",
+        "Try a non-string input and explain the explicit ValueError.",
+        "Modify the business limit to 500 and add matching boundary tests."
+      ],
+      "assignment_answer": "Accepted: 1, 1000 and surrounding-whitespace 4. Invalid: 1001, -1, fractional text and non-string inputs. After a 500 limit, 500 passes and 501 fails. Each rejected record is explicitly routed to review.",
+      "quiz": [
+        [
+          "What is raised by int('abc')?",
+          [
+            "TypeError",
+            "ValueError",
+            "KeyError",
+            "TimeoutError"
+          ],
+          1,
+          "The argument is text but its contents are not valid integer syntax."
+        ],
+        [
+          "What does parse_quantity('0') do under the range 1–1000?",
+          [
+            "Returns zero",
+            "Returns None",
+            "Raises ValueError",
+            "Raises KeyError"
+          ],
+          2,
+          "The conversion succeeds but the explicit business range rejects zero."
+        ],
+        [
+          "Why place the handler inside the loop?",
+          [
+            "Continue after expected individual input failures",
+            "Run each record in parallel",
+            "Suppress every programming defect",
+            "Guarantee database persistence"
+          ],
+          0,
+          "The scope isolates the recovery decision to a single record."
+        ],
+        [
+          "Which value is accepted by the example?",
+          [
+            "'1001'",
+            "'3.5'",
+            "'-2'",
+            "' 4 '"
+          ],
+          3,
+          "int accepts surrounding whitespace and 4 is within range."
+        ],
+        [
+          "What should happen when an unrelated unexpected bug occurs?",
+          [
+            "Assume success",
+            "Investigate at an appropriate outer error boundary",
+            "Always return zero",
+            "Convert it into a valid invoice"
+          ],
+          1,
+          "Do not mislabel programming errors as accepted business data."
+        ]
+      ],
+      "lab": "ef-1",
+      "expected_code_output": "accepted: 4\nreview: invalid quantity\nreview: invalid quantity\naccepted: 12\nreview: invalid quantity"
+    }
+  },
+  "3/1.2": {
+    "section": {
+      "id": "3/1.2",
+      "number": "1.2",
+      "title": "Try, except, else and finally",
+      "status": "upcoming",
+      "concepts": [
+        "try contains the specific operations whose failures you intend to handle; except handles matching exceptions. else runs only if try reaches its end normally, and finally is used for cleanup.",
+        "Returning from try or except normally still executes finally. A return or exception inside finally can override the pending result or exception, so avoid such control-flow changes in cleanup."
+      ],
+      "example": "Three calls show successful return, expected parse failure, and a downstream RuntimeError. Each records exactly one finally event.",
+      "tasks": [
+        "Predict the event list and return value for raw '4' and 'abc'.",
+        "Call attempt('7', events, fail_after_parse=True); verify RuntimeError and the finally marker.",
+        "Pass None and explain why TypeError propagates even though finally runs.",
+        "Write a small isolated bad example with return in finally, observe suppressed error, and remove that return."
+      ],
+      "check": [
+        "Predict the event list and return value for raw '4' and 'abc'.",
+        "Success: else then finally, returns 4. Invalid integer: except then finally, returns None. Downstream failure: else then finally then RuntimeError to caller. None: TypeError with only finally. Returning from finally can mask errors and should not be used for failure handling."
+      ],
+      "interview": [
+        "When does else execute?",
+        "Only when the try suite finishes normally without an exception or early control transfer."
+      ],
+      "detail": {
+        "diagram": [
+          "Enter try: convert input",
+          "If ValueError: except returns None",
+          "If try completes normally: enter else",
+          "Else may return parsed value or propagate a new failure",
+          "Finally appends finished before caller receives return/error"
+        ],
+        "walkthrough": [
+          "attempt('4') converts successfully, executes else, prepares return 4 and executes finally before the caller receives 4.",
+          "attempt('abc') raises ValueError in try. The handler records invalid integer and returns None, skipping else. Finally still executes.",
+          "attempt('7', fail_after_parse=True) enters else then raises RuntimeError. The earlier except ValueError does not handle exceptions from else; finally executes and RuntimeError propagates.",
+          "Input type mismatches such as int(None) raise TypeError; the except in this deliberately narrow example catches only ValueError.",
+          "Keep cleanup small and avoid return in finally. Ordinary Python control transfers execute finally; abrupt process termination or a machine crash can prevent cleanup."
+        ],
+        "mistake": "Do not put return in finally to force a successful result. Do not put unrelated downstream work inside the same try if its failures should have different classification.",
+        "practice_check": "Success: else then finally, returns 4. Invalid integer: except then finally, returns None. Downstream failure: else then finally then RuntimeError to caller. None: TypeError with only finally. Returning from finally can mask errors and should not be used for failure handling."
+      },
+      "code": "def attempt(raw: str, events: list[str], *, fail_after_parse=False):\n    try:\n        quantity = int(raw)\n    except ValueError:\n        events.append(\"except: invalid integer\")\n        return None\n    else:\n        events.append(f\"else: parsed {quantity}\")\n        if fail_after_parse:\n            raise RuntimeError(\"downstream failed\")\n        return quantity\n    finally:\n        events.append(\"finally: finished attempt\")\n\n\nif __name__ == \"__main__\":\n    for raw, fail in [(\"4\", False), (\"abc\", False), (\"7\", True)]:\n        events = []\n        try:\n            value = attempt(raw, events, fail_after_parse=fail)\n        except RuntimeError:\n            print(\"propagated: downstream failed\")\n        else:\n            print(\"returned:\", value)\n        print(\" -> \".join(events))\n"
+    },
+    "teaching": {
+      "intro": [
+        "try contains the specific operations whose failures you intend to handle; except handles matching exceptions. else runs only if try reaches its end normally, and finally is used for cleanup.",
+        "Returning from try or except normally still executes finally. A return or exception inside finally can override the pending result or exception, so avoid such control-flow changes in cleanup."
+      ],
+      "why": "After a model or input operation, you may need to record completion, close resources and distinguish successful parsing from a downstream failure. Correct control flow prevents false success.",
+      "diagram": [
+        "Enter try: convert input",
+        "If ValueError: except returns None",
+        "If try completes normally: enter else",
+        "Else may return parsed value or propagate a new failure",
+        "Finally appends finished before caller receives return/error"
+      ],
+      "comparison": {
+        "title": "Clause comparison",
+        "headers": [
+          "Clause",
+          "When it runs",
+          "Role"
+        ],
+        "rows": [
+          [
+            "try",
+            "First",
+            "Protect narrow operation"
+          ],
+          [
+            "except",
+            "Matching exception from try",
+            "Recover or translate"
+          ],
+          [
+            "else",
+            "try reaches end normally",
+            "Separate success work"
+          ],
+          [
+            "finally",
+            "Ordinary exit from try/except/else",
+            "Cleanup"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "try scope",
+          "text": "Keep the protected block narrow. If the success processing itself raises an unrelated error, do not accidentally classify it as a parsing error."
+        },
+        {
+          "title": "except matching",
+          "text": "A handler catches its declared type and subclasses. Put specific exception handlers before broader ones."
+        },
+        {
+          "title": "else is not just an if/else",
+          "text": "It requires normal completion of try, not merely the absence of a matching exception: return, break or continue from try skip else."
+        },
+        {
+          "title": "finally executes before pending return",
+          "text": "The pending result or exception is delivered after cleanup finishes normally. Finally is suitable for resource release or a completion marker, not necessarily a success marker."
+        },
+        {
+          "title": "JavaScript bridge",
+          "text": "JavaScript try/catch/finally is familiar from Node.js. Python adds a distinct else clause; ordinary return and throw/raise cleanup semantics are similar."
+        }
+      ],
+      "interviews": [
+        [
+          "When does else execute?",
+          "Only when the try suite finishes normally without an exception or early control transfer."
+        ],
+        [
+          "Does finally run after return in except?",
+          "Yes during ordinary Python execution, before the return reaches the caller."
+        ],
+        [
+          "Can an except catch an exception raised in its else block?",
+          "No; the exception propagates outward unless another handler is provided."
+        ],
+        [
+          "Why avoid return in finally?",
+          "It can override earlier return values or suppress exceptions."
+        ]
+      ],
+      "assignment": [
+        "Predict the event list and return value for raw '4' and 'abc'.",
+        "Call attempt('7', events, fail_after_parse=True); verify RuntimeError and the finally marker.",
+        "Pass None and explain why TypeError propagates even though finally runs.",
+        "Write a small isolated bad example with return in finally, observe suppressed error, and remove that return."
+      ],
+      "assignment_answer": "Success: else then finally, returns 4. Invalid integer: except then finally, returns None. Downstream failure: else then finally then RuntimeError to caller. None: TypeError with only finally. Returning from finally can mask errors and should not be used for failure handling.",
+      "quiz": [
+        [
+          "What is returned for attempt('4', events)?",
+          [
+            "None",
+            "'4'",
+            "4",
+            "RuntimeError"
+          ],
+          2,
+          "The successful conversion returns the integer 4 after finally."
+        ],
+        [
+          "When int('abc') raises ValueError, which events occur?",
+          [
+            "else then finally",
+            "except then finally",
+            "finally then else",
+            "except only"
+          ],
+          1,
+          "A matching handler runs, else is skipped and finally runs."
+        ],
+        [
+          "Which occurrence is NOT handled by an except attached to the try?",
+          [
+            "ValueError from the conversion in try",
+            "A subclass of ValueError raised in try",
+            "ValueError from the else block",
+            "ValueError from a function invoked in try"
+          ],
+          2,
+          "The except handles failures originating in try, not else."
+        ],
+        [
+          "What does return in finally risk doing?",
+          [
+            "Overriding a pending return or exception",
+            "Making every function asynchronous",
+            "Automatically retrying the try block",
+            "Skipping the enclosing function"
+          ],
+          0,
+          "A control-flow change in finally can replace the pending outcome."
+        ],
+        [
+          "Which label best describes a finally event after a failed parse?",
+          [
+            "Business success",
+            "Payment authorized",
+            "Retry completed",
+            "Attempt finished"
+          ],
+          3,
+          "Cleanup signifies the attempt finished, not necessarily succeeded."
+        ]
+      ],
+      "lab": "ef-2",
+      "expected_code_output": "returned: 4\nelse: parsed 4 -> finally: finished attempt\nreturned: None\nexcept: invalid integer -> finally: finished attempt\npropagated: downstream failed\nelse: parsed 7 -> finally: finished attempt"
+    }
+  },
+  "3/1.3": {
+    "section": {
+      "id": "3/1.3",
+      "number": "1.3",
+      "title": "Exception propagation and context managers",
+      "status": "upcoming",
+      "concepts": [
+        "Exceptions propagate up the call stack until a matching handler is found. Put low-level resource handling near the owner, and business-facing error classification at the boundary that can respond.",
+        "A context manager implements enter/exit behavior. A with block can reliably close an acquired file or stream on normal return and exception; a custom __exit__ can also suppress an exception if it returns a truthy value."
+      ],
+      "example": "Input valid JSON yields words: 2 and closed True; malformed syntax and blank text each produce different review messages and closed True. Missing input returns a safe read failure message.",
+      "tasks": [
+        "Run valid JSON, malformed JSON and valid JSON with blank text; verify stream.closed.",
+        "Pass JSON array or null and predict InvalidShape handling.",
+        "Inject an opener raising FileNotFoundError and an opener raising unexpected RuntimeError; compare propagation.",
+        "Use a temporary real file with with open(path, encoding='utf-8') and explain ownership and cleanup."
+      ],
+      "check": [
+        "Run valid JSON, malformed JSON and valid JSON with blank text; verify stream.closed.",
+        "All acquired StringIO streams close after return or known failure. Arrays/null are invalid shape. FileNotFoundError yields safe read failure; RuntimeError propagates. A context manager releases its owned resource even when JSON parsing or processing fails."
+      ],
+      "interview": [
+        "What is exception propagation?",
+        "An unhandled exception leaves the current function and travels through callers until handled."
+      ],
+      "detail": {
+        "diagram": [
+          "Boundary calls review_document",
+          "review_document delegates to read_document",
+          "with opens owned input stream and parses JSON",
+          "Close stream when exiting with",
+          "Expected failures propagate to boundary; return safe outcome"
+        ],
+        "walkthrough": [
+          "The injected open_stream factory allows real files or local StringIO fakes. read_document owns the acquired stream.",
+          "json.load parses JSON. Malformed syntax raises JSONDecodeError, whereas valid JSON with missing or blank text raises our InvalidShape exception.",
+          "When parsing or shape validation raises an exception, the with block closes the stream and the exception travels through review_document.",
+          "The boundary handles JSONDecodeError and InvalidShape separately. OSError represents a read/open failure. Unexpected errors are not captured.",
+          "When opening fails there is no entered resource to close. The context manager does not make failed I/O succeed; choose a safe user message. A custom context manager must clean up partially acquired resources if entry fails."
+        ],
+        "mistake": "Do not confuse valid JSON with valid domain data. Avoid returning raw exception strings with internal paths or customer payloads. Do not close resources owned by another caller unless ownership is explicitly transferred.",
+        "practice_check": "All acquired StringIO streams close after return or known failure. Arrays/null are invalid shape. FileNotFoundError yields safe read failure; RuntimeError propagates. A context manager releases its owned resource even when JSON parsing or processing fails."
+      },
+      "code": "import json\nfrom io import StringIO\n\n\nclass InvalidShape(ValueError):\n    pass\n\n\ndef read_document(open_stream):\n    # The function owns the opened stream, so it also owns cleanup.\n    with open_stream() as stream:\n        document = json.load(stream)\n        if not isinstance(document, dict):\n            raise InvalidShape(\"document must be an object\")\n        text = document.get(\"text\")\n        if not isinstance(text, str) or not text.strip():\n            raise InvalidShape(\"document requires nonblank text\")\n        return text\n\n\ndef review_document(open_stream):\n    text = read_document(open_stream)\n    return f\"words: {len(text.split())}\"\n\n\ndef boundary(open_stream):\n    try:\n        return review_document(open_stream)\n    except json.JSONDecodeError:\n        return \"review: malformed JSON\"\n    except InvalidShape:\n        return \"review: invalid document shape\"\n    except OSError:\n        return \"failed: document could not be read\"\n\n\nif __name__ == \"__main__\":\n    for raw in ['{\"text\":\"alpha beta\"}', '{\"text\":', '{\"text\":\"\"}']:\n        stream = StringIO(raw)\n        print(boundary(lambda: stream), \"| closed:\", stream.closed)\n\n    def missing():\n        raise FileNotFoundError(\"internal file path\")\n\n    print(boundary(missing))\n"
+    },
+    "teaching": {
+      "intro": [
+        "Exceptions propagate up the call stack until a matching handler is found. Put low-level resource handling near the owner, and business-facing error classification at the boundary that can respond.",
+        "A context manager implements enter/exit behavior. A with block can reliably close an acquired file or stream on normal return and exception; a custom __exit__ can also suppress an exception if it returns a truthy value."
+      ],
+      "why": "An FDE may process uploaded JSON documents from local storage. Invalid syntax, wrong document shape, missing file and unexpected errors are different failure modes; opened resources must be released.",
+      "diagram": [
+        "Boundary calls review_document",
+        "review_document delegates to read_document",
+        "with opens owned input stream and parses JSON",
+        "Close stream when exiting with",
+        "Expected failures propagate to boundary; return safe outcome"
+      ],
+      "comparison": {
+        "title": "Failure type and boundary response",
+        "headers": [
+          "Cause",
+          "Class",
+          "Outcome"
+        ],
+        "rows": [
+          [
+            "Malformed syntax",
+            "JSONDecodeError",
+            "Review: malformed JSON"
+          ],
+          [
+            "Wrong data shape",
+            "InvalidShape",
+            "Review: invalid document shape"
+          ],
+          [
+            "Missing or unreadable input",
+            "OSError",
+            "Safe read failure"
+          ],
+          [
+            "Unexpected implementation bug",
+            "RuntimeError, etc.",
+            "Propagate to outer error handling"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Call stack",
+          "text": "Each call adds a frame. If no matching handler exists in the current function, Python unwinds that frame and searches its caller."
+        },
+        {
+          "title": "Working with context managers",
+          "text": "with open_stream() binds the acquired resource. Stream context managers close the stream on block exit; finally-like cleanup happens before the exception reaches the caller."
+        },
+        {
+          "title": "Schema vs syntax",
+          "text": "A JSON array, null or an object lacking text can be valid JSON but violate application requirements. Validate shape separately."
+        },
+        {
+          "title": "Boundary decisions",
+          "text": "A read helper should not manufacture a successful summary after failure. Let expected exceptions reach the layer capable of choosing a review outcome."
+        },
+        {
+          "title": "Operational limits",
+          "text": "The example uses small in-memory data and no live AI. Real uploads need file size, encoding, access and resource limits; do not expose sensitive internal exceptions."
+        }
+      ],
+      "interviews": [
+        [
+          "What is exception propagation?",
+          "An unhandled exception leaves the current function and travels through callers until handled."
+        ],
+        [
+          "Does with automatically catch every exception?",
+          "No. A resource context manager handles enter/exit; whether an exception is suppressed depends on its exit behavior."
+        ],
+        [
+          "What differs between JSON syntax and shape validation?",
+          "Syntax checks parseability; shape checks domain expectations such as a nonblank text field."
+        ],
+        [
+          "Who owns cleanup?",
+          "Usually the code that acquires and owns the resource; agree explicitly if ownership is transferred."
+        ]
+      ],
+      "assignment": [
+        "Run valid JSON, malformed JSON and valid JSON with blank text; verify stream.closed.",
+        "Pass JSON array or null and predict InvalidShape handling.",
+        "Inject an opener raising FileNotFoundError and an opener raising unexpected RuntimeError; compare propagation.",
+        "Use a temporary real file with with open(path, encoding='utf-8') and explain ownership and cleanup."
+      ],
+      "assignment_answer": "All acquired StringIO streams close after return or known failure. Arrays/null are invalid shape. FileNotFoundError yields safe read failure; RuntimeError propagates. A context manager releases its owned resource even when JSON parsing or processing fails.",
+      "quiz": [
+        [
+          "What happens to an exception from read_document when review_document has no handler?",
+          [
+            "It becomes a valid summary",
+            "It propagates to the caller",
+            "It automatically retries",
+            "It is always ignored"
+          ],
+          1,
+          "The caller receives the exception unless a matching handler intercepts it."
+        ],
+        [
+          "Which input is valid JSON but violates the document shape?",
+          [
+            "'{'",
+            "'{text}'",
+            "'null'",
+            "'abc'"
+          ],
+          2,
+          "The JSON null value is syntactically valid but is not the required object."
+        ],
+        [
+          "What is stream.closed after JSON parsing fails inside StringIO's with block?",
+          [
+            "True",
+            "False",
+            "None",
+            "It depends on the JSON contents"
+          ],
+          0,
+          "The context manager closes the acquired stream during block exit."
+        ],
+        [
+          "What should a customer-facing missing-file message avoid?",
+          [
+            "A useful failure category",
+            "A correlation ID",
+            "An instruction to retry when appropriate",
+            "Raw internal paths and sensitive details"
+          ],
+          3,
+          "Return useful safe messages; log authorized diagnostic context separately."
+        ],
+        [
+          "If opening the stream itself raises FileNotFoundError, what runs?",
+          [
+            "The JSON parser still runs",
+            "The body is skipped and the exception reaches the boundary",
+            "The file is parsed as an empty object",
+            "The boundary returns words: 0"
+          ],
+          1,
+          "A failed acquisition prevents entering the with body."
+        ]
+      ],
+      "lab": "ef-3",
+      "expected_code_output": "words: 2 | closed: True\nreview: malformed JSON | closed: True\nreview: invalid document shape | closed: True\nfailed: document could not be read"
+    }
+  },
+  "3/1.4": {
+    "section": {
+      "id": "3/1.4",
+      "number": "1.4",
+      "title": "Exception chaining and error taxonomy",
+      "status": "upcoming",
+      "concepts": [
+        "Exception chaining translates a low-level error into a meaningful domain exception using raise NewError(...) from exc; the original exception remains available as __cause__.",
+        "An error taxonomy separates correctable input failures, temporarily unavailable dependencies, invalid dependency responses and unexpected implementation bugs. Classify before choosing recovery."
+      ],
+      "example": "Valid JSON + ok fake: 200 and one call. Malformed input: 400 and no calls. Timeout: 503 with TimeoutError cause. Invalid provider response: 502. Unexpected TypeError is not converted into success.",
+      "tasks": [
+        "Run the four boundary cases and predict status and provider call counts.",
+        "Inspect __cause__ for malformed JSON and timeout.",
+        "Add a fake returning None; confirm 502 and no success result. Test unexpected TypeError propagation.",
+        "Design a future retry policy: which known errors are candidates, which need input correction, which should be investigated? Explain why idempotency matters."
+      ],
+      "check": [
+        "Run the four boundary cases and predict status and provider call counts.",
+        "200/one call, 400/zero calls, 503/one call, 502/one call. Chained causes are JSONDecodeError and TimeoutError. None is invalid provider response; unexpected TypeError propagates. Only deliberately classified temporary failures are retry candidates, and only with safe bounded policy."
+      ],
+      "interview": [
+        "What does raise NewError from exc do?",
+        "Raises a domain error with the original exception stored as its explicit cause."
+      ],
+      "detail": {
+        "diagram": [
+          "Validate and parse request JSON",
+          "Inject summarizer and call only for valid input",
+          "Translate known network exceptions with raise from",
+          "Validate returned nonblank string",
+          "Boundary maps known domain errors; unexpected bug propagates"
+        ],
+        "walkthrough": [
+          "extract_text checks request length/type, parses JSON and validates object/text shape and limits. A malformed JSONDecodeError becomes InvalidDocument chained to its cause.",
+          "review calls the injected provider only after input validation. It translates TimeoutError and ConnectionError into ProviderUnavailable using explicit chaining.",
+          "A blank or non-string provider result becomes InvalidProviderResponse; successful shape validation does not guarantee factual quality.",
+          "boundary maps InvalidDocument to an illustrative 400, ProviderUnavailable to 503 and InvalidProviderResponse to 502; valid output returns 200. Unexpected TypeError propagates for outer error handling.",
+          "These status codes are a teaching choice for this gateway-like workflow, not a universal HTTP contract. No automatic retry occurs. Real clients need deadlines, bounded retries only for eligible operations, sanitized logging and idempotency where necessary."
+        ],
+        "mistake": "Do not retry all exceptions or return all internal error strings to users. Do not hide a bug by catching Exception and returning a customer-validation error. Raise from preserves root cause but does not automatically make logs safe.",
+        "practice_check": "200/one call, 400/zero calls, 503/one call, 502/one call. Chained causes are JSONDecodeError and TimeoutError. None is invalid provider response; unexpected TypeError propagates. Only deliberately classified temporary failures are retry candidates, and only with safe bounded policy."
+      },
+      "code": "import json\nfrom dataclasses import dataclass\nfrom typing import Protocol\n\n\nclass InvalidDocument(ValueError):\n    pass\n\n\nclass ProviderUnavailable(RuntimeError):\n    pass\n\n\nclass InvalidProviderResponse(RuntimeError):\n    pass\n\n\nclass Summarizer(Protocol):\n    def summarize(self, text: str) -> str: ...\n\n\nclass FakeSummarizer:\n    def __init__(self, mode=\"ok\"):\n        self.mode = mode\n        self.calls = 0\n\n    def summarize(self, text: str) -> str:\n        self.calls += 1\n        if self.mode == \"timeout\":\n            raise TimeoutError(\"internal provider detail\")\n        if self.mode == \"connection\":\n            raise ConnectionError(\"internal connection detail\")\n        if self.mode == \"invalid\":\n            return \"\"\n        if self.mode == \"bug\":\n            raise TypeError(\"unexpected programming error\")\n        return f\"words: {len(text.split())}\"\n\n\ndef extract_text(raw: str) -> str:\n    if not isinstance(raw, str) or len(raw) > 20000:\n        raise InvalidDocument(\"invalid document\")\n    try:\n        document = json.loads(raw)\n    except json.JSONDecodeError as exc:\n        raise InvalidDocument(\"malformed JSON\") from exc\n    if not isinstance(document, dict):\n        raise InvalidDocument(\"invalid document shape\")\n    text = document.get(\"text\")\n    if not isinstance(text, str) or not text.strip() or len(text) > 10000:\n        raise InvalidDocument(\"invalid document text\")\n    return text\n\n\ndef review(raw: str, provider: Summarizer) -> str:\n    text = extract_text(raw)\n    try:\n        result = provider.summarize(text)\n    except (TimeoutError, ConnectionError) as exc:\n        raise ProviderUnavailable(\"provider temporarily unavailable\") from exc\n    if not isinstance(result, str) or not result.strip():\n        raise InvalidProviderResponse(\"invalid provider response\")\n    return result\n\n\n@dataclass(frozen=True)\nclass Outcome:\n    status: int\n    message: str\n\n\ndef boundary(raw: str, provider: Summarizer) -> Outcome:\n    # These are illustrative HTTP-style outcomes, not a running endpoint.\n    try:\n        summary = review(raw, provider)\n    except InvalidDocument:\n        return Outcome(400, \"document needs correction\")\n    except ProviderUnavailable:\n        return Outcome(503, \"provider temporarily unavailable\")\n    except InvalidProviderResponse:\n        return Outcome(502, \"invalid provider response\")\n    return Outcome(200, summary)\n\n\nif __name__ == \"__main__\":\n    valid = '{\"text\":\"alpha beta\"}'\n    for raw, mode in [(valid, \"ok\"), (\"{\", \"ok\"),\n                      (valid, \"timeout\"), (valid, \"invalid\")]:\n        provider = FakeSummarizer(mode)\n        result = boundary(raw, provider)\n        print(result.status, result.message, \"| calls:\", provider.calls)\n\n    try:\n        review(valid, FakeSummarizer(\"timeout\"))\n    except ProviderUnavailable as exc:\n        print(\"cause:\", type(exc.__cause__).__name__)\n\n    try:\n        boundary(valid, FakeSummarizer(\"bug\"))\n    except TypeError:\n        print(\"unexpected error propagated\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Exception chaining translates a low-level error into a meaningful domain exception using raise NewError(...) from exc; the original exception remains available as __cause__.",
+        "An error taxonomy separates correctable input failures, temporarily unavailable dependencies, invalid dependency responses and unexpected implementation bugs. Classify before choosing recovery."
+      ],
+      "why": "AI-backed workflows need useful client responses and safe internal diagnostics. Retry eligibility, input correction and escalation are different decisions. The capstone uses fake providers and illustrative HTTP-style outcomes.",
+      "diagram": [
+        "Validate and parse request JSON",
+        "Inject summarizer and call only for valid input",
+        "Translate known network exceptions with raise from",
+        "Validate returned nonblank string",
+        "Boundary maps known domain errors; unexpected bug propagates"
+      ],
+      "comparison": {
+        "title": "Error taxonomy",
+        "headers": [
+          "Failure",
+          "Teaching outcome",
+          "Next action"
+        ],
+        "rows": [
+          [
+            "InvalidDocument",
+            "400",
+            "Correct input, no provider call"
+          ],
+          [
+            "ProviderUnavailable",
+            "503",
+            "Consider bounded retry or escalation"
+          ],
+          [
+            "InvalidProviderResponse",
+            "502",
+            "Evaluate provider contract; do not trust answer"
+          ],
+          [
+            "Unexpected bug",
+            "Propagates",
+            "Investigate, return safe 500 at outer web boundary"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Domain errors",
+          "text": "Domain names are understandable at the service layer and decouple the boundary from low-level library exception names."
+        },
+        {
+          "title": "Explicit cause",
+          "text": "raise InvalidDocument('malformed JSON') from exc keeps the original JSONDecodeError in __cause__. It can be inspected internally; do not display the full chain to customers."
+        },
+        {
+          "title": "Mapping contracts",
+          "text": "The Outcome dataclass represents status and message. This is not a running FastAPI endpoint. Actual status conventions depend on the system and provider contract."
+        },
+        {
+          "title": "Fail before expensive work",
+          "text": "Validate input before provider invocation; a fake with a calls counter verifies no wasted AI calls for invalid documents."
+        },
+        {
+          "title": "Retry eligibility and trust",
+          "text": "Timeout or connection failure can be transient, but not always safe to repeat. Side effects require idempotency and bounded policy. Nonblank text validation is only a structural check, not factual evaluation."
+        }
+      ],
+      "interviews": [
+        [
+          "What does raise NewError from exc do?",
+          "Raises a domain error with the original exception stored as its explicit cause."
+        ],
+        [
+          "How do you distinguish 400 from 503 in this example?",
+          "400 indicates invalid request; 503 reflects known provider unavailability."
+        ],
+        [
+          "Why avoid retrying invalid customer data?",
+          "Repeating the same invalid input wastes resources without fixing the contract."
+        ],
+        [
+          "Why propagate unexpected TypeError?",
+          "It can indicate a bug; an outer boundary should record safe diagnostics and return a generic error instead of misclassifying it."
+        ]
+      ],
+      "assignment": [
+        "Run the four boundary cases and predict status and provider call counts.",
+        "Inspect __cause__ for malformed JSON and timeout.",
+        "Add a fake returning None; confirm 502 and no success result. Test unexpected TypeError propagation.",
+        "Design a future retry policy: which known errors are candidates, which need input correction, which should be investigated? Explain why idempotency matters."
+      ],
+      "assignment_answer": "200/one call, 400/zero calls, 503/one call, 502/one call. Chained causes are JSONDecodeError and TimeoutError. None is invalid provider response; unexpected TypeError propagates. Only deliberately classified temporary failures are retry candidates, and only with safe bounded policy.",
+      "quiz": [
+        [
+          "Where is the explicit cause stored by raise NewError from exc?",
+          [
+            "__name__",
+            "__cause__",
+            "__doc__",
+            "__annotations__"
+          ],
+          1,
+          "The raised exception's __cause__ refers to the explicitly supplied exception."
+        ],
+        [
+          "Malformed JSON is submitted before provider invocation. Which result matches this demo?",
+          [
+            "503 and one call",
+            "502 and zero calls",
+            "400 and zero calls",
+            "200 and one call"
+          ],
+          2,
+          "Input is rejected before using the provider."
+        ],
+        [
+          "A known TimeoutError from the fake provider is translated to which domain class?",
+          [
+            "ProviderUnavailable",
+            "InvalidDocument",
+            "InvalidProviderResponse",
+            "InvalidShape"
+          ],
+          0,
+          "The service translates only the known dependency failures into ProviderUnavailable."
+        ],
+        [
+          "A fake provider returns an empty string. Which result follows?",
+          [
+            "200 with an empty answer",
+            "400 input error",
+            "503 provider unavailable",
+            "502 invalid provider response"
+          ],
+          3,
+          "The provider responded but the response violates the nonblank-string contract."
+        ],
+        [
+          "Which failure is a possible candidate for later bounded retry evaluation?",
+          [
+            "Invalid JSON with unchanged input",
+            "Provider temporary timeout",
+            "Programming TypeError",
+            "Blank required document text"
+          ],
+          1,
+          "Temporary provider failures may be retryable if the operation and policy permit it."
+        ]
+      ],
+      "lab": "ef-4",
+      "expected_code_output": "200 words: 2 | calls: 1\n400 document needs correction | calls: 0\n503 provider temporarily unavailable | calls: 1\n502 invalid provider response | calls: 1\ncause: TimeoutError\nunexpected error propagated"
+    }
+  }
+}
