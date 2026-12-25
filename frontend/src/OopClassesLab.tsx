@@ -1,0 +1,30 @@
+import {useState} from 'react';
+
+function Result({children}:{children:React.ReactNode}){
+ return <div className="lesson-output" aria-live="polite"><small>Concept simulation — use the Python example for actual execution</small><pre>{children}</pre></div>;
+}
+function Choice({label,value,onChange,options}:{label:string;value:string;onChange:(v:string)=>void;options:string[]}){
+ return <label className="field">{label}<select aria-label={label} value={value} onChange={e=>onChange(e.target.value)}>{options.map(x=><option key={x}>{x}</option>)}</select></label>;
+}
+function Objects(){
+ const [a,setA]=useState('open'),[b,setB]=useState('open'),[action,setAction]=useState('Two independent objects');
+ return <div className="lab file-lab"><h4>Class, object and self</h4><div className="section-actions"><button className="button primary" onClick={()=>{setA('closed');setAction('a.mark_closed(): self = A')}}>Close A</button><button className="button secondary" onClick={()=>{setB('closed');setAction('Ticket.mark_closed(b): self = B')}}>Close B explicitly</button><button className="button secondary" onClick={()=>{setA('closed');setAction('alias.mark_closed(): self = A')}}>Close via alias</button><button className="button secondary" onClick={()=>{setA('open');setB('open');setAction('Two independent objects')}}>Reset objects</button></div><Result>{action+'\nA: '+a+'\nB: '+b+'\nalias is A: True'}</Result><small>alias = a creates another reference, not a copy.</small></div>;
+}
+function Construction(){
+ const [scenario,setScenario]=useState('Valid ID and title'),[a,setA]=useState<string[]>([]),[b,setB]=useState<string[]>([]);
+ const cases:Record<string,string>={'Valid ID and title':'Ticket(1, " Outage ") → title: Outage, status: open, comments: []','Boolean ID':'TypeError: ticket_id must be an integer','String ID':'TypeError: ticket_id must be an integer','Zero ID':'ValueError: ticket_id must be positive','Blank title':'ValueError: title cannot be blank','Non-text title':'TypeError: title must be text'};
+ return <div className="lab file-lab"><h4>Constructor validation and state ownership</h4><Choice label="Constructor input" value={scenario} onChange={setScenario} options={Object.keys(cases)}/><Result>{cases[scenario]}</Result><div className="section-actions"><button className="button primary" onClick={()=>setA(v=>[...v,'Customer contacted'])}>Add comment A</button><button className="button secondary" onClick={()=>setB(v=>[...v,'Filter checked'])}>Add comment B</button><button className="button secondary" onClick={()=>setA(v=>[...v,'Follow-up'])}>Add via alias A</button><button className="button secondary" onClick={()=>{setA([]);setB([])}}>Reset comments</button></div><Result>{'A: '+JSON.stringify(a)+'\nB: '+JSON.stringify(b)+'\nA and B own separate lists.'}</Result></div>;
+}
+function Methods(){
+ const [scenario,setScenario]=useState('Instance close');
+ const cases:Record<string,string>={'Instance close':'a.mark_closed()\nImplicit receiver: self = a\nA becomes closed','Class factory':'Ticket.from_dict(data)\nImplicit receiver: cls = Ticket\nReturn: Ticket','Subclass factory':'SupportTicket.from_dict(data)\nImplicit receiver: cls = SupportTicket\nReturn: SupportTicket','Static valid ID':'Ticket.valid_id(1)\nImplicit receiver: none\nReturn: True','Static boolean ID':'Ticket.valid_id(True)\nImplicit receiver: none\nReturn: False','Extra status field':'Ticket.from_dict({ticket_id, title, status})\nValueError: expected ticket_id and title only'};
+ return <div className="lab file-lab"><h4>Choose the appropriate binding</h4><Choice label="Method call" value={scenario} onChange={setScenario} options={Object.keys(cases)}/><Result>{cases[scenario]}</Result><small>Subclass construction assumes a compatible constructor. The local factory is not an authorization check.</small></div>;
+}
+function Attributes(){
+ const [queue,setQueue]=useState('support'),[mode,setMode]=useState('Fresh instance list'),[comments,setComments]=useState<string[]>([]),[priority,setPriority]=useState('medium'),[message,setMessage]=useState('Ready'),[status,setStatus]=useState('open');
+ function priorityChange(value:string){if(value==='urgent')setMessage('ValueError: priority must be low, medium or high');else{setPriority(value);setMessage('Priority updated');}}
+ return <div className="lab file-lab"><h4>Class attributes and managed properties</h4><div className="section-actions"><button className="button primary" onClick={()=>setQueue('vip')}>Shadow queue on A</button><button className="button secondary" onClick={()=>setQueue('support')}>Reset queue</button></div><Result>{'A queue: '+queue+'\nB queue: support\nClass queue: support'}</Result><Choice label="Comment storage" value={mode} onChange={v=>{setMode(v);setComments([])}} options={['Fresh instance list','Shared class list']}/><button className="button secondary" onClick={()=>setComments(v=>[...v,'A only'])}>Add A comment</button><Result>{'A: '+JSON.stringify(comments)+'\nB: '+JSON.stringify(mode==='Shared class list'?comments:[])}</Result><label className="field">Set candidate priority<select aria-label="Set candidate priority" value={priority} onChange={e=>priorityChange(e.target.value)}>{['low','medium','high','urgent'].map(v=><option key={v}>{v}</option>)}</select></label><div className="section-actions"><button className="button secondary" onClick={()=>{setStatus('closed');setMessage('mark_closed(): A closed')}}>Close A</button><button className="button secondary" onClick={()=>setMessage('AttributeError: status has no setter')}>Assign status directly</button></div><Result>{message+'\nA priority: '+priority+'\nA status: '+status+'\nB priority: medium\nB status: open'}</Result><small>Properties enforce ordinary access conventions, not security. The shared-list mode deliberately demonstrates a bug.</small></div>;
+}
+export default function OopClassesLab({kind}:{kind:string}){
+ switch(kind){case 'oc-1':return <Objects/>;case 'oc-2':return <Construction/>;case 'oc-3':return <Methods/>;case 'oc-4':return <Attributes/>;default:return <p>Unknown OOP class simulation.</p>}
+}

@@ -1,0 +1,806 @@
+{
+  "2/2.1": {
+    "section": {
+      "id": "2/2.1",
+      "number": "2.1",
+      "title": "OOP classes, objects, self and constructors",
+      "status": "upcoming",
+      "concepts": [
+        "Object-oriented programming groups related state and behavior. A class defines the structure and methods; each object is a particular instance. A Ticket can hold an ID, title and state, and expose operations such as mark_closed and summary.",
+        "The first parameter of an ordinary instance method is conventionally named self. Python binds the receiving object automatically when calling a bound instance method. self is not a reserved keyword; use the convention for readable APIs."
+      ],
+      "example": "Ticket A starts open and Ticket B starts open. Call a.mark_closed() and only A becomes closed. Ticket.mark_closed(b) closes B via an explicitly supplied self. alias=a means alias is a returns True.",
+      "tasks": [
+        "Create three Ticket objects using separate class calls.",
+        "Close only ticket 2 and predict all statuses.",
+        "Call Ticket.mark_closed(ticket_3) and explain which object becomes self.",
+        "Assign alias=ticket_1, close via alias, and verify identity using is."
+      ],
+      "check": [
+        "What is self?",
+        "The receiving instance automatically supplied to an ordinary bound instance method."
+      ],
+      "interview": [
+        "Class versus object?",
+        "A class defines structure and behavior; an object is an instance with its own identity and instance attributes."
+      ],
+      "detail": {
+        "diagram": [
+          "Class Ticket: attributes and methods",
+          "Ticket(1, 'Outage') and Ticket(2, 'Filter')",
+          "Two separate instances with open state",
+          "a.mark_closed() binds self to a",
+          "A closed; B remains open"
+        ],
+        "walkthrough": [
+          "Define class Ticket. Its initializer stores ticket_id, title and status on self. The methods reference state through self.",
+          "Calling Ticket(1,'Outage') normally creates an instance through __new__, then initializes it through __init__. This lesson uses normal object creation, not a custom allocator.",
+          "Create a second Ticket. The two objects use the same class definition but have separate instance fields.",
+          "a.mark_closed() passes a implicitly as self; Ticket.mark_closed(a) is an equivalent explicit instance call for this normal method.",
+          "Assign alias=a to create another reference to the same instance, not a copy. Use is to compare identity; equality may be separately defined."
+        ],
+        "mistake": "Using title = title inside __init__ would not attach an attribute to the instance. Assign self.title = title. Assigning b = a aliases A instead of constructing a separate object.",
+        "practice_check": "Separate tickets start open; only the receiver closes. Explicit class-method call syntax passes the object as self. alias is ticket_1 is True, so changes through alias affect ticket_1."
+      },
+      "code": "class Ticket:\n    def __init__(self, ticket_id: int, title: str):\n        self.ticket_id = ticket_id\n        self.title = title\n        self.status = \"open\"\n\n    def mark_closed(self) -> None:\n        self.status = \"closed\"\n\n    def summary(self) -> str:\n        return f\"T{self.ticket_id}: {self.title} ({self.status})\"\n\n\nif __name__ == \"__main__\":\n    a = Ticket(1, \"Outage\")\n    b = Ticket(2, \"Filter\")\n    print(\"before:\", a.summary(), b.summary(), sep=\" | \")\n    a.mark_closed()\n    print(\"after:\", a.status, b.status)\n    # A bound method supplies the receiving object automatically.\n    Ticket.mark_closed(b)\n    print(\"explicit self:\", b.status)\n    alias = a\n    print(\"same object:\", alias is a)\n    print(\"distinct objects:\", a is not b)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Object-oriented programming groups related state and behavior. A class defines the structure and methods; each object is a particular instance. A Ticket can hold an ID, title and state, and expose operations such as mark_closed and summary.",
+        "The first parameter of an ordinary instance method is conventionally named self. Python binds the receiving object automatically when calling a bound instance method. self is not a reserved keyword; use the convention for readable APIs."
+      ],
+      "why": "Your TypeScript service-ticket and billing experience transfers directly: model a business object's state and behavior in one place instead of duplicating status assignments across routes. Business rules and authorization still require explicit enforcement.",
+      "diagram": [
+        "Class Ticket: attributes and methods",
+        "Ticket(1, 'Outage') and Ticket(2, 'Filter')",
+        "Two separate instances with open state",
+        "a.mark_closed() binds self to a",
+        "A closed; B remains open"
+      ],
+      "comparison": {
+        "title": "TypeScript versus Python OOP",
+        "headers": [
+          "Concept",
+          "TypeScript",
+          "Python"
+        ],
+        "rows": [
+          [
+            "Class",
+            "class Ticket",
+            "class Ticket:"
+          ],
+          [
+            "Construct",
+            "new Ticket(...)",
+            "Ticket(...)"
+          ],
+          [
+            "Current instance",
+            "this",
+            "self"
+          ],
+          [
+            "Initialize",
+            "constructor(...)",
+            "__init__(self, ...)"
+          ],
+          [
+            "Method call",
+            "ticket.close()",
+            "ticket.mark_closed()"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Blueprint versus instance",
+          "text": "Use a class for shared method definitions and instance attributes for actual ticket data. Two instances do not become independent merely because two variable names refer to one object."
+        },
+        {
+          "title": "Attribute assignment",
+          "text": "self.ticket_id = ticket_id stores data on the receiving object. Bare ticket_id is a parameter local to the method call."
+        },
+        {
+          "title": "Bound instance methods",
+          "text": "In an ordinary class, a.mark_closed() binds a to self. Ticket.mark_closed(a) supplies it explicitly. Forgetting the required instance raises TypeError."
+        },
+        {
+          "title": "Creation and initialization",
+          "text": "The normal class call creates an object and then calls __init__ to initialize it. __init__ must not return a non-None value; it is not a factory returning a new object."
+        },
+        {
+          "title": "FDE boundaries",
+          "text": "Ticket state and domain operations are useful for customer workflows. Do not treat setting status as proof that a caller is authorized or that a remote system has persisted the change."
+        }
+      ],
+      "interviews": [
+        [
+          "Class versus object?",
+          "A class defines structure and behavior; an object is an instance with its own identity and instance attributes."
+        ],
+        [
+          "Is self a reserved Python keyword?",
+          "No. It is a strongly established convention for the receiving instance parameter."
+        ],
+        [
+          "What is the difference between __new__ and __init__?",
+          "__new__ creates or returns the instance; __init__ initializes an instance and must return None."
+        ],
+        [
+          "Why use a class instead of a dictionary?",
+          "A class can combine state and behavior and centralize its invariants; simple transport records may still be dictionaries or validated models."
+        ]
+      ],
+      "assignment": [
+        "Create three Ticket objects using separate class calls.",
+        "Close only ticket 2 and predict all statuses.",
+        "Call Ticket.mark_closed(ticket_3) and explain which object becomes self.",
+        "Assign alias=ticket_1, close via alias, and verify identity using is."
+      ],
+      "assignment_answer": "Separate tickets start open; only the receiver closes. Explicit class-method call syntax passes the object as self. alias is ticket_1 is True, so changes through alias affect ticket_1.",
+      "quiz": [
+        [
+          "Which expression creates a new Ticket object?",
+          [
+            "Ticket(1, 'Outage')",
+            "Ticket",
+            "a = existing_ticket",
+            "existing_ticket.mark_closed()"
+          ],
+          0,
+          "Calling the class normally constructs an instance."
+        ],
+        [
+          "What does self refer to in a.mark_closed()?",
+          [
+            "The Ticket class",
+            "The ticket title",
+            "The receiving object a",
+            "The previous ticket"
+          ],
+          2,
+          "A normal bound instance method receives the instance."
+        ],
+        [
+          "What happens after a=Ticket(1,'A'); b=Ticket(2,'B'); a.mark_closed()?",
+          [
+            "Both closed",
+            "A closed, B open",
+            "A open, B closed",
+            "Both open"
+          ],
+          1,
+          "Each instance has its own status."
+        ],
+        [
+          "What does alias = a create?",
+          [
+            "A deep copy",
+            "A shallow copy",
+            "A new Ticket with equal fields",
+            "Another reference to a"
+          ],
+          3,
+          "Assignment binds another name to the same object."
+        ],
+        [
+          "What is the job of __init__ in a normal class call?",
+          [
+            "Initialize the created instance",
+            "Return a JSON string",
+            "Run every instance method",
+            "Return a different object"
+          ],
+          0,
+          "__init__ initializes state; it must return None."
+        ]
+      ],
+      "lab": "oc-1",
+      "expected_code_output": "before: | T1: Outage (open) | T2: Filter (open)\nafter: closed open\nexplicit self: closed\nsame object: True\ndistinct objects: True"
+    }
+  },
+  "2/2.2": {
+    "section": {
+      "id": "2/2.2",
+      "number": "2.2",
+      "title": "Object construction and instance state",
+      "status": "upcoming",
+      "concepts": [
+        "A useful initializer creates a valid starting state. A Ticket needs a positive integer ID, nonblank text title, open status and a fresh comments list. Validation happens before storing fields.",
+        "Mutable objects such as lists must be allocated per instance unless sharing is explicitly intended. Assign self.comments = [] inside __init__, and use methods to express state changes."
+      ],
+      "example": "A=Ticket(1,' Outage ') starts with title Outage. Add Customer contacted and close A. B=Ticket(2,'Filter') remains open with no comments. alias=A observes subsequent Follow-up. True ID, zero ID and blank title are rejected.",
+      "tasks": [
+        "Create two valid Ticket objects and test independent title, status and comments.",
+        "Try ID True, ID 0, ID '1', non-text title and whitespace-only title; classify the errors.",
+        "Add comments to A, close A twice, and assert B is open with an empty comments list.",
+        "Assign alias=A, add a comment via alias, and explain why A changes."
+      ],
+      "check": [
+        "Where should per-instance mutable state be created?",
+        "Inside __init__, or an equivalent per-instance factory, so each object gets its own container."
+      ],
+      "interview": [
+        "Why validate in __init__?",
+        "Prevent ordinary construction of incomplete or invalid state; untrusted input still needs the appropriate boundary validation."
+      ],
+      "detail": {
+        "diagram": [
+          "Raw constructor arguments",
+          "Check exact type and required values",
+          "Assign self.ticket_id and normalized title",
+          "Allocate fresh self.comments and open status",
+          "Instance methods change one receiver"
+        ],
+        "walkthrough": [
+          "Check type(ticket_id) is int to avoid accepting True as 1, and require ticket_id > 0. Reject invalid type with TypeError and invalid value with ValueError.",
+          "Reject non-text and blank titles, then use strip() before storing the title.",
+          "Initialize self.status to open and self.comments to a new list for every constructor call.",
+          "add_comment validates and normalizes text. mark_closed sets the state to closed; repeating mark_closed leaves the same final state.",
+          "A second instance remains unchanged. Another variable bound to the same instance observes changes; Python references do not automatically copy objects."
+        ],
+        "mistake": "Do not define comments=[] at class scope or as a mutable default argument. Do not assign self.comments from an externally owned mutable list without deciding whether to copy or intentionally share.",
+        "practice_check": "TypeError for True, string ID and non-text title; ValueError for zero/negative ID and blank title. A and B have different comments lists; repeating close is idempotent for this simple in-memory operation. alias refers to A, not a copy."
+      },
+      "code": "class Ticket:\n    def __init__(self, ticket_id: int, title: str):\n        if type(ticket_id) is not int:\n            raise TypeError(\"ticket_id must be an integer\")\n        if ticket_id <= 0:\n            raise ValueError(\"ticket_id must be positive\")\n        if not isinstance(title, str):\n            raise TypeError(\"title must be text\")\n        if not title.strip():\n            raise ValueError(\"title cannot be blank\")\n\n        self.ticket_id = ticket_id\n        self.title = title.strip()\n        self.status = \"open\"\n        self.comments: list[str] = []\n\n    def add_comment(self, comment: str) -> None:\n        if not isinstance(comment, str):\n            raise TypeError(\"comment must be text\")\n        if not comment.strip():\n            raise ValueError(\"comment cannot be blank\")\n        self.comments.append(comment.strip())\n\n    def mark_closed(self) -> None:\n        # Repeating this operation keeps the same closed state.\n        self.status = \"closed\"\n\n\nif __name__ == \"__main__\":\n    a = Ticket(1, \" Outage \")\n    b = Ticket(2, \"Filter\")\n    a.add_comment(\"Customer contacted\")\n    a.mark_closed()\n    print(\"A:\", a.title, a.status, a.comments)\n    print(\"B:\", b.title, b.status, b.comments)\n    alias = a\n    alias.add_comment(\"Follow-up\")\n    print(\"alias:\", alias is a, a.comments)\n    for ticket_id, title in [(True, \"Outage\"), (0, \"Outage\"), (2, \" \")]:\n        try:\n            Ticket(ticket_id, title)\n        except (TypeError, ValueError) as error:\n            print(type(error).__name__, str(error))\n"
+    },
+    "teaching": {
+      "intro": [
+        "A useful initializer creates a valid starting state. A Ticket needs a positive integer ID, nonblank text title, open status and a fresh comments list. Validation happens before storing fields.",
+        "Mutable objects such as lists must be allocated per instance unless sharing is explicitly intended. Assign self.comments = [] inside __init__, and use methods to express state changes."
+      ],
+      "why": "When an FDE processes service requests from multiple customers, each request object must have its own comments, state and metadata. A shared list can expose unrelated customer information. Validate data at the boundary and model valid initial state.",
+      "diagram": [
+        "Raw constructor arguments",
+        "Check exact type and required values",
+        "Assign self.ticket_id and normalized title",
+        "Allocate fresh self.comments and open status",
+        "Instance methods change one receiver"
+      ],
+      "comparison": {
+        "title": "Constructor contract",
+        "headers": [
+          "Input or operation",
+          "Requirement",
+          "Expected outcome"
+        ],
+        "rows": [
+          [
+            "ticket_id=1",
+            "Positive exact int",
+            "Valid"
+          ],
+          [
+            "ticket_id=True",
+            "bool is not accepted",
+            "TypeError"
+          ],
+          [
+            "ticket_id=0",
+            "Positive required",
+            "ValueError"
+          ],
+          [
+            "title='  '",
+            "Nonblank text",
+            "ValueError"
+          ],
+          [
+            "comments",
+            "New list per object",
+            "Independent"
+          ],
+          [
+            "mark_closed twice",
+            "Same final status",
+            "Closed"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Constructor signature",
+          "text": "The required constructor inputs are ticket_id and title. Calling Ticket without a required argument fails during binding. The instance is supplied automatically to __init__."
+        },
+        {
+          "title": "Validation before initialization",
+          "text": "The example rejects type and value errors explicitly. The positive ID rule is illustrative, not a universal ticket-system schema."
+        },
+        {
+          "title": "Independent instance state",
+          "text": "Each call executes self.comments = []. It does not reuse a list from another ticket. Test a.comments is not b.comments."
+        },
+        {
+          "title": "State transition and aliasing",
+          "text": "mark_closed sets status; repeated calls leave closed state. Aliasing does not create independent state. A shallow copy of an object can still share nested lists."
+        },
+        {
+          "title": "Production boundary",
+          "text": "This in-memory Ticket intentionally does not implement persistence, ownership/authorization or concurrent state transitions. A service should enforce those requirements."
+        }
+      ],
+      "interviews": [
+        [
+          "Why validate in __init__?",
+          "Prevent ordinary construction of incomplete or invalid state; untrusted input still needs the appropriate boundary validation."
+        ],
+        [
+          "Does a type annotation enforce ticket_id?",
+          "No. The exact int check and value check do the runtime enforcement."
+        ],
+        [
+          "Why is self.comments=[] useful here?",
+          "It creates a fresh mutable list for each constructor call."
+        ],
+        [
+          "Is assigning alias=a a copy?",
+          "No; both names reference the same instance."
+        ]
+      ],
+      "assignment": [
+        "Create two valid Ticket objects and test independent title, status and comments.",
+        "Try ID True, ID 0, ID '1', non-text title and whitespace-only title; classify the errors.",
+        "Add comments to A, close A twice, and assert B is open with an empty comments list.",
+        "Assign alias=A, add a comment via alias, and explain why A changes."
+      ],
+      "assignment_answer": "TypeError for True, string ID and non-text title; ValueError for zero/negative ID and blank title. A and B have different comments lists; repeating close is idempotent for this simple in-memory operation. alias refers to A, not a copy.",
+      "quiz": [
+        [
+          "Which statement creates a fresh list for every Ticket instance?",
+          [
+            "comments=[] at class scope",
+            "self.comments=[] inside __init__",
+            "def __init__(self, comments=[])",
+            "self.comments=Ticket.comments"
+          ],
+          1,
+          "The list expression inside __init__ is evaluated per call."
+        ],
+        [
+          "What does Ticket(True,'Outage') raise in lesson 2?",
+          [
+            "ValueError",
+            "AttributeError",
+            "TypeError",
+            "No exception"
+          ],
+          2,
+          "The exact int check rejects bool."
+        ],
+        [
+          "What status does a successfully constructed ticket initially have?",
+          [
+            "open",
+            "closed",
+            "pending",
+            "None"
+          ],
+          0,
+          "The constructor initializes status to open."
+        ],
+        [
+          "a.add_comment('Follow-up') then alias=a. What does alias.comments refer to?",
+          [
+            "A new empty list",
+            "A snapshot tuple",
+            "Only class comments",
+            "The same list held by a"
+          ],
+          3,
+          "The alias points to the same Ticket object."
+        ],
+        [
+          "Why call title.strip() after validation?",
+          [
+            "Convert the title to an integer",
+            "Normalize surrounding whitespace in a nonblank title",
+            "Make the title global",
+            "Automatically authorize the caller"
+          ],
+          1,
+          "Whitespace normalization is part of this title contract."
+        ]
+      ],
+      "lab": "oc-2",
+      "expected_code_output": "A: Outage closed ['Customer contacted']\nB: Filter open []\nalias: True ['Customer contacted', 'Follow-up']\nTypeError ticket_id must be an integer\nValueError ticket_id must be positive\nValueError title cannot be blank"
+    }
+  },
+  "2/2.3": {
+    "section": {
+      "id": "2/2.3",
+      "number": "2.3",
+      "title": "Class, static and instance methods",
+      "status": "upcoming",
+      "concepts": [
+        "Python offers three common method-binding modes. An ordinary instance method receives self. A classmethod receives cls, the class through which the method is called. A staticmethod receives neither automatically.",
+        "The decorators @classmethod and @staticmethod change the binding behavior. Use instance methods for stateful object behavior, classmethods for alternative constructors or class-aware operations, and staticmethods for related independent helpers."
+      ],
+      "example": "Ticket.from_dict({'ticket_id':1,'title':'Outage'}) returns Ticket; SupportTicket.from_dict with compatible constructor returns SupportTicket. Ticket.valid_id(1) is True; True and 0 are False. An unexpected status key is rejected.",
+      "tasks": [
+        "Build an instance method that updates the receiving ticket's title with explicit validation.",
+        "Implement Ticket.from_dict using cls and the narrow two-field input contract.",
+        "Try missing title, unexpected status, invalid ID and non-dict data; explain each rejection.",
+        "Create a compatible SupportTicket subclass and verify the factory returns a SupportTicket. Test valid_id without constructing an object."
+      ],
+      "check": [
+        "Why use cls(...) in a classmethod factory?",
+        "It constructs the class on which the factory is invoked, including a compatible subclass."
+      ],
+      "interview": [
+        "What is the difference between instance and class methods?",
+        "Instance methods receive self; classmethods receive cls and are class-aware."
+      ],
+      "detail": {
+        "diagram": [
+          "Instance: a.mark_closed() passes self",
+          "Class: Ticket.from_dict(data) passes cls",
+          "Validate known keys and call cls(...)",
+          "Static: Ticket.valid_id(value) passes no receiver",
+          "Return object or explicit validation error"
+        ],
+        "walkthrough": [
+          "Define mark_closed(self) to act on a particular object.",
+          "Decorate from_dict(cls,data) using @classmethod. Require exactly ticket_id and title before forwarding them to cls(...). Validate values in the constructor.",
+          "The class parameter lets SupportTicket.from_dict(...) return a SupportTicket when the inherited constructor is compatible. Hardcoding Ticket(...) would create the base type.",
+          "Use @staticmethod for valid_id(value), a related check that does not need self or cls. It accepts exact positive integers.",
+          "Test classmethod rejection of unexpected status or missing keys. Constructing a ticket does not authorize a status transition or persist it."
+        ],
+        "mistake": "Do not use self in a staticmethod unless passed explicitly. Do not hardcode Ticket inside a class-aware factory when subclass construction is intended. Do not blindly unpack customer data including authority or state fields.",
+        "practice_check": "Use self for state updates, cls to construct the requested compatible class, and a static helper for independent validation. Missing or extra keys and invalid values raise ValueError in this example; non-dict input TypeError. The inherited factory creates a SupportTicket."
+      },
+      "code": "class Ticket:\n    def __init__(self, ticket_id: int, title: str):\n        if not self.valid_id(ticket_id):\n            raise ValueError(\"ticket_id must be a positive integer\")\n        if not isinstance(title, str) or not title.strip():\n            raise ValueError(\"title must be nonblank text\")\n        self.ticket_id = ticket_id\n        self.title = title.strip()\n        self.status = \"open\"\n\n    def mark_closed(self) -> None:\n        self.status = \"closed\"\n\n    @classmethod\n    def from_dict(cls, data: dict):\n        # A deliberately narrow local import contract; no authority fields.\n        if not isinstance(data, dict):\n            raise TypeError(\"ticket data must be a dict\")\n        if data.keys() != {\"ticket_id\", \"title\"}:\n            raise ValueError(\"expected ticket_id and title only\")\n        return cls(data[\"ticket_id\"], data[\"title\"])\n\n    @staticmethod\n    def valid_id(value: object) -> bool:\n        return type(value) is int and value > 0\n\n\nclass SupportTicket(Ticket):\n    # Inherits the compatible constructor; deeper inheritance is Module 3.\n    pass\n\n\nif __name__ == \"__main__\":\n    a = Ticket.from_dict({\"ticket_id\": 1, \"title\": \"Outage\"})\n    b = SupportTicket.from_dict({\"ticket_id\": 2, \"title\": \"Filter\"})\n    print(\"factory:\", type(a).__name__, type(b).__name__)\n    print(\"static:\", Ticket.valid_id(1), Ticket.valid_id(True), Ticket.valid_id(0))\n    a.mark_closed()\n    print(\"instance:\", a.status, b.status)\n    try:\n        Ticket.from_dict({\"ticket_id\": 1, \"title\": \"Outage\", \"status\": \"closed\"})\n    except ValueError as error:\n        print(\"rejected:\", error)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Python offers three common method-binding modes. An ordinary instance method receives self. A classmethod receives cls, the class through which the method is called. A staticmethod receives neither automatically.",
+        "The decorators @classmethod and @staticmethod change the binding behavior. Use instance methods for stateful object behavior, classmethods for alternative constructors or class-aware operations, and staticmethods for related independent helpers."
+      ],
+      "why": "FDEs often map validated API records into domain objects. A classmethod such as Ticket.from_dict can use the same constructor validation, retain subtype behavior and avoid duplicating conversion logic. A static helper such as valid_id is testable without a Ticket object.",
+      "diagram": [
+        "Instance: a.mark_closed() passes self",
+        "Class: Ticket.from_dict(data) passes cls",
+        "Validate known keys and call cls(...)",
+        "Static: Ticket.valid_id(value) passes no receiver",
+        "Return object or explicit validation error"
+      ],
+      "comparison": {
+        "title": "Method binding comparison",
+        "headers": [
+          "Method type",
+          "Automatic first argument",
+          "Use case"
+        ],
+        "rows": [
+          [
+            "Instance method",
+            "self",
+            "Close one ticket"
+          ],
+          [
+            "@classmethod",
+            "cls",
+            "from_dict alternative constructor"
+          ],
+          [
+            "@staticmethod",
+            "None",
+            "valid_id check"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Alternative constructors",
+          "text": "from_dict translates an external shape into the same constructor contract. The local example uses a dict with exactly two keys rather than claiming to parse or authorize every customer payload."
+        },
+        {
+          "title": "Why cls matters",
+          "text": "SupportTicket inherits the compatible Ticket constructor. A factory returning cls(...) respects the calling class. Inheritance itself is studied in Module 3."
+        },
+        {
+          "title": "Static helpers",
+          "text": "valid_id has no implicit receiver; it checks type(value) is int and value > 0. It could be a module-level function if stronger separation is useful."
+        },
+        {
+          "title": "Class-level access",
+          "text": "Ticket.from_dict and Ticket.valid_id can be called without creating a Ticket first. A normal instance method such as mark_closed needs an object."
+        },
+        {
+          "title": "Integration safety",
+          "text": "A narrow import schema rejects unsupported fields such as status. It is not authentication; access policy belongs in the verified service boundary."
+        }
+      ],
+      "interviews": [
+        [
+          "What is the difference between instance and class methods?",
+          "Instance methods receive self; classmethods receive cls and are class-aware."
+        ],
+        [
+          "When choose @staticmethod?",
+          "When a related operation needs neither instance nor class state; a module-level function is also reasonable."
+        ],
+        [
+          "Can a classmethod be called via an object?",
+          "Yes, it still receives that object's class, not the instance as self."
+        ],
+        [
+          "Why validate the factory payload?",
+          "Explicit fields and constructor checks prevent unsupported customer input from silently becoming state."
+        ]
+      ],
+      "assignment": [
+        "Build an instance method that updates the receiving ticket's title with explicit validation.",
+        "Implement Ticket.from_dict using cls and the narrow two-field input contract.",
+        "Try missing title, unexpected status, invalid ID and non-dict data; explain each rejection.",
+        "Create a compatible SupportTicket subclass and verify the factory returns a SupportTicket. Test valid_id without constructing an object."
+      ],
+      "assignment_answer": "Use self for state updates, cls to construct the requested compatible class, and a static helper for independent validation. Missing or extra keys and invalid values raise ValueError in this example; non-dict input TypeError. The inherited factory creates a SupportTicket.",
+      "quiz": [
+        [
+          "Which decorator receives the calling class automatically?",
+          [
+            "@property",
+            "@staticmethod",
+            "@classmethod",
+            "No decorator on an ordinary instance method"
+          ],
+          2,
+          "classmethod binds cls to the calling class."
+        ],
+        [
+          "Which first parameter does a staticmethod receive automatically?",
+          [
+            "Neither self nor cls",
+            "self",
+            "cls",
+            "Both self and cls"
+          ],
+          0,
+          "A staticmethod does not inject a receiver."
+        ],
+        [
+          "With a compatible inherited constructor, what does SupportTicket.from_dict return when factory code uses cls(...)?",
+          [
+            "A dict",
+            "A base Ticket only",
+            "A static method",
+            "A SupportTicket"
+          ],
+          3,
+          "cls is SupportTicket for that call."
+        ],
+        [
+          "Which method should ordinarily close an existing ticket?",
+          [
+            "A static method with no object",
+            "An instance method taking self",
+            "A classmethod replacing all tickets",
+            "An alternative constructor"
+          ],
+          1,
+          "Closing updates one instance's state."
+        ],
+        [
+          "What happens if from_dict receives an extra status key in the lesson implementation?",
+          [
+            "The ticket closes",
+            "The key is silently removed",
+            "ValueError",
+            "The class changes"
+          ],
+          2,
+          "The factory requires exactly ticket_id and title."
+        ]
+      ],
+      "lab": "oc-3",
+      "expected_code_output": "factory: Ticket SupportTicket\nstatic: True False False\ninstance: closed open\nrejected: expected ticket_id and title only"
+    }
+  },
+  "2/2.4": {
+    "section": {
+      "id": "2/2.4",
+      "number": "2.4",
+      "title": "Instance attributes, class attributes and properties",
+      "status": "upcoming",
+      "concepts": [
+        "Instance attributes belong to individual objects. Class attributes live on the class and can be shared through attribute lookup. Assigning a normal attribute with the same name on an instance can shadow the class attribute.",
+        "A property provides managed attribute access: a getter runs when reading it, and a setter can validate a new value before storing it. A getter-only property rejects normal assignment, but it is not a security barrier."
+      ],
+      "example": "A shadows DEFAULT_QUEUE with vip; B and Ticket remain support. Setting priority to high works, then urgent raises ValueError and high remains. A gets two comments and closes; B stays medium/open/0. Earlier comments snapshot has one string; a class-list demonstration shares one comment.",
+      "tasks": [
+        "Create two objects and change the queue attribute only on A. Predict A, B and class values.",
+        "Demonstrate shared mutable class comments, then confirm the corrected instance list is independent.",
+        "Set priority to high, then attempt urgent; confirm the previous valid value remains. Test invalid priority at construction.",
+        "Take a comments snapshot, add another comment, and compare snapshot with current comment_count. Close A and try normal assignment to its read-only status."
+      ],
+      "check": [
+        "What is a property?",
+        "Managed attribute access through a getter and optionally a setter or deleter."
+      ],
+      "interview": [
+        "Class versus instance attributes?",
+        "Class attributes reside on a class and can be found by instances; instance attributes belong to each object and can shadow ordinary class attributes."
+      ],
+      "detail": {
+        "diagram": [
+          "Class DEFAULT_QUEUE and shared definitions",
+          "Instance ticket-specific fields",
+          "Property getter displays state",
+          "Setter validates priority before update",
+          "Methods manage comments and status"
+        ],
+        "walkthrough": [
+          "Declare DEFAULT_QUEUE='support' on the class. Reading a.DEFAULT_QUEUE uses class lookup if a has no shadow; setting a.DEFAULT_QUEUE='vip' creates an instance attribute in this ordinary example.",
+          "Allocate self._comments=[] inside __init__. A deliberately buggy class-scope comments=[] is shared, so appending through one instance also changes what another sees.",
+          "Use @property priority and @priority.setter. Accept only low, medium or high, and reject invalid input before updating _priority. Constructor assignment uses the same setter.",
+          "Expose read-only status and computed comment_count. mark_closed changes _status; normal assignment to status raises AttributeError.",
+          "Return tuple(self._comments) as a snapshot of strings, so callers cannot append to the internal list through that property. _status and _comments are conventional non-public names, not a security mechanism."
+        ],
+        "mistake": "A mutable class attribute is shared unless shadowed. A leading underscore is a naming convention; direct access is possible. A property setter must use a backing field such as _priority rather than recursively assign self.priority.",
+        "practice_check": "Queue values vip/support/support; shared class-list demo leaks A's comment to B; proper instance lists do not. Invalid priority raises ValueError, previous high remains. Snapshot does not gain new comments; comment_count returns 2. Normal status assignment raises AttributeError; mark_closed is the intended operation."
+      },
+      "code": "class Ticket:\n    DEFAULT_QUEUE = \"support\"\n\n    def __init__(self, ticket_id: int, title: str, priority: str = \"medium\"):\n        if type(ticket_id) is not int or ticket_id <= 0:\n            raise ValueError(\"ticket_id must be a positive integer\")\n        if not isinstance(title, str) or not title.strip():\n            raise ValueError(\"title must be nonblank text\")\n        self.ticket_id = ticket_id\n        self.title = title.strip()\n        self._status = \"open\"\n        self._comments: list[str] = []\n        self.priority = priority\n\n    @property\n    def priority(self) -> str:\n        return self._priority\n\n    @priority.setter\n    def priority(self, value: str) -> None:\n        if not isinstance(value, str) or value not in (\"low\", \"medium\", \"high\"):\n            raise ValueError(\"priority must be low, medium or high\")\n        self._priority = value\n\n    @property\n    def status(self) -> str:\n        return self._status\n\n    @property\n    def comments(self) -> tuple[str, ...]:\n        return tuple(self._comments)\n\n    @property\n    def comment_count(self) -> int:\n        return len(self._comments)\n\n    def add_comment(self, text: str) -> None:\n        if not isinstance(text, str) or not text.strip():\n            raise ValueError(\"comment must be nonblank text\")\n        self._comments.append(text.strip())\n\n    def mark_closed(self) -> None:\n        self._status = \"closed\"\n\n\ndef demonstrate_shared_class_list():\n    # Intentionally buggy demonstration, isolated from the Ticket class.\n    class BadTicket:\n        comments = []\n    a, b = BadTicket(), BadTicket()\n    a.comments.append(\"A only\")\n    return list(a.comments), list(b.comments)\n\n\nif __name__ == \"__main__\":\n    a = Ticket(1, \"Outage\")\n    b = Ticket(2, \"Filter\")\n    a.DEFAULT_QUEUE = \"vip\"  # Shadows class constant for this instance.\n    print(\"queues:\", a.DEFAULT_QUEUE, b.DEFAULT_QUEUE, Ticket.DEFAULT_QUEUE)\n    a.priority = \"high\"\n    try:\n        a.priority = \"urgent\"\n    except ValueError as error:\n        print(\"rejected:\", error)\n    a.add_comment(\"Investigate\")\n    snapshot = a.comments\n    a.add_comment(\"Resolved\")\n    a.mark_closed()\n    print(\"A:\", a.priority, a.status, a.comment_count)\n    print(\"B:\", b.priority, b.status, b.comment_count)\n    print(\"snapshot:\", snapshot)\n    print(\"shared bug:\", demonstrate_shared_class_list())\n    try:\n        a.status = \"open\"\n    except AttributeError:\n        print(\"read-only status: assignment rejected\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Instance attributes belong to individual objects. Class attributes live on the class and can be shared through attribute lookup. Assigning a normal attribute with the same name on an instance can shadow the class attribute.",
+        "A property provides managed attribute access: a getter runs when reading it, and a setter can validate a new value before storing it. A getter-only property rejects normal assignment, but it is not a security barrier."
+      ],
+      "why": "An FDE can use a class default for shared configuration, fresh per-instance fields for customer-specific state, and properties to enforce basic domain invariants. Never confuse object encapsulation with authorization or durable customer isolation.",
+      "diagram": [
+        "Class DEFAULT_QUEUE and shared definitions",
+        "Instance ticket-specific fields",
+        "Property getter displays state",
+        "Setter validates priority before update",
+        "Methods manage comments and status"
+      ],
+      "comparison": {
+        "title": "Attribute categories",
+        "headers": [
+          "Example",
+          "Stored where",
+          "Behavior"
+        ],
+        "rows": [
+          [
+            "DEFAULT_QUEUE",
+            "Class",
+            "Shared default until shadowed"
+          ],
+          [
+            "self.ticket_id",
+            "Instance",
+            "Specific to one object"
+          ],
+          [
+            "self._comments=[]",
+            "Instance",
+            "Fresh list"
+          ],
+          [
+            "priority",
+            "Property",
+            "Validates assignment"
+          ],
+          [
+            "status",
+            "Getter-only property",
+            "Normal assignment rejected"
+          ],
+          [
+            "comment_count",
+            "Computed property",
+            "Derived from comments"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Lookup and shadowing",
+          "text": "The sample uses an ordinary class attribute. Access through an instance first uses its own ordinary attribute when present, otherwise class lookup. Descriptors such as properties have special precedence and are not the same as plain class constants."
+        },
+        {
+          "title": "Mutable class trap",
+          "text": "BadTicket.comments is one list owned by the class. Both instances read it and can mutate it. Assigning each object a fresh list in __init__ fixes this unintended sharing."
+        },
+        {
+          "title": "Getter and setter",
+          "text": "The getter returns the backing field; the setter checks valid values before changing it. Initializing self.priority calls the same setter. self.priority=value inside that setter would recurse."
+        },
+        {
+          "title": "Read-only and snapshots",
+          "text": "Getter-only status is updated via mark_closed; comments returns a tuple snapshot of strings. Computed comment_count uses len of the internal list, avoiding a separate stale counter."
+        },
+        {
+          "title": "FDE production distinction",
+          "text": "This is ordinary encapsulation. Callers can still access underscore attributes in Python. Use verified tenant identity, authorization, transaction and service controls for actual customer state."
+        }
+      ],
+      "interviews": [
+        [
+          "Class versus instance attributes?",
+          "Class attributes reside on a class and can be found by instances; instance attributes belong to each object and can shadow ordinary class attributes."
+        ],
+        [
+          "Why use a property setter?",
+          "Centralize validation while presenting a natural attribute interface."
+        ],
+        [
+          "Does an underscore make an attribute private?",
+          "No. It conventionally marks non-public implementation details; it does not enforce security."
+        ],
+        [
+          "Why return a tuple of comments?",
+          "It returns an immutable outer snapshot of strings rather than exposing the internal mutable list."
+        ]
+      ],
+      "assignment": [
+        "Create two objects and change the queue attribute only on A. Predict A, B and class values.",
+        "Demonstrate shared mutable class comments, then confirm the corrected instance list is independent.",
+        "Set priority to high, then attempt urgent; confirm the previous valid value remains. Test invalid priority at construction.",
+        "Take a comments snapshot, add another comment, and compare snapshot with current comment_count. Close A and try normal assignment to its read-only status."
+      ],
+      "assignment_answer": "Queue values vip/support/support; shared class-list demo leaks A's comment to B; proper instance lists do not. Invalid priority raises ValueError, previous high remains. Snapshot does not gain new comments; comment_count returns 2. Normal status assignment raises AttributeError; mark_closed is the intended operation.",
+      "quiz": [
+        [
+          "If A shadows DEFAULT_QUEUE='vip', and B has no shadow, what is B.DEFAULT_QUEUE?",
+          [
+            "vip",
+            "None",
+            "support",
+            "A's comments"
+          ],
+          2,
+          "B continues reading the unchanged class value."
+        ],
+        [
+          "Which is the correct place for each ticket's own mutable comments list?",
+          [
+            "A class-level list",
+            "Inside __init__ using self._comments=[]",
+            "A single module global",
+            "A mutable default argument"
+          ],
+          1,
+          "A new list per instance prevents accidental sharing."
+        ],
+        [
+          "A has priority high, then setting urgent raises ValueError. What is the remaining priority?",
+          [
+            "high",
+            "urgent",
+            "medium",
+            "None"
+          ],
+          0,
+          "The setter rejects before changing the backing value."
+        ],
+        [
+          "What happens on normal assignment a.status='open' with a getter-only status property?",
+          [
+            "It changes every ticket",
+            "It always works",
+            "The property becomes a list",
+            "AttributeError"
+          ],
+          3,
+          "No setter is defined for the property."
+        ],
+        [
+          "Why return tuple(self._comments) rather than the internal list?",
+          [
+            "It persists comments to SQLite",
+            "It provides a snapshot whose outer sequence cannot be appended to",
+            "It makes tenant authorization automatic",
+            "It changes all comments to integers"
+          ],
+          1,
+          "The tuple is an immutable outer snapshot of the string comments."
+        ]
+      ],
+      "lab": "oc-4",
+      "expected_code_output": "queues: vip support support\nrejected: priority must be low, medium or high\nA: high closed 2\nB: medium open 0\nsnapshot: ('Investigate',)\nshared bug: (['A only'], ['A only'])\nread-only status: assignment rejected"
+    }
+  }
+}

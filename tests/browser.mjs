@@ -123,10 +123,77 @@ async function functionContractChecks(){
  await page.getByRole('button',{name:'Next section',exact:true}).click();
  await page.getByRole('heading',{name:'OOP classes, objects, self and constructors',exact:true}).waitFor();
 }
+async function oopClassChecks(){
+ await page.getByRole('button',{name:'Read all 4 lessons',exact:true}).click();
+ await page.getByRole('heading',{name:'Class attributes and managed properties',exact:true}).waitFor();
+ assert.equal(await page.locator('.section-reader').count(),4);
+ assert.equal(await page.locator('.assessment-block').count(),4);
+ const ocScope=n=>page.locator('[id="lesson-2-2.'+n+'"]');
+ const ocLab=n=>ocScope(n).locator('.file-lab');
+ const ocResult=n=>ocLab(n).locator('.lesson-output pre').last();
+ await ocLab(1).getByRole('button',{name:'Close A',exact:true}).click();
+ assert.ok((await ocResult(1).innerText()).includes('A: closed\nB: open'));
+ await ocLab(1).getByRole('button',{name:'Close B explicitly'}).click();
+ assert.ok((await ocResult(1).innerText()).includes('self = B'));
+ await ocLab(1).getByRole('button',{name:'Reset objects'}).click();
+ await ocLab(1).getByRole('button',{name:'Close via alias'}).click();
+ assert.ok((await ocResult(1).innerText()).includes('A: closed\nB: open'));
+ await ocLab(2).getByLabel('Constructor input',{exact:true}).selectOption('Boolean ID');
+ assert.match(await ocLab(2).locator('.lesson-output pre').first().innerText(),/TypeError/);
+ await ocLab(2).getByLabel('Constructor input',{exact:true}).selectOption('Blank title');
+ assert.match(await ocLab(2).locator('.lesson-output pre').first().innerText(),/ValueError/);
+ await ocLab(2).getByRole('button',{name:'Add comment A',exact:true}).click();
+ await ocLab(2).getByRole('button',{name:'Add via alias A'}).click();
+ assert.ok((await ocResult(2).innerText()).includes('A: ["Customer contacted","Follow-up"]\nB: []'));
+ await ocLab(3).getByLabel('Method call',{exact:true}).selectOption('Subclass factory');
+ assert.match(await ocResult(3).innerText(),/Return: SupportTicket/);
+ await ocLab(3).getByLabel('Method call',{exact:true}).selectOption('Static boolean ID');
+ assert.match(await ocResult(3).innerText(),/Return: False/);
+ await ocLab(3).getByLabel('Method call',{exact:true}).selectOption('Extra status field');
+ assert.match(await ocResult(3).innerText(),/ValueError/);
+ await ocLab(4).getByRole('button',{name:'Shadow queue on A'}).click();
+ assert.ok((await ocLab(4).locator('.lesson-output pre').first().innerText()).includes('A queue: vip\nB queue: support\nClass queue: support'));
+ await ocLab(4).getByLabel('Comment storage',{exact:true}).selectOption('Shared class list');
+ await ocLab(4).getByRole('button',{name:'Add A comment'}).click();
+ assert.ok((await ocLab(4).locator('.lesson-output pre').nth(1).innerText()).includes('B: ["A only"]'));
+ await ocLab(4).getByLabel('Comment storage',{exact:true}).selectOption('Fresh instance list');
+ await ocLab(4).getByRole('button',{name:'Add A comment'}).click();
+ assert.ok((await ocLab(4).locator('.lesson-output pre').nth(1).innerText()).includes('B: []'));
+ await ocLab(4).getByLabel('Set candidate priority',{exact:true}).selectOption('high');
+ await ocLab(4).getByLabel('Set candidate priority',{exact:true}).selectOption('urgent');
+ assert.match(await ocResult(4).innerText(),/ValueError/);
+ assert.match(await ocResult(4).innerText(),/A priority: high/);
+ await ocLab(4).getByRole('button',{name:'Close A',exact:true}).click();
+ await ocLab(4).getByRole('button',{name:'Assign status directly'}).click();
+ assert.match(await ocResult(4).innerText(),/AttributeError/);
+ assert.match(await ocResult(4).innerText(),/A status: closed/);
+ const content=await page.request.get(base+'/api/section-lesson/2/2.4').then(r=>r.json());
+ for(const [i,q] of content.quiz.entries()) await ocScope(4).locator('.lesson-question').nth(i).locator('input[type=radio]').nth(q[2]).check();
+ await ocScope(4).getByRole('button',{name:'Submit assessment'}).click();
+ await ocScope(4).locator('.lesson-score').getByText('100/100',{exact:true}).waitFor();
+ await ocScope(4).getByLabel('Your code, explanation or evidence').fill('Properties validate ordinary access, not authorization.');
+ await ocScope(4).getByRole('button',{name:'Save assignment'}).click();
+ await ocScope(4).getByText('Assignment saved locally.').waitFor();
+ await page.getByRole('button',{name:'2.4 Instance attributes, class attributes and properties',exact:true}).click();
+ await page.locator('.section-item.selected').getByText('2.4 Instance attributes, class attributes and properties',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Single lesson',exact:true}).click();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'Four OOP pillars and composition',exact:true}).waitFor();
+}
 try{
  await page.goto(base);
  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
- if(process.env.FDE_BROWSER_MODULE==='2.1'){
+ if(process.env.FDE_BROWSER_MODULE==='2.2'){
+  assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
+  assert.equal((await page.request.post(base+'/api/section',{data:{id:'2/2.1',action:'open'}})).status(),200);
+  await page.reload();
+  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
+  await page.getByRole('button',{name:'Masterclass tutor',exact:true}).click();
+  await page.getByRole('heading',{name:'OOP classes, objects, self and constructors',exact:true}).waitFor();
+  await oopClassChecks();
+  assert.deepEqual(errors,[]);
+  console.log('PASS browser: focused Day 2 Module 2, four lessons, simulations, assessment, assignment and Module 3 navigation.');
+ }else if(process.env.FDE_BROWSER_MODULE==='2.1'){
   assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
   assert.equal((await page.request.post(base+'/api/section',{data:{id:'2/1.1',action:'open'}})).status(),200);
   await page.reload();
@@ -585,6 +652,7 @@ try{
  await page.getByRole('button',{name:'Next section',exact:true}).click();
  await page.getByRole('heading',{name:'LEGB scope, closures and nonlocal'}).waitFor();
  await functionContractChecks();
+ await oopClassChecks();
  await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
  assert.equal(await page.getByLabel('Course day').inputValue(),'1');

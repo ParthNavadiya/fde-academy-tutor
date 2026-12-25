@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 PYTHON=${PYTHON:-.venv/bin/python}
 "$PYTHON" -m unittest discover -s tests -v
 PYTHONPATH=labs "$PYTHON" -m unittest -v test_masterclass
-PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 "$PYTHON" -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass labs/invoice_review/test_project.py labs/function_contracts/test_lessons.py
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 "$PYTHON" -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass labs/invoice_review/test_project.py labs/function_contracts/test_lessons.py labs/oop_classes/test_lessons.py
 (cd frontend && npm run build)
 if [ "${1:-}" = "--browser" ]; then
   TEST_PORT=${TEST_PORT:-8000}

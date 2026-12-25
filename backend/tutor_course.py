@@ -108,25 +108,29 @@ for sid, source in json.loads(Path(__file__).with_name("future_examples.json").r
         raise ValueError(f"Invalid future code example: {sid}")
     SECTIONS[sid]["code"] = source
 
-# Deepen the existing Day 2 Module 1 lessons without changing their IDs or order.
+# Deepen existing modules in place without changing section IDs or order.
 # The same standalone sources are shown and executed by the tutor.
-function_records = json.loads(Path(__file__).with_name("function_contracts.json").read_text())
-function_target = COURSE["days"][1]["modules"][0]["sections"]
-if list(function_records) != [sec["id"] for sec in function_target]:
-    raise ValueError("Day 2 function contract section sequence mismatch")
-for original in function_target:
-    sid = original["id"]
-    record = function_records[sid]
-    replacement, teaching = record["section"], record["teaching"]
-    if (replacement["id"] != sid or replacement["number"] != original["number"]
-            or replacement["title"] != original["title"]
-            or len(replacement["detail"]["diagram"]) < 3
-            or len(replacement["detail"]["walkthrough"]) < 3
-            or not replacement["code"].strip() or not teaching["expected_code_output"]
-            or sid in expanded_teaching):
-        raise ValueError(f"Invalid function contracts lesson: {sid}")
-    original.update(replacement)
-    expanded_teaching[sid] = teaching
+def deepen_module(filename, day, module):
+    records = json.loads(Path(__file__).with_name(filename).read_text())
+    target = COURSE["days"][day - 1]["modules"][module - 1]["sections"]
+    if list(records) != [sec["id"] for sec in target]:
+        raise ValueError(f"Existing module section sequence mismatch: {filename}")
+    for original in target:
+        sid = original["id"]
+        record = records[sid]
+        replacement, teaching = record["section"], record["teaching"]
+        if (replacement["id"] != sid or replacement["number"] != original["number"]
+                or replacement["title"] != original["title"]
+                or len(replacement["detail"]["diagram"]) < 3
+                or len(replacement["detail"]["walkthrough"]) < 3
+                or not replacement["code"].strip() or not teaching["expected_code_output"]
+                or sid in expanded_teaching):
+            raise ValueError(f"Invalid detailed lesson: {sid}")
+        original.update(replacement)
+        expanded_teaching[sid] = teaching
+
+deepen_module("function_contracts.json", 2, 1)
+deepen_module("oop_classes.json", 2, 2)
 
 from .teaching import build_teaching
 TEACHING = build_teaching(COURSE, SECTIONS, expanded_teaching)

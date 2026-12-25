@@ -661,10 +661,62 @@ with TestClient(app) as client:
         self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
         self.assertEqual(state["cursor"],new)
 
+    def test_oop_classes_all_four(self):
+        ids=[f"2/2.{n}" for n in range(1,5)]
+        self.assertEqual([s["id"] for s in COURSE["days"][1]["modules"][1]["sections"]],ids)
+        ordered=list(SECTIONS)
+        self.assertEqual(ordered[ordered.index(ids[0])-1],"2/1.5")
+        self.assertEqual(ordered[ordered.index(ids[-1])+1],"2/3.1")
+        prompts=set()
+        for n,sid in enumerate(ids,1):
+            with self.subTest(sid=sid):
+                section=SECTIONS[sid]
+                content=self.client.get("/api/section-lesson/"+sid).json()
+                self.assertEqual(content["quiz_source"],"authored")
+                self.assertEqual(content["lab"],f"oc-{n}")
+                self.assertEqual(len(content["quiz"]),5)
+                self.assertGreaterEqual(len(content["blocks"]),5)
+                self.assertGreaterEqual(len(content["interviews"]),4)
+                self.assertGreaterEqual(len(content["assignment"]),4)
+                self.assertNotIn("unit",section)
+                for question in content["quiz"]:
+                    self.assertNotIn(question[0],prompts)
+                    prompts.add(question[0])
+                source=(Path(__file__).resolve().parents[1]/"labs"/"oop_classes"/f"lesson_{n}.py").read_text()
+                self.assertEqual(source,section["code"])
+                result=self.post("run",{"language":"python","code":source,"trusted":True})
+                self.assertEqual(result.status_code,200)
+                self.assertTrue(result.json()["ok"],result.json())
+                self.assertEqual(result.json()["output"].strip(),content["expected_code_output"])
+        self.assertEqual(len(prompts),20)
+
+    def test_oop_classes_preserves_progress(self):
+        old,new="2/2.1","2/2.4"
+        self.assertEqual(self.post("section",{"id":old,"action":"complete"}).status_code,409)
+        self.assertEqual(self.post("section-quiz",{"id":"lesson:"+old,"answers":[0]*5}).status_code,409)
+        self.post("availability",{"hours":2})
+        self.post("section",{"id":old,"action":"complete"})
+        self.post("section",{"id":old,"action":"note","text":"Existing OOP notes"})
+        self.post("section-quiz",{"id":"lesson:"+old,"answers":[q[2] for q in TEACHING[old]["quiz"]]})
+        self.post("section",{"id":new,"action":"open"})
+        text="Properties validate normal access; they are not authorization."
+        self.post("section",{"id":new,"action":"practice","text":text})
+        result=self.post("section-quiz",{"id":"lesson:"+new,"answers":[q[2] for q in TEACHING[new]["quiz"]]})
+        self.assertEqual(result.json(),{"score":5,"total":5})
+        state=TestClient(create_app(self.db)).get("/api/section-state").json()
+        self.assertIn(old,state["completed"])
+        self.assertNotIn(new,state["completed"])
+        self.assertEqual(state["notes"][old],"Existing OOP notes")
+        self.assertEqual(state["reviews"][old]["stage"],0)
+        self.assertEqual(state["lesson_work"][new],text)
+        self.assertEqual(state["attempts"]["lesson:"+old][0]["score"],5)
+        self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
+        self.assertEqual(state["cursor"],new)
+
     def test_future_code_examples(self):
         import subprocess,sys
         examples = [s['code'] for s in SECTIONS.values() if not s['id'].startswith('1/') and 'code' in s]
-        self.assertEqual(len(examples),26)
+        self.assertEqual(len(examples),29)
         for code in examples:
             with self.subTest(code=code[:50]):
                 result=subprocess.run([sys.executable,'-c',code],capture_output=True,text=True,timeout=5)
