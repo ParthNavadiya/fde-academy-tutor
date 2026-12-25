@@ -1,0 +1,1193 @@
+{
+  "2/3.1": {
+    "section": {
+      "id": "2/3.1",
+      "number": "3.1",
+      "title": "Four OOP pillars and composition",
+      "status": "upcoming",
+      "concepts": [
+        "Encapsulation protects an object's intended state through a clear public interface. Abstraction exposes what an operation does without requiring callers to know how it is implemented.",
+        "Inheritance expresses an is-a relationship; polymorphism lets callers use different implementations behind one behavioral contract. Composition assembles objects in a has-a relationship."
+      ],
+      "example": "TicketService(EmailNotifier()).close_ticket(a) returns 'email: T1 closed'; b remains open. A different service using SmsNotifier gives 'sms: T2 closed'.",
+      "tasks": [
+        "Create Ticket A and B and close only A with EmailNotifier.",
+        "Replace the notifier with SmsNotifier and close B; explain which method is selected.",
+        "Label the four pillars and composition in the runnable source.",
+        "Explain how a real notification failure after close could be handled without claiming atomic delivery."
+      ],
+      "check": [
+        "Create Ticket A and B and close only A with EmailNotifier.",
+        "A closes first; B remains open until its own close operation. Notifier is the abstract contract, implementations inherit it and send polymorphically, and TicketService composes a notifier. Persistence/outbox/retry design is a separate production concern."
+      ],
+      "interview": [
+        "Name the four pillars.",
+        "Encapsulation, abstraction, inheritance and polymorphism."
+      ],
+      "detail": {
+        "diagram": [
+          "Ticket service receives a Ticket and a notifier",
+          "Ticket.close() changes the receiving object",
+          "Notifier exposes send(message) contract",
+          "Concrete email or SMS implementation handles the message",
+          "Service returns local demonstration receipt"
+        ],
+        "walkthrough": [
+          "Ticket validates its positive integer ID and exposes status through a getter. close() changes the instance's own status.",
+          "Define Notifier as an abstract base class with an abstract send method. Clients know the message contract without provider internals.",
+          "EmailNotifier and SmsNotifier inherit the base class and implement send differently. They are local fakes, not external gateways.",
+          "Inject one notifier into TicketService. The service has a notifier rather than inheriting from one.",
+          "Close ticket A through the email implementation and B through SMS. Only the selected instance changes."
+        ],
+        "mistake": "Do not confuse encapsulation with access-control security, inheritance with composition, or an email-like receipt with real message delivery. The overview close/send workflow is not transactionally atomic or idempotent for external side effects.",
+        "practice_check": "A closes first; B remains open until its own close operation. Notifier is the abstract contract, implementations inherit it and send polymorphically, and TicketService composes a notifier. Persistence/outbox/retry design is a separate production concern."
+      },
+      "code": "from abc import ABC, abstractmethod\n\n\nclass Ticket:\n    def __init__(self, ticket_id: int):\n        if type(ticket_id) is not int or ticket_id <= 0:\n            raise ValueError(\"positive integer ID required\")\n        self.ticket_id = ticket_id\n        self._status = \"open\"\n\n    @property\n    def status(self) -> str:\n        return self._status\n\n    def close(self) -> None:\n        self._status = \"closed\"\n\n\nclass Notifier(ABC):\n    @abstractmethod\n    def send(self, message: str) -> str:\n        \"\"\"Return a local demonstration receipt.\"\"\"\n\n\nclass EmailNotifier(Notifier):\n    def send(self, message: str) -> str:\n        return f\"email: {message}\"\n\n\nclass SmsNotifier(Notifier):\n    def send(self, message: str) -> str:\n        return f\"sms: {message}\"\n\n\nclass TicketService:\n    def __init__(self, notifier: Notifier):\n        self.notifier = notifier\n\n    def close_ticket(self, ticket: Ticket) -> str:\n        ticket.close()\n        return self.notifier.send(f\"T{ticket.ticket_id} {ticket.status}\")\n\n\nif __name__ == \"__main__\":\n    a, b = Ticket(1), Ticket(2)\n    print(TicketService(EmailNotifier()).close_ticket(a))\n    print(\"A:\", a.status, \"B:\", b.status)\n    print(TicketService(SmsNotifier()).close_ticket(b))\n    print(\"B:\", b.status)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Encapsulation protects an object's intended state through a clear public interface. Abstraction exposes what an operation does without requiring callers to know how it is implemented.",
+        "Inheritance expresses an is-a relationship; polymorphism lets callers use different implementations behind one behavioral contract. Composition assembles objects in a has-a relationship."
+      ],
+      "why": "An FDE must build customer workflows that remain understandable when a CRM, model provider or notification channel changes. The goal is reliable business behavior, not making every function a class.",
+      "diagram": [
+        "Ticket service receives a Ticket and a notifier",
+        "Ticket.close() changes the receiving object",
+        "Notifier exposes send(message) contract",
+        "Concrete email or SMS implementation handles the message",
+        "Service returns local demonstration receipt"
+      ],
+      "comparison": {
+        "title": "Five complementary ideas",
+        "headers": [
+          "Concept",
+          "Meaning",
+          "Ticket example"
+        ],
+        "rows": [
+          [
+            "Encapsulation",
+            "Control state through operations",
+            "Ticket.close()"
+          ],
+          [
+            "Abstraction",
+            "Expose a contract",
+            "Notifier.send(message)"
+          ],
+          [
+            "Inheritance",
+            "Extend a base type",
+            "EmailNotifier(Notifier)"
+          ],
+          [
+            "Polymorphism",
+            "Same call, different behavior",
+            "send returns email or sms receipt"
+          ],
+          [
+            "Composition",
+            "Collaborate with another object",
+            "TicketService holds a notifier"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Encapsulation",
+          "text": "State and behavior belong together. Ordinary callers read status and request close instead of assigning arbitrary values. A leading underscore is a convention, not a security boundary."
+        },
+        {
+          "title": "Abstraction",
+          "text": "A notifier exposes send(message). The service does not need to know credentials, HTTP endpoints or provider payload structures. Abstraction hides irrelevant details, not necessarily all data."
+        },
+        {
+          "title": "Inheritance",
+          "text": "EmailNotifier is a Notifier because it implements the required operation. A base type should be a meaningful contract, not a convenient bucket of unrelated methods."
+        },
+        {
+          "title": "Polymorphism",
+          "text": "Both implementations accept a message and return a receipt string. The service uses the same call; dynamic dispatch selects the receiving implementation."
+        },
+        {
+          "title": "Composition and FDE safety",
+          "text": "TicketService receives a notifier in its constructor. Replace it without rewriting ticket logic. A real system still needs authorized customer scope, persistence, delivery retries and idempotency."
+        }
+      ],
+      "interviews": [
+        [
+          "Name the four pillars.",
+          "Encapsulation, abstraction, inheritance and polymorphism."
+        ],
+        [
+          "How is composition different from inheritance?",
+          "Composition holds or receives a collaborator; inheritance derives a type from a meaningful base."
+        ],
+        [
+          "Can polymorphism happen without inheritance?",
+          "Yes. Python duck typing and structural protocols support interchangeable behavior without a shared base class."
+        ],
+        [
+          "Does closing a Ticket and calling a notifier guarantee durable delivery?",
+          "No. A real workflow needs persistence, failure handling and delivery guarantees."
+        ]
+      ],
+      "assignment": [
+        "Create Ticket A and B and close only A with EmailNotifier.",
+        "Replace the notifier with SmsNotifier and close B; explain which method is selected.",
+        "Label the four pillars and composition in the runnable source.",
+        "Explain how a real notification failure after close could be handled without claiming atomic delivery."
+      ],
+      "assignment_answer": "A closes first; B remains open until its own close operation. Notifier is the abstract contract, implementations inherit it and send polymorphically, and TicketService composes a notifier. Persistence/outbox/retry design is a separate production concern.",
+      "quiz": [
+        [
+          "Which concept groups ticket state with allowed operations?",
+          [
+            "Inheritance",
+            "Encapsulation",
+            "Polymorphism",
+            "Composition"
+          ],
+          1,
+          "Encapsulation organizes state and controlled operations together."
+        ],
+        [
+          "Which concept lets TicketService use send without provider internals?",
+          [
+            "Abstraction",
+            "Object identity",
+            "Attribute shadowing",
+            "Constructor overloading"
+          ],
+          0,
+          "Abstraction exposes a useful contract."
+        ],
+        [
+          "What is EmailNotifier(Notifier)?",
+          [
+            "A repository injection",
+            "An instance alias",
+            "Inheritance",
+            "A property setter"
+          ],
+          2,
+          "EmailNotifier derives from Notifier."
+        ],
+        [
+          "What describes different send behavior behind one call?",
+          [
+            "Mutation",
+            "Encapsulation only",
+            "Construction",
+            "Polymorphism"
+          ],
+          3,
+          "The receiver selects the implementation at runtime."
+        ],
+        [
+          "What relationship describes TicketService holding a notifier?",
+          [
+            "Composition",
+            "Inheritance",
+            "Class attribute shadowing",
+            "Type conversion"
+          ],
+          0,
+          "The service has a collaborator."
+        ]
+      ],
+      "lab": "op-1",
+      "expected_code_output": "email: T1 closed\nA: closed B: open\nsms: T2 closed\nB: closed"
+    }
+  },
+  "2/3.2": {
+    "section": {
+      "id": "2/3.2",
+      "number": "3.2",
+      "title": "Encapsulation, abstraction and invariants",
+      "status": "upcoming",
+      "concepts": [
+        "Encapsulation is control of a public API and state changes, not simply adding underscores. An invariant is a rule that must hold before and after each successful domain operation.",
+        "Abstraction exposes actions such as resolve and close rather than permitting callers to change status, history or implementation fields independently."
+      ],
+      "example": "Calling close() on an open ticket returns a ValueError; status remains open. Resolve then close produces ('open', 'resolved', 'closed').",
+      "tasks": [
+        "Create an open Ticket and attempt close; assert status and history unchanged.",
+        "Resolve the Ticket, take a history snapshot, then close.",
+        "Attempt to resolve or close again; assert explicit rejection.",
+        "Explain why the state machine still needs authorization and durable audit storage in production."
+      ],
+      "check": [
+        "Create an open Ticket and attempt close; assert status and history unchanged.",
+        "Initial close fails without changing ('open',). Resolve and close yield ('open', 'resolved', 'closed'); the earlier snapshot stays ('open', 'resolved'). Repeated transitions are rejected under this contract."
+      ],
+      "interview": [
+        "What is an invariant?",
+        "A condition that must hold throughout the valid lifetime of an object."
+      ],
+      "detail": {
+        "diagram": [
+          "Create Ticket: open, history ('open',)",
+          "Request resolve() only from open",
+          "Validate expected state before mutation",
+          "Update status and append history",
+          "Close only from resolved; expose immutable snapshot"
+        ],
+        "walkthrough": [
+          "Define _status and _history on each instance. Getter-only properties expose status and an immutable outer tuple of strings.",
+          "An invariant is that status is a permitted value and equals the last history item. Allowed transitions are open -> resolved -> closed.",
+          "_transition checks the required current status before altering anything. Invalid transitions raise ValueError and leave both state and history unchanged.",
+          "resolve() and close() are public operations with narrow business meaning. No general arbitrary status setter exists.",
+          "Take a history snapshot before closing; later changes do not modify that tuple. This is in-memory state, not a durable audit log."
+        ],
+        "mistake": "Writing _status directly bypasses normal access rules; a read-only getter does not prevent deliberate manipulation. Reject before mutation; never use properties as authentication or multi-threaded transaction controls.",
+        "practice_check": "Initial close fails without changing ('open',). Resolve and close yield ('open', 'resolved', 'closed'); the earlier snapshot stays ('open', 'resolved'). Repeated transitions are rejected under this contract."
+      },
+      "code": "class Ticket:\n    def __init__(self, ticket_id: int):\n        if type(ticket_id) is not int or ticket_id <= 0:\n            raise ValueError(\"positive integer ID required\")\n        self.ticket_id = ticket_id\n        self._status = \"open\"\n        self._history = [\"open\"]\n\n    @property\n    def status(self) -> str:\n        return self._status\n\n    @property\n    def history(self) -> tuple[str, ...]:\n        return tuple(self._history)\n\n    def _transition(self, expected: str, target: str) -> None:\n        if self._status != expected:\n            raise ValueError(f\"cannot move {self._status} to {target}\")\n        self._status = target\n        self._history.append(target)\n\n    def resolve(self) -> None:\n        self._transition(\"open\", \"resolved\")\n\n    def close(self) -> None:\n        self._transition(\"resolved\", \"closed\")\n\n\nif __name__ == \"__main__\":\n    a = Ticket(1)\n    try:\n        a.close()\n    except ValueError as error:\n        print(\"rejected:\", error)\n    print(\"unchanged:\", a.status, a.history)\n    a.resolve()\n    snapshot = a.history\n    a.close()\n    print(\"final:\", a.status, a.history)\n    print(\"snapshot:\", snapshot)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Encapsulation is control of a public API and state changes, not simply adding underscores. An invariant is a rule that must hold before and after each successful domain operation.",
+        "Abstraction exposes actions such as resolve and close rather than permitting callers to change status, history or implementation fields independently."
+      ],
+      "why": "Customer systems require predictable transitions. An AI classification must never bypass a business lifecycle or silently corrupt review history.",
+      "diagram": [
+        "Create Ticket: open, history ('open',)",
+        "Request resolve() only from open",
+        "Validate expected state before mutation",
+        "Update status and append history",
+        "Close only from resolved; expose immutable snapshot"
+      ],
+      "comparison": {
+        "title": "Allowed state transitions",
+        "headers": [
+          "Current",
+          "Operation",
+          "Result"
+        ],
+        "rows": [
+          [
+            "open",
+            "resolve()",
+            "resolved"
+          ],
+          [
+            "resolved",
+            "close()",
+            "closed"
+          ],
+          [
+            "open",
+            "close()",
+            "ValueError; unchanged"
+          ],
+          [
+            "closed",
+            "resolve() or close()",
+            "ValueError; unchanged"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "State machine",
+          "text": "States are open, resolved and closed. Edges define allowed transitions. An explicit error for an illegal transition is more useful than silently changing state."
+        },
+        {
+          "title": "Invariant versus validation",
+          "text": "Validation checks a proposed input or action. An invariant describes a condition that must remain true after every successful operation; here history[-1] equals status."
+        },
+        {
+          "title": "Guard before mutation",
+          "text": "Check expected current state before updating either field. A rejected close must not append a fake closed history entry."
+        },
+        {
+          "title": "Information hiding",
+          "text": "Return a tuple snapshot rather than the private mutable list. _history is non-public by convention and is not cryptographically protected."
+        },
+        {
+          "title": "Business boundaries",
+          "text": "A denied caller must be rejected outside this educational object; store transitions and durable audit records in the appropriate transactional repository. Concurrent changes require real synchronization or database controls."
+        }
+      ],
+      "interviews": [
+        [
+          "What is an invariant?",
+          "A condition that must hold throughout the valid lifetime of an object."
+        ],
+        [
+          "How does this Ticket prevent an illegal ordinary transition?",
+          "It checks the expected state in _transition before modifying status or history."
+        ],
+        [
+          "Why use a tuple for history?",
+          "It exposes an immutable outer snapshot rather than the original list."
+        ],
+        [
+          "Is _status private in the security sense?",
+          "No. Python underscores communicate intended visibility; authorization is separate."
+        ]
+      ],
+      "assignment": [
+        "Create an open Ticket and attempt close; assert status and history unchanged.",
+        "Resolve the Ticket, take a history snapshot, then close.",
+        "Attempt to resolve or close again; assert explicit rejection.",
+        "Explain why the state machine still needs authorization and durable audit storage in production."
+      ],
+      "assignment_answer": "Initial close fails without changing ('open',). Resolve and close yield ('open', 'resolved', 'closed'); the earlier snapshot stays ('open', 'resolved'). Repeated transitions are rejected under this contract.",
+      "quiz": [
+        [
+          "Which is the invariant after a successful transition?",
+          [
+            "Status always open",
+            "History is empty",
+            "Status equals last history value",
+            "All calls succeed"
+          ],
+          2,
+          "The last history entry identifies current status."
+        ],
+        [
+          "What should close() do when status is open?",
+          [
+            "Reject before mutation",
+            "Silently resolve and close",
+            "Set status but skip history",
+            "Append closed before validation"
+          ],
+          0,
+          "The explicit contract requires resolved before closed."
+        ],
+        [
+          "What does a tuple history snapshot prevent in ordinary usage?",
+          [
+            "Every malicious access",
+            "Database races",
+            "Authentication bypass",
+            "Mutation of the returned outer collection"
+          ],
+          3,
+          "A tuple is immutable; strings inside this example are immutable too."
+        ],
+        [
+          "Which public action has the narrowest intended meaning?",
+          [
+            "set_any_status(value)",
+            "resolve()",
+            "get_internal_dict()",
+            "clear_history()"
+          ],
+          1,
+          "resolve describes one specific lifecycle transition."
+        ],
+        [
+          "What remains necessary even with a correct state machine?",
+          [
+            "Replacing all methods with AI",
+            "A shared global history",
+            "Caller authorization",
+            "Removing all validation"
+          ],
+          2,
+          "Object state rules do not establish caller permission."
+        ]
+      ],
+      "lab": "op-2",
+      "expected_code_output": "rejected: cannot move open to closed\nunchanged: open ('open',)\nfinal: closed ('open', 'resolved', 'closed')\nsnapshot: ('open', 'resolved')"
+    }
+  },
+  "2/3.3": {
+    "section": {
+      "id": "2/3.3",
+      "number": "3.3",
+      "title": "Polymorphism and composition over inheritance",
+      "status": "upcoming",
+      "concepts": [
+        "Polymorphism means one operation can be invoked on different compatible objects. In Python inheritance is optional: structural compatibility can be sufficient.",
+        "Composition has-a relationships allow a service to collaborate with an injected implementation. Prefer it when capabilities vary independently of the service's identity."
+      ],
+      "example": "Email and console return distinct receipt strings for the same ticket. A recording fake returns 'recorded' and stores ['T2 needs review'].",
+      "tasks": [
+        "Run the service with email, console and recording implementations.",
+        "Add a local Slack-like fake that returns a labelled receipt; do not call any external API.",
+        "Assert a valid ID produces exactly one expected message in the recording fake.",
+        "Try an invalid ID and verify the fake has no message; explain a real provider error policy."
+      ],
+      "check": [
+        "Run the service with email, console and recording implementations.",
+        "All implementations support send(message), the service remains unchanged, valid ID sends one message and rejected ID sends none. The demonstration does not claim actual delivery."
+      ],
+      "interview": [
+        "Why prefer composition for independently changing providers?",
+        "It separates provider choice from business workflow and avoids subclass combinations."
+      ],
+      "detail": {
+        "diagram": [
+          "Client chooses compatible implementation",
+          "Inject notifier into EscalationService",
+          "Validate ticket ID",
+          "Call notifier.send with one message",
+          "Provider returns receipt or raises its own error"
+        ],
+        "walkthrough": [
+          "Notifier is a typing.Protocol specifying send(message: str) -> str.",
+          "EmailNotifier, ConsoleNotifier and RecordingNotifier implement matching behavior without inheriting Notifier explicitly.",
+          "EscalationService stores the injected object. Its validate-and-send logic never branches on provider type.",
+          "RecordingNotifier captures the exact message for an assertion. It provides a fast local fake, not proof of real provider delivery.",
+          "Invalid ID is rejected before send is called. Provider errors propagate in this demonstration; production needs explicit error policy and idempotency."
+        ],
+        "mistake": "Do not introduce if provider_type == ... for every new implementation inside the service. Do not assume a matching method name alone guarantees compatible semantics or successful delivery.",
+        "practice_check": "All implementations support send(message), the service remains unchanged, valid ID sends one message and rejected ID sends none. The demonstration does not claim actual delivery."
+      },
+      "code": "from typing import Protocol\n\n\nclass Notifier(Protocol):\n    def send(self, message: str) -> str: ...\n\n\nclass EmailNotifier:\n    def send(self, message: str) -> str:\n        return f\"email: {message}\"\n\n\nclass ConsoleNotifier:\n    def send(self, message: str) -> str:\n        return f\"console: {message}\"\n\n\nclass RecordingNotifier:\n    def __init__(self):\n        self.messages: list[str] = []\n\n    def send(self, message: str) -> str:\n        self.messages.append(message)\n        return \"recorded\"\n\n\nclass EscalationService:\n    def __init__(self, notifier: Notifier):\n        self.notifier = notifier\n\n    def escalate(self, ticket_id: int) -> str:\n        if type(ticket_id) is not int or ticket_id <= 0:\n            raise ValueError(\"positive integer ID required\")\n        return self.notifier.send(f\"T{ticket_id} needs review\")\n\n\nif __name__ == \"__main__\":\n    print(EscalationService(EmailNotifier()).escalate(1))\n    print(EscalationService(ConsoleNotifier()).escalate(1))\n    fake = RecordingNotifier()\n    print(EscalationService(fake).escalate(2))\n    print(\"calls:\", fake.messages)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Polymorphism means one operation can be invoked on different compatible objects. In Python inheritance is optional: structural compatibility can be sufficient.",
+        "Composition has-a relationships allow a service to collaborate with an injected implementation. Prefer it when capabilities vary independently of the service's identity."
+      ],
+      "why": "An FDE can swap a customer's notification channel or model adapter without modifying orchestration code. A recording fake makes behavior testable without cost or network changes.",
+      "diagram": [
+        "Client chooses compatible implementation",
+        "Inject notifier into EscalationService",
+        "Validate ticket ID",
+        "Call notifier.send with one message",
+        "Provider returns receipt or raises its own error"
+      ],
+      "comparison": {
+        "title": "Design choices",
+        "headers": [
+          "Approach",
+          "Dependency",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Tight coupling",
+            "Construct provider inside service",
+            "Hard-coded email"
+          ],
+          [
+            "Composition",
+            "Receive provider from caller",
+            "EscalationService(notifier)"
+          ],
+          [
+            "Polymorphism",
+            "Same contract, different behavior",
+            "Email, Console, Recording"
+          ],
+          [
+            "Test double",
+            "Capture calls offline",
+            "RecordingNotifier.messages"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Polymorphism without inheritance",
+          "text": "Objects can be structurally compatible with Protocol if they support the required operations and signatures. Ordinary Python calls use the actual receiving object."
+        },
+        {
+          "title": "Composition instead of fragile class combinations",
+          "text": "EscalationService has a notifier. Multiplying classes such as EmailEscalationService and ConsoleEscalationService couples two independent choices."
+        },
+        {
+          "title": "Constructor dependency injection",
+          "text": "Caller supplies the dependency. The service needs the contract, not a specific provider. This is a simple form of dependency injection."
+        },
+        {
+          "title": "Recording fake",
+          "text": "A controllable fake stores messages; a test can assert exact calls and prove a rejected ID causes zero calls. It does not measure real delivery quality."
+        },
+        {
+          "title": "FDE adapter boundary",
+          "text": "A real provider should normalize request/response contracts, errors and retry semantics. Keep orchestration separate from vendor implementation."
+        }
+      ],
+      "interviews": [
+        [
+          "Why prefer composition for independently changing providers?",
+          "It separates provider choice from business workflow and avoids subclass combinations."
+        ],
+        [
+          "What is duck typing?",
+          "Using an object's supported behavior rather than requiring a specific nominal class."
+        ],
+        [
+          "How do you unit-test escalation without a real email API?",
+          "Inject a recording fake and assert its messages and the returned receipt."
+        ],
+        [
+          "Should all inheritance be removed?",
+          "No. Use inheritance for a sound is-a relationship and contract; composition for independent collaborators."
+        ]
+      ],
+      "assignment": [
+        "Run the service with email, console and recording implementations.",
+        "Add a local Slack-like fake that returns a labelled receipt; do not call any external API.",
+        "Assert a valid ID produces exactly one expected message in the recording fake.",
+        "Try an invalid ID and verify the fake has no message; explain a real provider error policy."
+      ],
+      "assignment_answer": "All implementations support send(message), the service remains unchanged, valid ID sends one message and rejected ID sends none. The demonstration does not claim actual delivery.",
+      "quiz": [
+        [
+          "What relationship is EscalationService(notifier)?",
+          [
+            "Inheritance",
+            "Multiple inheritance",
+            "Composition",
+            "Object equality"
+          ],
+          2,
+          "The service receives a collaborator."
+        ],
+        [
+          "Which object is the best offline test double for inspecting sent messages?",
+          [
+            "RecordingNotifier",
+            "An abstract Protocol instance",
+            "A ticket ID integer",
+            "An actual remote gateway"
+          ],
+          0,
+          "The recording implementation captures calls without network."
+        ],
+        [
+          "What should happen for an invalid ticket ID?",
+          [
+            "Send and then reject",
+            "Send twice",
+            "Return success",
+            "Reject before invoking notifier"
+          ],
+          3,
+          "Validate before any collaborator side effect."
+        ],
+        [
+          "What makes compatible providers polymorphic in this service?",
+          [
+            "Their class names match",
+            "They implement the same usable send contract",
+            "They have identical storage",
+            "They all inherit TicketService"
+          ],
+          1,
+          "The caller uses the same operation regardless of provider."
+        ],
+        [
+          "Where should vendor-specific payload mapping normally live?",
+          [
+            "In every caller",
+            "In each ticket's ID",
+            "In the provider adapter",
+            "In the quiz renderer"
+          ],
+          2,
+          "The adapter isolates integration-specific details."
+        ]
+      ],
+      "lab": "op-3",
+      "expected_code_output": "email: T1 needs review\nconsole: T1 needs review\nrecorded\ncalls: ['T2 needs review']"
+    }
+  },
+  "2/3.4": {
+    "section": {
+      "id": "2/3.4",
+      "number": "3.4",
+      "title": "Inheritance, super and method overriding",
+      "status": "upcoming",
+      "concepts": [
+        "Inheritance derives a subclass from a parent class. A subclass should remain substitutable for its base in the behavioral contract the caller relies on.",
+        "super() delegates along the method resolution order (MRO), allowing cooperative initialization and reused behavior. Overriding provides a specialized implementation."
+      ],
+      "example": "Ticket(1,'Filter') gives 'T1: Filter'; PriorityTicket(2,'Outage','high') gives 'T2: Outage [high]'. An invalid base ID is still rejected.",
+      "tasks": [
+        "Construct base and priority tickets; pass both to show().",
+        "Verify summary output and isinstance(priority_ticket, Ticket).",
+        "Test bad base ID, blank title and invalid priority.",
+        "Create a deliberately broken subclass in a separate scratch file that skips initialization; explain its failure and repair it."
+      ],
+      "check": [
+        "Construct base and priority tickets; pass both to show().",
+        "Both valid summaries return strings. The PriorityTicket is a Ticket. Bad base fields fail due to super initialization; invalid priority fails in the subclass. A broken subclass may lack fields used by the base summary."
+      ],
+      "interview": [
+        "What does super().__init__ do here?",
+        "Delegates through MRO to Ticket's initializer, validating and establishing the inherited fields."
+      ],
+      "detail": {
+        "diagram": [
+          "Construct PriorityTicket(2, 'Outage', 'high')",
+          "super().__init__ validates common fields",
+          "Subclass validates priority and stores it",
+          "show(ticket) invokes ticket.summary()",
+          "Override delegates to base summary and adds priority"
+        ],
+        "walkthrough": [
+          "Ticket stores validated positive ID and nonblank title, and returns a string summary.",
+          "PriorityTicket inherits Ticket. Its initializer calls super().__init__ before adding valid priority.",
+          "Override summary() to extend rather than duplicate the base representation. super().summary() invokes the next implementation in MRO.",
+          "show(ticket: Ticket) calls summary on the actual object. Passing a PriorityTicket yields its overridden result.",
+          "Inspect __mro__ for the simple single-inheritance order. In multiple inheritance super follows MRO, not an arbitrary hard-coded parent."
+        ],
+        "mistake": "Skipping super().__init__ in an override can leave required base attributes missing. Overriding a method with an incompatible return contract breaks substitutability; do not inherit solely to reuse a single utility.",
+        "practice_check": "Both valid summaries return strings. The PriorityTicket is a Ticket. Bad base fields fail due to super initialization; invalid priority fails in the subclass. A broken subclass may lack fields used by the base summary."
+      },
+      "code": "class Ticket:\n    def __init__(self, ticket_id: int, title: str):\n        if type(ticket_id) is not int or ticket_id <= 0:\n            raise ValueError(\"positive integer ID required\")\n        if not isinstance(title, str) or not title.strip():\n            raise ValueError(\"nonblank title required\")\n        self.ticket_id = ticket_id\n        self.title = title.strip()\n\n    def summary(self) -> str:\n        return f\"T{self.ticket_id}: {self.title}\"\n\n\nclass PriorityTicket(Ticket):\n    def __init__(self, ticket_id: int, title: str, priority: str):\n        super().__init__(ticket_id, title)\n        if priority not in (\"low\", \"medium\", \"high\"):\n            raise ValueError(\"invalid priority\")\n        self.priority = priority\n\n    def summary(self) -> str:\n        return f\"{super().summary()} [{self.priority}]\"\n\n\ndef show(ticket: Ticket) -> str:\n    return ticket.summary()\n\n\nif __name__ == \"__main__\":\n    tickets = [Ticket(1, \"Filter\"), PriorityTicket(2, \"Outage\", \"high\")]\n    for ticket in tickets:\n        print(show(ticket))\n    print(\"is Ticket:\", isinstance(tickets[1], Ticket))\n    print(\"MRO:\", \" -> \".join(c.__name__ for c in PriorityTicket.__mro__))\n    try:\n        PriorityTicket(0, \"Outage\", \"high\")\n    except ValueError as error:\n        print(\"base validation:\", error)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Inheritance derives a subclass from a parent class. A subclass should remain substitutable for its base in the behavioral contract the caller relies on.",
+        "super() delegates along the method resolution order (MRO), allowing cooperative initialization and reused behavior. Overriding provides a specialized implementation."
+      ],
+      "why": "An FDE may need a specialized ticket record with additional priority while preserving base validation and summary behavior. Inheritance is appropriate only if the specialization still satisfies the base contract.",
+      "diagram": [
+        "Construct PriorityTicket(2, 'Outage', 'high')",
+        "super().__init__ validates common fields",
+        "Subclass validates priority and stores it",
+        "show(ticket) invokes ticket.summary()",
+        "Override delegates to base summary and adds priority"
+      ],
+      "comparison": {
+        "title": "Inheritance vocabulary",
+        "headers": [
+          "Concept",
+          "Example",
+          "Purpose"
+        ],
+        "rows": [
+          [
+            "Base",
+            "Ticket",
+            "Validate ID/title; summary"
+          ],
+          [
+            "Subclass",
+            "PriorityTicket(Ticket)",
+            "Add priority"
+          ],
+          [
+            "super",
+            "super().__init__(...)",
+            "Delegate initialization"
+          ],
+          [
+            "Override",
+            "summary()",
+            "Extend output"
+          ],
+          [
+            "MRO",
+            "PriorityTicket -> Ticket -> object",
+            "Method lookup order"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Is-a relationship",
+          "text": "PriorityTicket is a Ticket with additional detail. It must support the base summary operation used by clients."
+        },
+        {
+          "title": "Cooperative initialization",
+          "text": "When overriding __init__, Python does not automatically call the parent initializer. Explicit super().__init__ establishes base fields and validation."
+        },
+        {
+          "title": "Method overriding",
+          "text": "Same method name on a subclass replaces ordinary lookup with its own implementation. Preserve expected signature and semantics when clients depend on the base contract."
+        },
+        {
+          "title": "super and MRO",
+          "text": "In this example MRO is PriorityTicket, Ticket, object. super() follows that order; it is not simply a direct parent function in every multiple-inheritance arrangement."
+        },
+        {
+          "title": "Design caution",
+          "text": "Use composition when functionality varies independently. Inherit only when substitutability is meaningful; the lesson does not cover complex multiple-inheritance initialization."
+        }
+      ],
+      "interviews": [
+        [
+          "What does super().__init__ do here?",
+          "Delegates through MRO to Ticket's initializer, validating and establishing the inherited fields."
+        ],
+        [
+          "What is method overriding?",
+          "A subclass supplies its own implementation for an inherited method."
+        ],
+        [
+          "What is MRO?",
+          "The order Python uses to resolve attributes and methods in a class hierarchy."
+        ],
+        [
+          "Why maintain the same summary return type?",
+          "Callers of the base contract expect a string; incompatible behavior makes substitution unsafe."
+        ]
+      ],
+      "assignment": [
+        "Construct base and priority tickets; pass both to show().",
+        "Verify summary output and isinstance(priority_ticket, Ticket).",
+        "Test bad base ID, blank title and invalid priority.",
+        "Create a deliberately broken subclass in a separate scratch file that skips initialization; explain its failure and repair it."
+      ],
+      "assignment_answer": "Both valid summaries return strings. The PriorityTicket is a Ticket. Bad base fields fail due to super initialization; invalid priority fails in the subclass. A broken subclass may lack fields used by the base summary.",
+      "quiz": [
+        [
+          "What is the meaning of PriorityTicket(Ticket)?",
+          [
+            "PriorityTicket contains a Ticket instance field",
+            "PriorityTicket is a subclass of Ticket",
+            "Ticket is an alias of PriorityTicket",
+            "Ticket is an abstract property"
+          ],
+          1,
+          "Subclass syntax specifies a base class."
+        ],
+        [
+          "What is necessary when overriding __init__ and relying on base initialization?",
+          [
+            "Call super().__init__ with required arguments",
+            "Return the base object",
+            "Delete base attributes",
+            "Call summary before storing fields"
+          ],
+          0,
+          "A subclass initializer must arrange inherited initialization."
+        ],
+        [
+          "What output does show receive from PriorityTicket(2,'Outage','high')?",
+          [
+            "T2: Outage",
+            "T1: Filter [high]",
+            "T2: Outage [high]",
+            "None"
+          ],
+          2,
+          "Dynamic dispatch selects the subclass override."
+        ],
+        [
+          "What is the simple MRO for PriorityTicket inheriting Ticket?",
+          [
+            "Ticket -> PriorityTicket -> object",
+            "object -> Ticket -> PriorityTicket",
+            "PriorityTicket -> object -> Ticket",
+            "PriorityTicket -> Ticket -> object"
+          ],
+          3,
+          "The derived type precedes its base in this hierarchy."
+        ],
+        [
+          "What is a key test of a sound subclass?",
+          [
+            "It changes every inherited signature",
+            "It satisfies the expected base behavior",
+            "It skips validation",
+            "It stores all state globally"
+          ],
+          1,
+          "The subclass should remain usable where the base contract is expected."
+        ]
+      ],
+      "lab": "op-4",
+      "expected_code_output": "T1: Filter\nT2: Outage [high]\nis Ticket: True\nMRO: PriorityTicket -> Ticket -> object\nbase validation: positive integer ID required"
+    }
+  },
+  "2/3.5": {
+    "section": {
+      "id": "2/3.5",
+      "number": "3.5",
+      "title": "Protocols, abstract classes and duck typing",
+      "status": "upcoming",
+      "concepts": [
+        "Duck typing uses supported behavior. An abstract base class (ABC) explicitly defines required operations and can prevent instantiation while abstract methods remain.",
+        "A Protocol describes a structural interface for static checking. runtime_checkable enables a limited runtime presence check, not full signature, return or behavior validation."
+      ],
+      "example": "ConsoleNotifier and PlainNotifier both work. PlainNotifier is not a BaseNotifier, but passes runtime Protocol presence. WrongSignature also passes presence yet fails on call.",
+      "tasks": [
+        "Run notify with ConsoleNotifier and PlainNotifier.",
+        "Try BaseNotifier() and explain the error.",
+        "Inspect isinstance(WrongSignature(), Notifier), then call notify and explain the difference.",
+        "Add a compatible recording provider and propose one contract test for incorrect returns."
+      ],
+      "check": [
+        "Run notify with ConsoleNotifier and PlainNotifier.",
+        "Both compatible providers return receipts. The ABC cannot be instantiated; the shallow runtime Protocol check accepts WrongSignature, but notify fails with TypeError. Static type checking and runtime contract testing solve different problems."
+      ],
+      "interview": [
+        "ABC or Protocol, when choose each?",
+        "ABC when explicit base/shared behavior or abstract-instantiation enforcement is desired; Protocol for structural static contracts without inheritance."
+      ],
+      "detail": {
+        "diagram": [
+          "Define Notifier Protocol and BaseNotifier ABC",
+          "Implement ConsoleNotifier with ABC",
+          "Implement PlainNotifier without inheritance",
+          "notify calls send(message) on either",
+          "WrongSignature passes presence check but actual call fails"
+        ],
+        "walkthrough": [
+          "Protocol specifies send(message: str) -> str. A static checker can detect an incompatible implementation; this demo does not run a checker.",
+          "BaseNotifier declares abstract send. Creating BaseNotifier directly raises TypeError.",
+          "PlainNotifier independently provides send with the matching behavior. The ordinary notify function works without inheritance.",
+          "runtime_checkable allows isinstance(plain, Notifier), which returns True based on the presence of required members.",
+          "WrongSignature has a send member but does not accept message. The limited runtime check returns True while the actual call raises TypeError."
+        ],
+        "mistake": "Do not treat runtime_checkable as full runtime validation or as a security guarantee. ABCs also do not automatically verify that a concrete override has correct behavior.",
+        "practice_check": "Both compatible providers return receipts. The ABC cannot be instantiated; the shallow runtime Protocol check accepts WrongSignature, but notify fails with TypeError. Static type checking and runtime contract testing solve different problems."
+      },
+      "code": "from abc import ABC, abstractmethod\nfrom typing import Protocol, runtime_checkable\n\n\n@runtime_checkable\nclass Notifier(Protocol):\n    def send(self, message: str) -> str: ...\n\n\nclass BaseNotifier(ABC):\n    @abstractmethod\n    def send(self, message: str) -> str:\n        \"\"\"Return a local demonstration receipt.\"\"\"\n\n\nclass ConsoleNotifier(BaseNotifier):\n    def send(self, message: str) -> str:\n        return f\"console: {message}\"\n\n\nclass PlainNotifier:\n    def send(self, message: str) -> str:\n        return f\"plain: {message}\"\n\n\nclass WrongSignature:\n    def send(self) -> str:\n        return \"wrong\"\n\n\ndef notify(notifier: Notifier, message: str) -> str:\n    return notifier.send(message)\n\n\nif __name__ == \"__main__\":\n    plain = PlainNotifier()\n    print(notify(ConsoleNotifier(), \"review\"))\n    print(notify(plain, \"review\"))\n    print(\"plain ABC:\", isinstance(plain, BaseNotifier))\n    print(\"plain Protocol:\", isinstance(plain, Notifier))\n    try:\n        BaseNotifier()\n    except TypeError:\n        print(\"abstract class: cannot instantiate\")\n    wrong = WrongSignature()\n    print(\"wrong signature Protocol:\", isinstance(wrong, Notifier))\n    try:\n        notify(wrong, \"review\")\n    except TypeError:\n        print(\"wrong signature: call failed\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Duck typing uses supported behavior. An abstract base class (ABC) explicitly defines required operations and can prevent instantiation while abstract methods remain.",
+        "A Protocol describes a structural interface for static checking. runtime_checkable enables a limited runtime presence check, not full signature, return or behavior validation."
+      ],
+      "why": "FDE integrations need clear contracts between orchestration and interchangeable providers. Choose an interface technique based on whether nominal inheritance, shared implementation or structural compatibility best fits.",
+      "diagram": [
+        "Define Notifier Protocol and BaseNotifier ABC",
+        "Implement ConsoleNotifier with ABC",
+        "Implement PlainNotifier without inheritance",
+        "notify calls send(message) on either",
+        "WrongSignature passes presence check but actual call fails"
+      ],
+      "comparison": {
+        "title": "Choosing a contract",
+        "headers": [
+          "Mechanism",
+          "Inheritance required?",
+          "Check"
+        ],
+        "rows": [
+          [
+            "Duck typing",
+            "No",
+            "Actual operation at runtime"
+          ],
+          [
+            "ABC",
+            "Usually explicit subclass; registration possible",
+            "Abstract implementation required for normal subclass instantiation"
+          ],
+          [
+            "Protocol",
+            "No for structural typing",
+            "Static checker matches structure"
+          ],
+          [
+            "runtime_checkable Protocol",
+            "No",
+            "Limited attribute presence; not signature correctness"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Duck typing",
+          "text": "If the object supports the operation with correct semantics, an ordinary call can work. Failure is detected during real use unless checked earlier."
+        },
+        {
+          "title": "Abstract base classes",
+          "text": "ABC and abstractmethod make incomplete normal subclasses non-instantiable. A base can also provide shared behavior; a matching method name alone does not prove all semantic requirements."
+        },
+        {
+          "title": "Structural Protocol",
+          "text": "Protocol is a typing contract; explicit inheritance is unnecessary. Use a separate static checker to detect mismatched signatures. Type hints do not enforce ordinary calls at runtime."
+        },
+        {
+          "title": "Runtime presence is shallow",
+          "text": "runtime_checkable allows isinstance on the protocol; it checks presence rather than whether send takes the right arguments or returns the right value."
+        },
+        {
+          "title": "FDE contract tests",
+          "text": "Use type checking plus behavioral tests and boundary validation for real adapters. Validate actual responses, errors and side effects. Avoid confusing interface matching with auth."
+        }
+      ],
+      "interviews": [
+        [
+          "ABC or Protocol, when choose each?",
+          "ABC when explicit base/shared behavior or abstract-instantiation enforcement is desired; Protocol for structural static contracts without inheritance."
+        ],
+        [
+          "What is structural subtyping?",
+          "Compatibility based on required members and their types rather than nominal derivation."
+        ],
+        [
+          "Does runtime_checkable verify parameter signatures?",
+          "No, it performs a limited presence check."
+        ],
+        [
+          "Why do interface tests matter?",
+          "A method can exist yet break expected outputs, errors or side effects."
+        ]
+      ],
+      "assignment": [
+        "Run notify with ConsoleNotifier and PlainNotifier.",
+        "Try BaseNotifier() and explain the error.",
+        "Inspect isinstance(WrongSignature(), Notifier), then call notify and explain the difference.",
+        "Add a compatible recording provider and propose one contract test for incorrect returns."
+      ],
+      "assignment_answer": "Both compatible providers return receipts. The ABC cannot be instantiated; the shallow runtime Protocol check accepts WrongSignature, but notify fails with TypeError. Static type checking and runtime contract testing solve different problems.",
+      "quiz": [
+        [
+          "Which tool describes a structural typing interface?",
+          [
+            "ABC only",
+            "Protocol",
+            "classmethod",
+            "property"
+          ],
+          1,
+          "Protocol specifies required typed members structurally."
+        ],
+        [
+          "What happens when instantiating BaseNotifier with an abstract send?",
+          [
+            "TypeError",
+            "It silently installs a send method",
+            "AttributeError during construction",
+            "It returns a PlainNotifier"
+          ],
+          0,
+          "An abstract class with unimplemented abstract methods cannot normally be instantiated."
+        ],
+        [
+          "Why does PlainNotifier work with notify despite no base-class inheritance?",
+          [
+            "It is implicitly registered with every ABC",
+            "Python rewrites its class",
+            "It supports the needed send operation",
+            "The annotation converts it to ConsoleNotifier"
+          ],
+          2,
+          "Ordinary method invocation uses supported behavior."
+        ],
+        [
+          "What can runtime_checkable verify in this example?",
+          [
+            "Return-value correctness",
+            "Provider availability",
+            "Full signature compatibility",
+            "Limited required-member presence"
+          ],
+          3,
+          "It does not inspect the complete signature or semantics."
+        ],
+        [
+          "What is the best way to verify provider semantics?",
+          [
+            "Behavioral contract tests",
+            "Checking class name only",
+            "Using isinstance only",
+            "Ignoring error cases"
+          ],
+          0,
+          "Contract tests exercise real operations and expected results."
+        ]
+      ],
+      "lab": "op-5",
+      "expected_code_output": "console: review\nplain: review\nplain ABC: False\nplain Protocol: True\nabstract class: cannot instantiate\nwrong signature Protocol: True\nwrong signature: call failed"
+    }
+  },
+  "2/3.6": {
+    "section": {
+      "id": "2/3.6",
+      "number": "3.6",
+      "title": "Composition exercise: interchangeable repositories",
+      "status": "upcoming",
+      "concepts": [
+        "A repository is a storage-facing abstraction. A service owns domain validation and orchestrates repository operations while concrete adapters implement storage.",
+        "Dependency injection lets the same service use memory for cheap tests and SQLite for actual SQL behavior. Define precise save and lookup semantics before swapping implementations."
+      ],
+      "example": "Register ticket 1, then replace its title with Resolved. Both backends return 'Resolved' for ID 1 and None for missing ID 2. SQL row count is 1.",
+      "tasks": [
+        "Run the same service against both repositories and compare outputs.",
+        "Register two titles for the same ID and verify the latest title, missing ID and one SQL row.",
+        "Test invalid ID and blank title without writing a new row.",
+        "Explain the changes required for real tenant isolation and file-backed durability."
+      ],
+      "check": [
+        "Run the same service against both repositories and compare outputs.",
+        "Both implementations agree on upsert and missing lookup behavior; invalid service inputs do not write. The in-memory demonstration is temporary. A production design needs authenticated tenant-scoped keys, appropriate transactions, migrations and durable storage."
+      ],
+      "interview": [
+        "What is a repository pattern?",
+        "A contract that isolates domain/service logic from persistence details."
+      ],
+      "detail": {
+        "diagram": [
+          "Caller chooses MemoryRepository or SQLiteRepository",
+          "TicketService validates ID and title",
+          "Repository.save performs upsert",
+          "Repository.get performs lookup",
+          "Same domain behavior; storage implementation selected independently"
+        ],
+        "walkthrough": [
+          "Define Repository Protocol with save and get. The accepted domain inputs are validated by TicketService; this demo is single-scope storage.",
+          "MemoryRepository holds a per-instance dictionary. SQLiteRepository receives an existing connection, creates a table and uses bound parameters.",
+          "register validates and normalizes then delegates to save. lookup validates ID and delegates to get. Both adapters share the positive signed 64-bit ID range to match SQLite INTEGER.",
+          "Both implementations agree: save replaces the title for the same key, get returns title or None. That is an upsert, not a create-only or idempotency-key guarantee.",
+          "Demo uses :memory: and closes the connection explicitly. A file-backed integration test verifies committed rows survive reconnect. Production needs tenant scope, access checks, migration and concurrency strategy."
+        ],
+        "mistake": "Do not put SQL or dictionary branching inside TicketService. Do not confuse in-memory SQLite with durable persistence. Parameterization mitigates value injection, but tenant scope and authorization must be explicit.",
+        "practice_check": "Both implementations agree on upsert and missing lookup behavior; invalid service inputs do not write. The in-memory demonstration is temporary. A production design needs authenticated tenant-scoped keys, appropriate transactions, migrations and durable storage."
+      },
+      "code": "import sqlite3\nfrom typing import Protocol\n\n\nMAX_TICKET_ID = 2**63 - 1\n\n\nclass Repository(Protocol):\n    def save(self, ticket_id: int, title: str) -> None: ...\n    def get(self, ticket_id: int) -> str | None: ...\n\n\nclass MemoryRepository:\n    def __init__(self):\n        self._rows: dict[int, str] = {}\n\n    def save(self, ticket_id: int, title: str) -> None:\n        self._rows[ticket_id] = title\n\n    def get(self, ticket_id: int) -> str | None:\n        return self._rows.get(ticket_id)\n\n\nclass SQLiteRepository:\n    def __init__(self, connection: sqlite3.Connection):\n        self._connection = connection\n        with connection:\n            connection.execute(\n                \"CREATE TABLE IF NOT EXISTS tickets \"\n                \"(id INTEGER PRIMARY KEY, title TEXT NOT NULL)\"\n            )\n\n    def save(self, ticket_id: int, title: str) -> None:\n        with self._connection:\n            self._connection.execute(\n                \"INSERT INTO tickets(id,title) VALUES (?,?) \"\n                \"ON CONFLICT(id) DO UPDATE SET title=excluded.title\",\n                (ticket_id, title),\n            )\n\n    def get(self, ticket_id: int) -> str | None:\n        row = self._connection.execute(\n            \"SELECT title FROM tickets WHERE id=?\", (ticket_id,)\n        ).fetchone()\n        return row[0] if row is not None else None\n\n\nclass TicketService:\n    def __init__(self, repository: Repository):\n        self.repository = repository\n\n    def register(self, ticket_id: int, title: str) -> None:\n        if type(ticket_id) is not int or not 1 <= ticket_id <= MAX_TICKET_ID:\n            raise ValueError(\"ID must be a positive signed 64-bit integer\")\n        if not isinstance(title, str) or not title.strip():\n            raise ValueError(\"nonblank title required\")\n        self.repository.save(ticket_id, title.strip())\n\n    def lookup(self, ticket_id: int) -> str | None:\n        if type(ticket_id) is not int or not 1 <= ticket_id <= MAX_TICKET_ID:\n            raise ValueError(\"ID must be a positive signed 64-bit integer\")\n        return self.repository.get(ticket_id)\n\n\nif __name__ == \"__main__\":\n    connection = sqlite3.connect(\":memory:\")\n    try:\n        for repo in (MemoryRepository(), SQLiteRepository(connection)):\n            service = TicketService(repo)\n            service.register(1, \" Outage \")\n            service.register(1, \"Resolved\")\n            print(type(repo).__name__, service.lookup(1), service.lookup(2))\n        print(\"SQL rows:\", connection.execute(\"SELECT COUNT(*) FROM tickets\").fetchone()[0])\n    finally:\n        connection.close()\n"
+    },
+    "teaching": {
+      "intro": [
+        "A repository is a storage-facing abstraction. A service owns domain validation and orchestrates repository operations while concrete adapters implement storage.",
+        "Dependency injection lets the same service use memory for cheap tests and SQLite for actual SQL behavior. Define precise save and lookup semantics before swapping implementations."
+      ],
+      "why": "An FDE can support different persistence systems across customers while preserving business rules. Repository composition also enables deterministic testing, fast offline demos and clear migration boundaries.",
+      "diagram": [
+        "Caller chooses MemoryRepository or SQLiteRepository",
+        "TicketService validates ID and title",
+        "Repository.save performs upsert",
+        "Repository.get performs lookup",
+        "Same domain behavior; storage implementation selected independently"
+      ],
+      "comparison": {
+        "title": "Repository behavioral contract",
+        "headers": [
+          "Operation",
+          "Memory",
+          "SQLite"
+        ],
+        "rows": [
+          [
+            "save(id,title)",
+            "Dictionary upsert",
+            "Parameterized INSERT ... ON CONFLICT UPDATE"
+          ],
+          [
+            "get(existing)",
+            "Stored title",
+            "SELECT title WHERE id=?"
+          ],
+          [
+            "get(missing)",
+            "None",
+            "None"
+          ],
+          [
+            "Repeated ID",
+            "Replace title, one logical row",
+            "Update same primary key"
+          ],
+          [
+            "Lifetime",
+            "Per repository object",
+            "Per database/connection; :memory: is temporary"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Contract before implementation",
+          "text": "State behavior for duplicate IDs and missing IDs up front. Here save is an upsert. The service is a single-scope demonstration and is not a complete production repository."
+        },
+        {
+          "title": "Memory adapter",
+          "text": "A dictionary makes tests fast and isolated. Each MemoryRepository has its own dictionary. It is not a durability solution."
+        },
+        {
+          "title": "SQLite adapter",
+          "text": "Use an injected connection and with connection for transaction commit/rollback on save. A context manager does not close the connection; the owner closes it. Query parameters bind values rather than joining strings."
+        },
+        {
+          "title": "Service layer",
+          "text": "The service validates a positive signed 64-bit integer ID and nonblank title before save. This upper bound keeps memory and SQLite behavior aligned. The storage adapters assume validated use through the service. No AI model is needed to store deterministic data."
+        },
+        {
+          "title": "Integration and operational limits",
+          "text": "A production system would scope identities/keys by authenticated tenant, define conflict policy and migrations, and test real concurrent writes/error recovery. This simple single-connection lab does not implement those guarantees."
+        }
+      ],
+      "interviews": [
+        [
+          "What is a repository pattern?",
+          "A contract that isolates domain/service logic from persistence details."
+        ],
+        [
+          "Why inject a repository?",
+          "To switch implementations and test service behavior without coupling it to storage internals."
+        ],
+        [
+          "What is an upsert?",
+          "Insert a missing key or update the row for an existing key under the defined conflict policy."
+        ],
+        [
+          "Does :memory: SQLite survive closing its connection?",
+          "Not this ordinary private in-memory database; use a file-backed database when durability is required."
+        ]
+      ],
+      "assignment": [
+        "Run the same service against both repositories and compare outputs.",
+        "Register two titles for the same ID and verify the latest title, missing ID and one SQL row.",
+        "Test invalid ID and blank title without writing a new row.",
+        "Explain the changes required for real tenant isolation and file-backed durability."
+      ],
+      "assignment_answer": "Both implementations agree on upsert and missing lookup behavior; invalid service inputs do not write. The in-memory demonstration is temporary. A production design needs authenticated tenant-scoped keys, appropriate transactions, migrations and durable storage.",
+      "quiz": [
+        [
+          "Which layer should know the SQL query syntax?",
+          [
+            "TicketService",
+            "SQLiteRepository",
+            "Notifier Protocol",
+            "React ticket view"
+          ],
+          1,
+          "Storage details belong in the adapter."
+        ],
+        [
+          "What result follows register(1,'A'); register(1,'B'); lookup(1)?",
+          [
+            "B",
+            "A",
+            "None",
+            "Duplicate rows returned"
+          ],
+          0,
+          "This explicit upsert contract replaces the title."
+        ],
+        [
+          "What should get(unknown_id) return in both adapters?",
+          [
+            "Empty list",
+            "A new Ticket",
+            "None",
+            "An invented title"
+          ],
+          2,
+          "The contract specifies None for missing records."
+        ],
+        [
+          "Why use SQL parameters such as WHERE id=? rather than interpolating values?",
+          [
+            "To avoid every authorization check",
+            "To make SQLite in-memory durable",
+            "To skip database constraints",
+            "To bind values separately from SQL syntax"
+          ],
+          3,
+          "Bound parameters keep data separate from SQL syntax."
+        ],
+        [
+          "What happens to a private :memory: database after its owning connection closes?",
+          [
+            "It migrates to a file",
+            "It remains on disk indefinitely",
+            "Its contents are lost",
+            "It turns into a dictionary"
+          ],
+          2,
+          "This memory database has the connection lifetime."
+        ]
+      ],
+      "lab": "op-6",
+      "expected_code_output": "MemoryRepository Resolved None\nSQLiteRepository Resolved None\nSQL rows: 1"
+    }
+  }
+}

@@ -131,6 +131,7 @@ def deepen_module(filename, day, module):
 
 deepen_module("function_contracts.json", 2, 1)
 deepen_module("oop_classes.json", 2, 2)
+deepen_module("oop_pillars.json", 2, 3)
 
 from .teaching import build_teaching
 TEACHING = build_teaching(COURSE, SECTIONS, expanded_teaching)

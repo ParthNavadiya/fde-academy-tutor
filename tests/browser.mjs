@@ -180,10 +180,89 @@ async function oopClassChecks(){
  await page.getByRole('button',{name:'Next section',exact:true}).click();
  await page.getByRole('heading',{name:'Four OOP pillars and composition',exact:true}).waitFor();
 }
+async function oopPillarChecks(){
+ await page.getByRole('button',{name:'Read all 6 lessons',exact:true}).click();
+ await page.getByRole('heading',{name:'Composition exercise: interchangeable repositories',exact:true}).waitFor();
+ assert.equal(await page.locator('.section-reader').count(),6);
+ assert.equal(await page.locator('.assessment-block').count(),6);
+ const scope=n=>page.locator('[id="lesson-2-3.'+n+'"]');
+ const lab=n=>scope(n).locator('.file-lab');
+ const result=n=>lab(n).locator('.lesson-output pre').last();
+ await lab(1).getByRole('button',{name:'Close ticket A',exact:true}).click();
+ assert.match(await result(1).innerText(),/email: T1 closed/);
+ assert.match(await result(1).innerText(),/B: open/);
+ await lab(1).getByLabel('Notifier implementation').selectOption('SMS');
+ await lab(1).getByRole('button',{name:'Close ticket B',exact:true}).click();
+ assert.match(await result(1).innerText(),/sms: T2 closed/);
+ await lab(2).getByRole('button',{name:'Close',exact:true}).click();
+ assert.match(await result(2).innerText(),/ValueError/);
+ assert.match(await result(2).innerText(),/Status: open/);
+ await lab(2).getByRole('button',{name:'Resolve',exact:true}).click();
+ await lab(2).getByRole('button',{name:'Take snapshot',exact:true}).click();
+ await lab(2).getByRole('button',{name:'Close',exact:true}).click();
+ assert.ok((await result(2).innerText()).includes('History: ["open","resolved","closed"]'));
+ assert.ok((await result(2).innerText()).includes('Snapshot: ["open","resolved"]'));
+ await lab(3).getByLabel('Escalation provider').selectOption('Recording');
+ await lab(3).getByLabel('Ticket ID',{exact:true}).fill('0');
+ await lab(3).getByRole('button',{name:'Escalate ticket'}).click();
+ assert.match(await result(3).innerText(),/ValueError/);
+ assert.ok((await result(3).innerText()).includes('Recording fake calls: []'));
+ await lab(3).getByLabel('Ticket ID',{exact:true}).fill('2');
+ await lab(3).getByRole('button',{name:'Escalate ticket'}).click();
+ assert.ok((await result(3).innerText()).includes('["T2 needs review"]'));
+ await lab(4).getByLabel('Construction scenario').selectOption('Priority ticket');
+ assert.match(await result(4).innerText(),/T2: Outage \[high\]/);
+ await lab(4).getByLabel('Construction scenario').selectOption('Invalid base ID');
+ assert.match(await result(4).innerText(),/ValueError/);
+ await lab(5).getByLabel('Contract implementation').selectOption('Wrong signature');
+ assert.match(await result(5).innerText(),/Protocol presence: True/);
+ assert.match(await result(5).innerText(),/TypeError/);
+ for(const backend of ['Memory','SQLite']){
+  await lab(6).getByLabel('Repository backend').selectOption(backend);
+  await lab(6).getByLabel('Record ID').fill('1');
+  await lab(6).getByLabel('Ticket title').fill('Outage');
+  await lab(6).getByRole('button',{name:'Save ticket'}).click();
+  await lab(6).getByLabel('Ticket title').fill('Resolved');
+  await lab(6).getByRole('button',{name:'Save ticket'}).click();
+  await lab(6).getByRole('button',{name:'Lookup ticket'}).click();
+  assert.match(await result(6).innerText(),/Lookup: Resolved/);
+  assert.match(await result(6).innerText(),/Rows: 1/);
+  await lab(6).getByLabel('Record ID').fill('2');
+  await lab(6).getByRole('button',{name:'Lookup ticket'}).click();
+  assert.match(await result(6).innerText(),/Lookup: None/);
+  await lab(6).getByLabel('Record ID').fill('9223372036854775808');
+  await lab(6).getByRole('button',{name:'Save ticket'}).click();
+  assert.match(await result(6).innerText(),/ValueError/);
+  assert.match(await result(6).innerText(),/Rows: 1/);
+ }
+ const lesson=await page.request.get(base+'/api/section-lesson/2/3.6').then(r=>r.json());
+ for(const [i,q] of lesson.quiz.entries()) await scope(6).locator('.lesson-question').nth(i).locator('input[type=radio]').nth(q[2]).check();
+ await scope(6).getByRole('button',{name:'Submit assessment'}).click();
+ await scope(6).locator('.lesson-score').getByText('100/100',{exact:true}).waitFor();
+ await scope(6).getByLabel('Your code, explanation or evidence').fill('Same repository contract; upsert and missing returns None.');
+ await scope(6).getByRole('button',{name:'Save assignment'}).click();
+ await scope(6).getByText('Assignment saved locally.').waitFor();
+ await page.getByRole('button',{name:'3.6 Composition exercise: interchangeable repositories',exact:true}).click();
+ await page.locator('.section-item.selected').getByText('3.6 Composition exercise: interchangeable repositories',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Single lesson',exact:true}).click();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'Dataclasses, type hints and runtime validation',exact:true}).waitFor();
+}
+
 try{
  await page.goto(base);
  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
- if(process.env.FDE_BROWSER_MODULE==='2.2'){
+ if(process.env.FDE_BROWSER_MODULE==='2.3'){
+  assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
+  assert.equal((await page.request.post(base+'/api/section',{data:{id:'2/3.1',action:'open'}})).status(),200);
+  await page.reload();
+  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
+  await page.getByRole('button',{name:'Masterclass tutor',exact:true}).click();
+  await page.getByRole('heading',{name:'Four OOP pillars and composition',exact:true}).waitFor();
+  await oopPillarChecks();
+  assert.deepEqual(errors,[]);
+  console.log('PASS browser: focused Day 2 Module 3, six lessons, simulations, assessment, assignment and Module 4 navigation.');
+ }else if(process.env.FDE_BROWSER_MODULE==='2.2'){
   assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
   assert.equal((await page.request.post(base+'/api/section',{data:{id:'2/2.1',action:'open'}})).status(),200);
   await page.reload();
@@ -653,6 +732,7 @@ try{
  await page.getByRole('heading',{name:'LEGB scope, closures and nonlocal'}).waitFor();
  await functionContractChecks();
  await oopClassChecks();
+ await oopPillarChecks();
  await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
  assert.equal(await page.getByLabel('Course day').inputValue(),'1');
