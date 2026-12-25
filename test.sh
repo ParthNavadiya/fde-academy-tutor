@@ -4,7 +4,7 @@ cd "$(dirname "$0")"
 PYTHON=${PYTHON:-.venv/bin/python}
 "$PYTHON" -m unittest discover -s tests -v
 PYTHONPATH=labs "$PYTHON" -m unittest -v test_masterclass
-PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 "$PYTHON" -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass labs/invoice_review/test_project.py labs/function_contracts/test_lessons.py labs/oop_classes/test_lessons.py labs/oop_pillars/test_lessons.py labs/data_contracts/test_lessons.py labs/clean_pipeline/test_lessons.py labs/exception_flow/test_lessons.py labs/validation_logging/test_lessons.py labs/concurrent_workflows/test_lessons.py labs/reliable_operations/test_lessons.py
+PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 "$PYTHON" -m pytest -p pytest_asyncio.plugin -q labs/pytest_masterclass labs/invoice_review/test_project.py labs/function_contracts/test_lessons.py labs/oop_classes/test_lessons.py labs/oop_pillars/test_lessons.py labs/data_contracts/test_lessons.py labs/clean_pipeline/test_lessons.py labs/exception_flow/test_lessons.py labs/validation_logging/test_lessons.py labs/concurrent_workflows/test_lessons.py labs/reliable_operations/test_lessons.py labs/testing_reliability/test_lessons.py
 (cd frontend && npm run build)
 node tests/oop-pillars-render.mjs
 node tests/data-contracts-render.mjs
@@ -13,6 +13,7 @@ node tests/exception-flow-render.mjs
 node tests/validation-logging-render.mjs
 node tests/concurrent-workflows-render.mjs
 node tests/reliable-operations-render.mjs
+node tests/testing-reliability-render.mjs
 if [ "${1:-}" = "--browser" ]; then
   TEST_PORT=${TEST_PORT:-8000}
   export TEST_BASE_URL="http://127.0.0.1:$TEST_PORT"

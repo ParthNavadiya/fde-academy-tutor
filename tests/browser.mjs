@@ -537,10 +537,60 @@ async function reliableOperationsChecks(){
  await page.getByRole('heading',{name:'Testing: unit, integration and regression',exact:true}).waitFor();
 }
 
+async function testingReliabilityChecks(){
+ await page.getByRole('button',{name:'Read all 5 lessons',exact:true}).click();
+ await page.getByRole('heading',{name:'Testing failure paths and assertions on side effects',exact:true}).waitFor();
+ assert.equal(await page.locator('.section-reader').count(),5);
+ assert.equal(await page.locator('.assessment-block').count(),5);
+ const scope=n=>page.locator('[id="lesson-3-5.'+n+'"]');
+ const lab=n=>scope(n).locator('.file-lab');
+ const result=n=>lab(n).locator('.lesson-output pre').last();
+ await lab(1).getByLabel('Implementation rule').selectOption('Buggy > 5000');
+ assert.match(await result(1).innerText(),/FAIL — regression detected/);
+ await lab(1).getByLabel('Invoice total (cents)').selectOption('5001');
+ assert.match(await result(1).innerText(),/Assert: PASS/);
+ await lab(2).getByLabel('Mock behavior').selectOption('Timeout');
+ assert.match(await result(2).innerText(),/review_required/);
+ await lab(2).getByLabel('Mock behavior').selectOption('Invalid input');
+ assert.match(await result(2).innerText(),/fetch calls: 0/);
+ await lab(3).getByLabel('Integration scenario').selectOption('Duplicate changed amount');
+ assert.match(await result(3).innerText(),/HTTP 409[\s\S]*Original unchanged/);
+ await lab(4).getByLabel('Database setup').selectOption('Shared mutable database');
+ assert.match(await result(4).innerText(),/FAIL — leaked shared state/);
+ await lab(4).getByLabel('Boundary parameter rows').selectOption('5');
+ assert.match(await result(4).innerText(),/Collected: 10/);
+ await lab(5).getByLabel('Failure scenario').selectOption('Provider timeout');
+ assert.match(await result(5).innerText(),/Save calls: 0 \| Notify calls: 0/);
+ await lab(5).getByLabel('Failure scenario').selectOption('Storage failure');
+ assert.match(await result(5).innerText(),/Save calls: 1 \| Notify calls: 0/);
+ const lesson=await page.request.get(base+'/api/section-lesson/3/5.5').then(r=>r.json());
+ for(const [i,q] of lesson.quiz.entries()) await scope(5).locator('.lesson-question').nth(i).locator('input[type=radio]').nth(q[2]).check();
+ await scope(5).getByRole('button',{name:'Submit assessment'}).click();
+ await scope(5).locator('.lesson-score').getByText('100/100',{exact:true}).waitFor();
+ await scope(5).getByLabel('Your code, explanation or evidence').fill('Assert the outcome and absence of forbidden effects.');
+ await scope(5).getByRole('button',{name:'Save assignment'}).click();
+ await scope(5).getByText('Assignment saved locally.').waitFor();
+ await page.getByRole('button',{name:'5.5 Testing failure paths and assertions on side effects',exact:true}).click();
+ await page.locator('.section-item.selected').getByText('5.5 Testing failure paths and assertions on side effects',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Single lesson',exact:true}).click();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'HTTP, REST and API contracts',exact:true}).waitFor();
+}
+
 try{
  await page.goto(base);
  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
- if(process.env.FDE_BROWSER_MODULE==='3.4'){
+ if(process.env.FDE_BROWSER_MODULE==='3.5'){
+  assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
+  assert.equal((await page.request.post(base+'/api/section',{data:{id:'3/5.1',action:'open'}})).status(),200);
+  await page.reload();
+  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
+  await page.getByRole('button',{name:'Masterclass tutor',exact:true}).click();
+  await page.getByRole('heading',{name:'Testing: unit, integration and regression',exact:true}).waitFor();
+  await testingReliabilityChecks();
+  assert.deepEqual(errors,[]);
+  console.log('PASS browser: focused Day 3 Module 5, simulations, assessment, assignment and Day 4 navigation.');
+ }else if(process.env.FDE_BROWSER_MODULE==='3.4'){
   assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
   assert.equal((await page.request.post(base+'/api/section',{data:{id:'3/4.1',action:'open'}})).status(),200);
   await page.reload();
@@ -1087,6 +1137,7 @@ try{
  await validationLoggingChecks();
  await concurrentWorkflowsChecks();
  await reliableOperationsChecks();
+ await testingReliabilityChecks();
  await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
  assert.equal(await page.getByLabel('Course day').inputValue(),'1');

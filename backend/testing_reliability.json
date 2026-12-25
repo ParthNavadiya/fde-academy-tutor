@@ -1,0 +1,1027 @@
+{
+  "3/5.1": {
+    "section": {
+      "id": "3/5.1",
+      "number": "5.1",
+      "title": "Testing: unit, integration and regression",
+      "status": "upcoming",
+      "concepts": [
+        "Tests are executable evidence of behavior for selected conditions, not proof that software has no defects. Unit tests isolate a small rule; integration tests exercise real connected components; end-to-end tests exercise a user-facing workflow. Contract tests check agreed request/response shapes and semantics.",
+        "Regression testing is a purpose, not a separate mutually exclusive test level: a unit, integration or end-to-end test can preserve a bug fix. Arrange–Act–Assert (AAA) makes each test readable and purposeful."
+      ],
+      "example": "2×2499=4998 → standard_review; 2×2500=5000 → finance_review; 1×5001=5001 → finance_review; quantity 0 → ValueError. Four tests pass without external dependencies.",
+      "tasks": [
+        "Run the four tests and explain Arrange, Act and Assert for test_standard.",
+        "Temporarily change >= to > in the playground; run the boundary regression and then restore the rule.",
+        "Add a test for zero price and reject boolean quantity; explain why bool must not be accepted as integer input here.",
+        "Classify an API+database test, a browser checkout test and a previously reported boundary bug; explain why regression can occur at multiple levels."
+      ],
+      "check": [
+        "Run the four tests and explain Arrange, Act and Assert for test_standard.",
+        "The intentional mutation fails precisely at 5000; zero price routes standard, bool quantity raises ValueError. Integration covers connected components; browser flow is end-to-end; the bug reproducer is a regression unit test."
+      ],
+      "interview": [
+        "What are Arrange, Act and Assert?",
+        "Set up test inputs, invoke the subject, verify the expected behavior."
+      ],
+      "detail": {
+        "diagram": [
+          "Write customer acceptance criterion",
+          "Arrange input and expected result",
+          "Act on one responsibility or boundary",
+          "Assert output, error or effect",
+          "Keep bug reproducer; rerun after changes"
+        ],
+        "walkthrough": [
+          "approval_route accepts positive integer quantity and nonnegative integer cents, rejecting booleans and numeric strings. The policy sends total >=5000 to finance review, never approves payment.",
+          "Arrange 2 units at 2499 cents; act by calling approval_route; assert standard_review.",
+          "At exactly 5000 cents, finance_review is required. A previous > instead of >= bug becomes the permanent boundary regression.",
+          "The above-threshold test asserts finance_review; the invalid-quantity case asserts the expected ValueError and fails if no exception occurs.",
+          "Run the four standalone tests or collect them with pytest. A deliberate mutation >= to > causes the boundary test to fail; passing selected tests does not prove exhaustive correctness."
+        ],
+        "mistake": "Do not test an implementation against a copy of its own formula or only check that code runs. Derive expected results from agreed business requirements and include boundaries and negative cases.",
+        "practice_check": "The intentional mutation fails precisely at 5000; zero price routes standard, bool quantity raises ValueError. Integration covers connected components; browser flow is end-to-end; the bug reproducer is a regression unit test."
+      },
+      "code": "def approval_route(quantity, unit_cents):\n    \"\"\"Deterministic business rule; high totals must receive finance review.\"\"\"\n    if type(quantity) is not int or quantity <= 0:\n        raise ValueError(\"quantity must be a positive integer\")\n    if type(unit_cents) is not int or unit_cents < 0:\n        raise ValueError(\"unit price must be non-negative integer cents\")\n    total = quantity * unit_cents\n    return \"finance_review\" if total >= 5000 else \"standard_review\"\n\n\ndef test_standard():\n    # Arrange\n    quantity, unit_cents = 2, 2499\n    # Act\n    actual = approval_route(quantity, unit_cents)\n    # Assert\n    assert actual == \"standard_review\"\n\n\ndef test_exact_threshold_regression():\n    # A previous > instead of >= rule incorrectly routed exactly 5000.\n    assert approval_route(2, 2500) == \"finance_review\"\n\n\ndef test_above_threshold():\n    assert approval_route(1, 5001) == \"finance_review\"\n\n\ndef test_invalid_quantity():\n    try:\n        approval_route(0, 2500)\n    except ValueError as error:\n        assert str(error) == \"quantity must be a positive integer\"\n    else:\n        raise AssertionError(\"expected ValueError\")\n\n\nif __name__ == \"__main__\":\n    for test in (test_standard, test_exact_threshold_regression,\n                 test_above_threshold, test_invalid_quantity):\n        test()\n        print(f\"PASS {test.__name__}\")\n    print(\"4 tests passed; no external dependencies\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "Tests are executable evidence of behavior for selected conditions, not proof that software has no defects. Unit tests isolate a small rule; integration tests exercise real connected components; end-to-end tests exercise a user-facing workflow. Contract tests check agreed request/response shapes and semantics.",
+        "Regression testing is a purpose, not a separate mutually exclusive test level: a unit, integration or end-to-end test can preserve a bug fix. Arrange–Act–Assert (AAA) makes each test readable and purposeful."
+      ],
+      "why": "An invoice FDE needs deterministic tests for financial policy, API/database tests for persistence, and a regression suite for customer-reported defects. A live LLM demo is not evidence of safe customer deployment.",
+      "diagram": [
+        "Write customer acceptance criterion",
+        "Arrange input and expected result",
+        "Act on one responsibility or boundary",
+        "Assert output, error or effect",
+        "Keep bug reproducer; rerun after changes"
+      ],
+      "comparison": {
+        "title": "Testing levels and purposes",
+        "headers": [
+          "Type",
+          "What it proves for selected cases",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Unit",
+            "Isolated rule",
+            "Finance threshold"
+          ],
+          [
+            "Integration",
+            "Real component interaction",
+            "FastAPI + SQLite persistence"
+          ],
+          [
+            "Contract",
+            "Agreed interface behavior",
+            "Response fields and status"
+          ],
+          [
+            "End-to-end",
+            "User-facing workflow",
+            "Upload, review, persisted result"
+          ],
+          [
+            "Regression",
+            "Previously fixed behavior",
+            "Exactly 5000 routes to finance"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Arrange–Act–Assert",
+          "text": "Arrange constructs inputs or doubles, act invokes the subject, assert checks independently derived output, exception or effect. Keep one coherent behavior per test."
+        },
+        {
+          "title": "Boundary testing",
+          "text": "For >=5000, test 4999, 5000 and 5001; exact equality catches off-by-one changes. Use integer minor units for money."
+        },
+        {
+          "title": "Layered strategy",
+          "text": "Favor many focused fast tests, fewer integration tests and targeted end-to-end checks. Choose based on risk; do not impose an arbitrary pyramid ratio."
+        },
+        {
+          "title": "Regression as a purpose",
+          "text": "Reproduce the issue before fixing it, confirm the reproducer fails for the correct reason, fix it and retain the test."
+        },
+        {
+          "title": "AI evaluation distinction",
+          "text": "For nondeterministic model outputs, use schema/invariant checks and labeled evaluation data rather than exact prose equality. Passing software tests does not guarantee answer quality; measure quality against customer criteria and human review."
+        },
+        {
+          "title": "FDE acceptance",
+          "text": "Translate stakeholder needs into acceptance criteria. Review error paths, security boundaries, observability and business effect counts rather than reporting a pass count alone."
+        }
+      ],
+      "interviews": [
+        [
+          "What are Arrange, Act and Assert?",
+          "Set up test inputs, invoke the subject, verify the expected behavior."
+        ],
+        [
+          "Is regression a test level?",
+          "No. Regression is the purpose of protecting existing behavior or a bug fix and can apply at any level."
+        ],
+        [
+          "Why test the exact threshold?",
+          "Boundary cases catch mistakes such as > instead of >=."
+        ],
+        [
+          "Does 100% coverage prove correctness?",
+          "No. Coverage measures what executed, not whether assertions or input choices were adequate."
+        ]
+      ],
+      "assignment": [
+        "Run the four tests and explain Arrange, Act and Assert for test_standard.",
+        "Temporarily change >= to > in the playground; run the boundary regression and then restore the rule.",
+        "Add a test for zero price and reject boolean quantity; explain why bool must not be accepted as integer input here.",
+        "Classify an API+database test, a browser checkout test and a previously reported boundary bug; explain why regression can occur at multiple levels."
+      ],
+      "assignment_answer": "The intentional mutation fails precisely at 5000; zero price routes standard, bool quantity raises ValueError. Integration covers connected components; browser flow is end-to-end; the bug reproducer is a regression unit test.",
+      "quiz": [
+        [
+          "Which test isolates a deterministic threshold rule?",
+          [
+            "Real browser checkout",
+            "Unit test",
+            "Production load test",
+            "Provider contract test"
+          ],
+          1,
+          "An isolated rule fits a unit test."
+        ],
+        [
+          "What is the expected route for exactly 5000 cents?",
+          [
+            "standard_review",
+            "automatic_payment",
+            "finance_review",
+            "invalid input"
+          ],
+          2,
+          "The customer rule uses >=."
+        ],
+        [
+          "What does the Arrange step do?",
+          [
+            "Set up inputs and dependencies",
+            "Compare the final result",
+            "Invoke the production function",
+            "Deploy to customer"
+          ],
+          0,
+          "Arrange prepares the scenario."
+        ],
+        [
+          "Which statement about regression is accurate?",
+          [
+            "Only browser tests qualify",
+            "Only test failures qualify",
+            "It replaces all other levels",
+            "A unit or integration test can be a regression"
+          ],
+          3,
+          "Regression describes preserving established behavior."
+        ],
+        [
+          "What does a passing test suite establish?",
+          [
+            "Every possible input is correct",
+            "Selected assertions pass",
+            "No future failures are possible",
+            "AI answers are always factual"
+          ],
+          1,
+          "Tests give evidence for selected conditions."
+        ]
+      ],
+      "lab": "tr-1",
+      "expected_code_output": "PASS test_standard\nPASS test_exact_threshold_regression\nPASS test_above_threshold\nPASS test_invalid_quantity\n4 tests passed; no external dependencies"
+    }
+  },
+  "3/5.2": {
+    "section": {
+      "id": "3/5.2",
+      "number": "5.2",
+      "title": "Unit tests and mocking dependencies",
+      "status": "upcoming",
+      "concepts": [
+        "A unit test isolates a small responsibility with controlled inputs. Dependency injection passes the gateway into the business function instead of embedding a live HTTP call.",
+        "A stub supplies fixed responses; a fake implements simplified behavior; a mock records interactions and can configure returned values or exceptions. unittest.mock.Mock with spec_set helps detect invalid interface usage, but does not verify a real provider contract."
+      ],
+      "example": "Success yields {'status':'ok','total':5000}; timeout yields review_required with total None; empty ID raises ValueError with 0 gateway calls. Three offline tests pass.",
+      "tasks": [
+        "Run success, timeout and invalid-input tests.",
+        "Set gateway.fetch.return_value to a different invoice ID and assert ValueError.",
+        "Add a test for negative or string totals and verify invalid data is rejected.",
+        "Set an unexpected RuntimeError and verify it propagates; explain why a separate provider contract check is necessary."
+      ],
+      "check": [
+        "Run success, timeout and invalid-input tests.",
+        "Mismatched IDs and invalid totals raise ValueError. Unexpected RuntimeError propagates. Mocked interaction checks prove the business function used its controlled gateway as expected, not that the real gateway meets the contract."
+      ],
+      "interview": [
+        "What is dependency injection?",
+        "Supply a dependency from outside a function/class so tests can replace it."
+      ],
+      "detail": {
+        "diagram": [
+          "Inject gateway into lookup_invoice",
+          "Configure response or exception on test double",
+          "Call business function",
+          "Assert returned status/total",
+          "Assert interaction count and arguments"
+        ],
+        "walkthrough": [
+          "InvoiceGateway defines the fetch method used by lookup_invoice. A Mock(spec_set=InvoiceGateway) prohibits undefined attributes.",
+          "Successful fetch supplies the expected ID and integer total; assert the normalized result and fetch.assert_called_once_with.",
+          "Configure fetch.side_effect = TimeoutError. Only that known failure becomes review_required; unexpected exceptions propagate instead of being silently disguised.",
+          "Validate input before any external call; an empty ID raises ValueError. assert_not_called verifies the gateway was never used.",
+          "Mocks isolate unit behavior but may drift from the real ERP schema. Pair with integration/contract checks for real boundaries."
+        ],
+        "mistake": "Do not mock the function you are trying to test or treat mocks as proof of a live API. Overly strict interaction checks on implementation details can make tests brittle; assert meaningful boundary behavior.",
+        "practice_check": "Mismatched IDs and invalid totals raise ValueError. Unexpected RuntimeError propagates. Mocked interaction checks prove the business function used its controlled gateway as expected, not that the real gateway meets the contract."
+      },
+      "code": "from unittest.mock import Mock\n\n\nclass InvoiceGateway:\n    def fetch(self, invoice_id):\n        raise NotImplementedError\n\n\ndef lookup_invoice(gateway, invoice_id):\n    if not isinstance(invoice_id, str) or not invoice_id.strip():\n        raise ValueError(\"invoice ID required\")\n    try:\n        invoice = gateway.fetch(invoice_id)\n    except TimeoutError:\n        return {\"status\": \"review_required\", \"total\": None}\n    if invoice[\"id\"] != invoice_id:\n        raise ValueError(\"invoice ID mismatch\")\n    total = invoice[\"total_cents\"]\n    if type(total) is not int or total < 0:\n        raise ValueError(\"invalid total\")\n    return {\"status\": \"ok\", \"total\": total}\n\n\ndef test_success():\n    gateway = Mock(spec_set=InvoiceGateway)\n    gateway.fetch.return_value = {\"id\": \"INV-1\", \"total_cents\": 5000}\n    assert lookup_invoice(gateway, \"INV-1\") == {\"status\": \"ok\", \"total\": 5000}\n    gateway.fetch.assert_called_once_with(\"INV-1\")\n\n\ndef test_timeout():\n    gateway = Mock(spec_set=InvoiceGateway)\n    gateway.fetch.side_effect = TimeoutError(\"provider offline\")\n    assert lookup_invoice(gateway, \"INV-1\") == {\n        \"status\": \"review_required\", \"total\": None\n    }\n    gateway.fetch.assert_called_once_with(\"INV-1\")\n\n\ndef test_invalid_skips_gateway():\n    gateway = Mock(spec_set=InvoiceGateway)\n    try:\n        lookup_invoice(gateway, \"\")\n    except ValueError as error:\n        assert str(error) == \"invoice ID required\"\n    else:\n        raise AssertionError(\"expected validation failure\")\n    gateway.fetch.assert_not_called()\n\n\nif __name__ == \"__main__\":\n    for test in (test_success, test_timeout, test_invalid_skips_gateway):\n        test()\n        print(f\"PASS {test.__name__}\")\n    print(\"3 tests passed; no real provider calls\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "A unit test isolates a small responsibility with controlled inputs. Dependency injection passes the gateway into the business function instead of embedding a live HTTP call.",
+        "A stub supplies fixed responses; a fake implements simplified behavior; a mock records interactions and can configure returned values or exceptions. unittest.mock.Mock with spec_set helps detect invalid interface usage, but does not verify a real provider contract."
+      ],
+      "why": "FDE adapters often depend on ERP, CRM, vector databases and LLM endpoints. Unit tests should reproduce timeout, validation and mapping behavior offline without credentials, external cost or nondeterministic availability.",
+      "diagram": [
+        "Inject gateway into lookup_invoice",
+        "Configure response or exception on test double",
+        "Call business function",
+        "Assert returned status/total",
+        "Assert interaction count and arguments"
+      ],
+      "comparison": {
+        "title": "Test doubles",
+        "headers": [
+          "Double",
+          "Purpose",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Stub",
+            "Supplies fixed responses",
+            "Always returns a fixture"
+          ],
+          [
+            "Fake",
+            "Small working substitute",
+            "In-memory repository"
+          ],
+          [
+            "Mock",
+            "Configurable response and recorded calls",
+            "assert_called_once_with"
+          ],
+          [
+            "Real integration",
+            "Exercises actual boundary",
+            "HTTP adapter + test service"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Dependency injection",
+          "text": "Pass gateway as an argument or constructor dependency to replace infrastructure without changing business logic. This resembles injecting a TypeScript service into an Express handler."
+        },
+        {
+          "title": "Return values",
+          "text": "Configure mock.fetch.return_value to represent a valid or invalid provider payload."
+        },
+        {
+          "title": "Exceptions",
+          "text": "Configure side_effect to raise TimeoutError without real waiting. Test known fallback and unexpected exceptions independently."
+        },
+        {
+          "title": "Interaction assertions",
+          "text": "assert_called_once_with checks call count and arguments; assert_not_called verifies no boundary call on invalid input. spec_set restricts attribute names but is not full runtime type or signature validation."
+        },
+        {
+          "title": "Contract realism",
+          "text": "Use realistic representative fixtures, review schema versions and add integration/contract tests. Never mutate a shared mock across test cases."
+        },
+        {
+          "title": "AI safety",
+          "text": "A fake provider makes software paths reproducible. Real model quality still requires labeled evals, prompt/version tracking and tests for unsafe or malformed outputs."
+        }
+      ],
+      "interviews": [
+        [
+          "What is dependency injection?",
+          "Supply a dependency from outside a function/class so tests can replace it."
+        ],
+        [
+          "Mock vs fake?",
+          "A mock records/configures interactions; a fake has a simplified working implementation."
+        ],
+        [
+          "How do you simulate a provider timeout?",
+          "Set the mock method side_effect to TimeoutError."
+        ],
+        [
+          "What does spec_set guarantee?",
+          "It restricts mock attributes to the specified interface; it does not prove the real provider or signature semantics."
+        ]
+      ],
+      "assignment": [
+        "Run success, timeout and invalid-input tests.",
+        "Set gateway.fetch.return_value to a different invoice ID and assert ValueError.",
+        "Add a test for negative or string totals and verify invalid data is rejected.",
+        "Set an unexpected RuntimeError and verify it propagates; explain why a separate provider contract check is necessary."
+      ],
+      "assignment_answer": "Mismatched IDs and invalid totals raise ValueError. Unexpected RuntimeError propagates. Mocked interaction checks prove the business function used its controlled gateway as expected, not that the real gateway meets the contract.",
+      "quiz": [
+        [
+          "Which technique injects a replacement ERP dependency?",
+          [
+            "Hard-code requests.get",
+            "Dependency injection",
+            "Increase production timeout",
+            "Disable validation"
+          ],
+          1,
+          "Pass the gateway into the function."
+        ],
+        [
+          "Which Mock setting simulates an exception?",
+          [
+            "return_value only",
+            "assert_not_called",
+            "side_effect",
+            "call_count"
+          ],
+          2,
+          "side_effect can raise a specified exception."
+        ],
+        [
+          "What should happen for an empty invoice ID?",
+          [
+            "Reject before gateway call",
+            "Return a fabricated invoice",
+            "Repeat the request twice",
+            "Call the live ERP"
+          ],
+          0,
+          "Validation must precede the gateway."
+        ],
+        [
+          "Does a passing mocked response test prove that a real API works?",
+          [
+            "Yes, always",
+            "Yes, for POST",
+            "Yes, with spec_set",
+            "No, separately test the contract"
+          ],
+          3,
+          "Mocks only represent controlled behavior."
+        ],
+        [
+          "Which assertion verifies a single call with INV-1?",
+          [
+            "assert_not_called",
+            "assert_called_once_with('INV-1')",
+            "assert response is None",
+            "assert_called"
+          ],
+          1,
+          "Count and arguments are both checked."
+        ]
+      ],
+      "lab": "tr-2",
+      "expected_code_output": "PASS test_success\nPASS test_timeout\nPASS test_invalid_skips_gateway\n3 tests passed; no real provider calls"
+    }
+  },
+  "3/5.3": {
+    "section": {
+      "id": "3/5.3",
+      "number": "5.3",
+      "title": "Integration tests, fixtures and regressions",
+      "status": "upcoming",
+      "concepts": [
+        "Integration tests exercise multiple real components together, even when the test stays inside one process. This lab uses actual FastAPI routing, strict Pydantic validation and temporary file-backed SQLite, with httpx.ASGITransport instead of a listening server.",
+        "Regression tests turn customer bug reports into durable assertions. An API test should verify status, response contract and persisted effects, not merely HTTP 200."
+      ],
+      "example": "POST valid → 201; GET stored → 200; duplicate with changed amount → 409; string amount → 422; missing invoice → 404; final actual database has one original row.",
+      "tasks": [
+        "Run the integration script and explain each assertion.",
+        "Add a successful creation for a second valid ID; update expected stored rows.",
+        "Test negative cents and extra fields; confirm 422 and no additional rows.",
+        "Temporarily implement unsafe overwrite in a disposable copy, observe the duplicate regression fail, then restore the conflict behavior."
+      ],
+      "check": [
+        "Run the integration script and explain each assertion.",
+        "Valid second ID adds one row; negative or extra fields rejected with no write. Original amount remains 5000 and row count reflects only valid unique creations. A duplicate overwrite violates the protected original row/409 contract."
+      ],
+      "interview": [
+        "What is an integration test?",
+        "A test of how multiple actual components interact in a controlled environment."
+      ],
+      "detail": {
+        "diagram": [
+          "Create disposable SQLite database",
+          "Build FastAPI app with real repository boundary",
+          "Send requests using in-process ASGI transport",
+          "Verify status code and exact JSON contract",
+          "Inspect SQLite rows for regression and unwanted effects"
+        ],
+        "walkthrough": [
+          "Invoice requires a bounded identifier and strict integer nonnegative cents; extra fields are forbidden. The app factory creates the database before requests.",
+          "POST /invoices inserts with parameterized SQL and returns 201. GET reads from a new connection and verifies the row committed.",
+          "The duplicate primary key triggers SQLite IntegrityError mapped specifically to 409. The differing amount must not replace the original.",
+          "A numeric string violates the strict input contract, producing 422. Missing row yields 404.",
+          "Inspect actual SQLite rows after all requests: only ('INV-1',5000) remains. Temporary directory is deleted at exit; no production data or network involved."
+        ],
+        "mistake": "Do not merely assert that HTTP status is successful or mock away the database in an integration test intended to verify persistence. In-process ASGI does not test network/TLS, browser behavior, production auth or server deployment.",
+        "practice_check": "Valid second ID adds one row; negative or extra fields rejected with no write. Original amount remains 5000 and row count reflects only valid unique creations. A duplicate overwrite violates the protected original row/409 contract."
+      },
+      "code": "import asyncio\nimport sqlite3\nfrom contextlib import closing\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\n\nimport httpx\nfrom fastapi import FastAPI, HTTPException\nfrom pydantic import BaseModel, ConfigDict, Field\n\n\nclass Invoice(BaseModel):\n    model_config = ConfigDict(extra=\"forbid\")\n    invoice_id: str = Field(pattern=r\"^[A-Za-z0-9_-]{1,64}$\")\n    amount_cents: int = Field(strict=True, ge=0, le=1000000000)\n\n\ndef create_app(path):\n    with closing(sqlite3.connect(path)) as conn, conn:\n        conn.execute(\"\"\"\n            CREATE TABLE IF NOT EXISTS invoices (\n                invoice_id TEXT PRIMARY KEY,\n                amount_cents INTEGER NOT NULL CHECK(amount_cents >= 0)\n            )\n        \"\"\")\n    app = FastAPI()\n\n    @app.post(\"/invoices\", status_code=201, response_model=Invoice)\n    def create_invoice(body: Invoice):\n        try:\n            with closing(sqlite3.connect(path)) as conn, conn:\n                conn.execute(\"INSERT INTO invoices VALUES (?, ?)\",\n                             (body.invoice_id, body.amount_cents))\n        except sqlite3.IntegrityError as error:\n            # Validated body; only duplicate key is expected here.\n            if error.sqlite_errorcode != sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY:\n                raise\n            raise HTTPException(status_code=409, detail=\"Invoice already exists\")\n        return body\n\n    @app.get(\"/invoices/{invoice_id}\", response_model=Invoice)\n    def get_invoice(invoice_id: str):\n        with closing(sqlite3.connect(path)) as conn:\n            row = conn.execute(\"SELECT amount_cents FROM invoices WHERE invoice_id=?\",\n                               (invoice_id,)).fetchone()\n        if row is None:\n            raise HTTPException(status_code=404, detail=\"Invoice not found\")\n        return Invoice(invoice_id=invoice_id, amount_cents=row[0])\n\n    return app\n\n\nasync def run_integration(path):\n    app = create_app(path)\n    transport = httpx.ASGITransport(app=app)\n    async with httpx.AsyncClient(transport=transport, base_url=\"http://test\") as client:\n        body = {\"invoice_id\": \"INV-1\", \"amount_cents\": 5000}\n        response = await client.post(\"/invoices\", json=body)\n        assert response.status_code == 201\n        assert response.json() == body\n        print(\"PASS create: 201 and response contract\")\n        response = await client.get(\"/invoices/INV-1\")\n        assert response.status_code == 200 and response.json() == body\n        print(\"PASS persisted read: 200\")\n        response = await client.post(\"/invoices\", json={**body, \"amount_cents\": 9999})\n        assert response.status_code == 409\n        assert response.json() == {\"detail\": \"Invoice already exists\"}\n        print(\"PASS duplicate: 409\")\n        response = await client.post(\"/invoices\", json={\"invoice_id\": \"INV-2\", \"amount_cents\": \"5000\"})\n        assert response.status_code == 422\n        print(\"PASS invalid type: 422\")\n        assert (await client.get(\"/invoices/missing\")).status_code == 404\n        print(\"PASS missing row: 404\")\n    with closing(sqlite3.connect(path)) as conn:\n        assert conn.execute(\"SELECT * FROM invoices\").fetchall() == [(\"INV-1\", 5000)]\n    print(\"PASS regression: original amount unchanged; rows=1\")\n\n\nif __name__ == \"__main__\":\n    with TemporaryDirectory() as folder:\n        asyncio.run(run_integration(Path(folder) / \"integration.sqlite3\"))\n"
+    },
+    "teaching": {
+      "intro": [
+        "Integration tests exercise multiple real components together, even when the test stays inside one process. This lab uses actual FastAPI routing, strict Pydantic validation and temporary file-backed SQLite, with httpx.ASGITransport instead of a listening server.",
+        "Regression tests turn customer bug reports into durable assertions. An API test should verify status, response contract and persisted effects, not merely HTTP 200."
+      ],
+      "why": "Customer deployments fail at boundaries: wrong data types, response schema drift, duplicate keys and incorrect persistence. An FDE must verify that the backend contract and actual storage agree end to end within the integration scope.",
+      "diagram": [
+        "Create disposable SQLite database",
+        "Build FastAPI app with real repository boundary",
+        "Send requests using in-process ASGI transport",
+        "Verify status code and exact JSON contract",
+        "Inspect SQLite rows for regression and unwanted effects"
+      ],
+      "comparison": {
+        "title": "Integration contract",
+        "headers": [
+          "Case",
+          "HTTP",
+          "Storage expectation"
+        ],
+        "rows": [
+          [
+            "Valid create",
+            "201",
+            "One new row"
+          ],
+          [
+            "Read existing",
+            "200",
+            "Same fields"
+          ],
+          [
+            "Duplicate key",
+            "409",
+            "Original untouched"
+          ],
+          [
+            "Invalid amount/type",
+            "422",
+            "No new row"
+          ],
+          [
+            "Missing invoice",
+            "404",
+            "No mutation"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Real component boundaries",
+          "text": "ASGITransport sends HTTP-shaped requests directly into the ASGI application. Real route parsing and database writes execute without a listening socket."
+        },
+        {
+          "title": "Contract assertions",
+          "text": "Check status, documented response fields and values; error details only when part of the contract. Strict request schemas reject numeric strings instead of silently coercing values."
+        },
+        {
+          "title": "Temporary persistence",
+          "text": "Each test creates disposable database storage; new connections prove data persisted. Context managers close connections and clean temporary files."
+        },
+        {
+          "title": "Regression workflow",
+          "text": "A duplicate invoice was previously overwritten. Reproduce with changed amount, assert conflict and original unchanged, then keep the case for future releases."
+        },
+        {
+          "title": "What remains untested",
+          "text": "This demo has no production authentication, authorization, network, TLS, multi-tenant isolation, load or real external provider. Add those checks against controlled staging environments as needed."
+        },
+        {
+          "title": "Contract vs regression",
+          "text": "Contract verifies agreed interface. Regression preserves corrected behavior. A single integration test can serve both purposes."
+        }
+      ],
+      "interviews": [
+        [
+          "What is an integration test?",
+          "A test of how multiple actual components interact in a controlled environment."
+        ],
+        [
+          "Why inspect the database after a 409?",
+          "An error response does not prove no data changed; check original persisted state."
+        ],
+        [
+          "Why use a temporary database?",
+          "Isolation, repeatability and avoiding customer data mutation."
+        ],
+        [
+          "Does ASGITransport test real HTTP networking?",
+          "No; it exercises application-level HTTP behavior in-process, not deployed network behavior."
+        ]
+      ],
+      "assignment": [
+        "Run the integration script and explain each assertion.",
+        "Add a successful creation for a second valid ID; update expected stored rows.",
+        "Test negative cents and extra fields; confirm 422 and no additional rows.",
+        "Temporarily implement unsafe overwrite in a disposable copy, observe the duplicate regression fail, then restore the conflict behavior."
+      ],
+      "assignment_answer": "Valid second ID adds one row; negative or extra fields rejected with no write. Original amount remains 5000 and row count reflects only valid unique creations. A duplicate overwrite violates the protected original row/409 contract.",
+      "quiz": [
+        [
+          "Which actual boundary is exercised in this integration example?",
+          [
+            "A live paid ERP",
+            "FastAPI routing plus SQLite storage",
+            "Only a mocked route",
+            "A browser DOM"
+          ],
+          1,
+          "Both actual app routing and storage execute."
+        ],
+        [
+          "What status represents a valid created invoice in the lab?",
+          [
+            "200",
+            "409",
+            "201",
+            "422"
+          ],
+          2,
+          "The POST contract sets 201."
+        ],
+        [
+          "A changed duplicate receives 409. What must additionally be checked?",
+          [
+            "Original persisted amount unchanged",
+            "Only log text",
+            "Random new invoice ID",
+            "Increase timeouts"
+          ],
+          0,
+          "The side effect must not overwrite original data."
+        ],
+        [
+          "What happens for the string '5000' when strict int is required?",
+          [
+            "Automatically accepted",
+            "409 duplicate",
+            "404 missing",
+            "422 validation failure"
+          ],
+          3,
+          "Strict input contracts reject numeric strings."
+        ],
+        [
+          "Which remains outside the in-process ASGI test?",
+          [
+            "Pydantic validation",
+            "Real network and TLS behavior",
+            "SQLite insert",
+            "Response JSON"
+          ],
+          1,
+          "No actual listening server or TLS is exercised."
+        ]
+      ],
+      "lab": "tr-3",
+      "expected_code_output": "PASS create: 201 and response contract\nPASS persisted read: 200\nPASS duplicate: 409\nPASS invalid type: 422\nPASS missing row: 404\nPASS regression: original amount unchanged; rows=1"
+    }
+  },
+  "3/5.4": {
+    "section": {
+      "id": "3/5.4",
+      "number": "5.4",
+      "title": "Pytest fixtures, parametrization and isolation",
+      "status": "upcoming",
+      "concepts": [
+        "Pytest fixtures provide reusable test setup and teardown; the default function scope creates a fresh fixture for each requesting test. Parametrization creates independently reported test cases from rows of inputs and expectations.",
+        "Use tmp_path for a unique temporary directory per test, yield fixtures for cleanup, and pytest.raises to assert expected failures. Independent cases must not rely on execution order or shared mutable state."
+      ],
+      "example": "4 parametrized boundary cases + 3 invalid cases + 2 database fixture cases = 9 pytest cases passing. The second database test sees 0 rows.",
+      "tasks": [
+        "Run the real pytest playground and verify nine passes.",
+        "Add boundary case (2500,'standard') and identify the new count.",
+        "Change expected value for 5000 to 'standard' temporarily; observe pytest nonzero exit then restore.",
+        "Add an invalid None case and a test that writes a different invoice in its own database; explain fixture teardown and isolation."
+      ],
+      "check": [
+        "Run the real pytest playground and verify nine passes.",
+        "One new parameter row adds one separately reported test; deliberate wrong expectation makes pytest fail. Each db test has its own temp path and connection; closing in finally ensures cleanup on pass or failure."
+      ],
+      "interview": [
+        "What is a pytest fixture?",
+        "Reusable setup and cleanup that provides dependencies or resources to tests."
+      ],
+      "detail": {
+        "diagram": [
+          "Pytest discovers test_ functions",
+          "Parametrize boundary and invalid input cases",
+          "Create fresh tmp_path database per requesting test",
+          "Yield connection; run assertions",
+          "Close connection in finally; report each case"
+        ],
+        "walkthrough": [
+          "The real pytest fixture db creates a fresh file in tmp_path, creates invoice table and commits setup. yield provides the connection to the test; finally closes it.",
+          "Four parametrized boundary rows test 0, 4999, 5000 and 5001 independently. Three invalid rows test -1, True and '5000' using pytest.raises with a message pattern.",
+          "test_write verifies one persisted insert. test_isolated uses a new fixture and expects zero rows; test order must not matter.",
+          "The playground writes TEST_SOURCE into a disposable test_*.py file, runs real pytest with unrelated plugin autoload disabled, and checks the exit code. The program reports stable case counts rather than timing-dependent pytest output.",
+          "Use command-line pytest for normal development. Scope session/module expensive immutable setup carefully; never share mutation without reset. Pytest tmp_path manages temporary directories, and teardown closes resources."
+        ],
+        "mistake": "Do not use a production database, globally shared mutable fixture or tests that rely on a previous test's writes. A fixture is not the same as a mock; it can supply actual resources.",
+        "practice_check": "One new parameter row adds one separately reported test; deliberate wrong expectation makes pytest fail. Each db test has its own temp path and connection; closing in finally ensures cleanup on pass or failure."
+      },
+      "code": "from collections import Counter\nimport contextlib\nimport io\nimport os\nfrom pathlib import Path\nfrom tempfile import TemporaryDirectory\nfrom unittest.mock import patch\n\nimport pytest\n\n\n# The playground saves this real pytest module in a disposable directory.\nTEST_SOURCE = '''\nimport sqlite3\nimport pytest\n\n\n@pytest.fixture\ndef db(tmp_path):\n    conn = sqlite3.connect(tmp_path / \"invoices.sqlite3\")\n    try:\n        conn.execute(\"CREATE TABLE invoices(id TEXT PRIMARY KEY, cents INTEGER)\")\n        conn.commit()\n        yield conn\n    finally:\n        conn.close()\n\n\ndef review_route(cents):\n    if type(cents) is not int or cents < 0:\n        raise ValueError(\"non-negative integer cents required\")\n    return \"finance\" if cents >= 5000 else \"standard\"\n\n\n@pytest.mark.parametrize(\"cents,expected\", [\n    (0, \"standard\"), (4999, \"standard\"),\n    (5000, \"finance\"), (5001, \"finance\")\n])\ndef test_review_boundary(cents, expected):\n    assert review_route(cents) == expected\n\n\n@pytest.mark.parametrize(\"bad\", [-1, True, \"5000\"])\ndef test_invalid_amount(bad):\n    with pytest.raises(ValueError, match=\"non-negative integer cents\"):\n        review_route(bad)\n\n\ndef test_write(db):\n    with db:\n        db.execute(\"INSERT INTO invoices VALUES (?, ?)\", (\"INV-1\", 5000))\n    assert db.execute(\"SELECT COUNT(*) FROM invoices\").fetchone() == (1,)\n\n\ndef test_isolated(db):\n    assert db.execute(\"SELECT COUNT(*) FROM invoices\").fetchone() == (0,)\n'''\n\n\nclass ResultCounter:\n    def __init__(self):\n        self.passed = 0\n        self.failed = 0\n        self.by_name = Counter()\n\n    def pytest_runtest_logreport(self, report):\n        if report.when == \"call\" and report.passed:\n            self.passed += 1\n            name = report.nodeid.split('::')[-1].split('[')[0]\n            self.by_name[name] += 1\n        if report.failed:\n            self.failed += 1\n\n\ndef main():\n    with TemporaryDirectory() as folder:\n        file = Path(folder) / \"test_fixture_cases.py\"\n        file.write_text(TEST_SOURCE, encoding=\"utf-8\")\n        counter = ResultCounter()\n        captured = io.StringIO()\n        # Disable unrelated installed plugins for the reproducible local lab.\n        with patch.dict(os.environ, {\"PYTEST_DISABLE_PLUGIN_AUTOLOAD\": \"1\"}):\n            with contextlib.redirect_stdout(captured), contextlib.redirect_stderr(captured):\n                code = pytest.main(\n                    [str(file), \"-q\", \"-p\", \"no:cacheprovider\"],\n                    plugins=[counter],\n                )\n        if code != pytest.ExitCode.OK:\n            print(captured.getvalue())\n            raise SystemExit(int(code))\n        print(\"pytest cases passed:\", counter.passed)\n        print(\"pytest failures:\", counter.failed)\n        print(f\"Boundary cases: {counter.by_name['test_review_boundary']} | \"\n              f\"invalid cases: {counter.by_name['test_invalid_amount']} | \"\n              f\"database cases: {counter.by_name['test_write'] + counter.by_name['test_isolated']}\")\n\n\nif __name__ == \"__main__\":\n    main()\n"
+    },
+    "teaching": {
+      "intro": [
+        "Pytest fixtures provide reusable test setup and teardown; the default function scope creates a fresh fixture for each requesting test. Parametrization creates independently reported test cases from rows of inputs and expectations.",
+        "Use tmp_path for a unique temporary directory per test, yield fixtures for cleanup, and pytest.raises to assert expected failures. Independent cases must not rely on execution order or shared mutable state."
+      ],
+      "why": "An FDE may need hundreds of invoice and connector cases across customers. Fixtures and parametrization make coverage repeatable, readable and inexpensive to run locally on an 8 GB MacBook.",
+      "diagram": [
+        "Pytest discovers test_ functions",
+        "Parametrize boundary and invalid input cases",
+        "Create fresh tmp_path database per requesting test",
+        "Yield connection; run assertions",
+        "Close connection in finally; report each case"
+      ],
+      "comparison": {
+        "title": "Pytest tools",
+        "headers": [
+          "Feature",
+          "Role",
+          "Example"
+        ],
+        "rows": [
+          [
+            "fixture",
+            "Reusable setup/teardown",
+            "db(tmp_path)"
+          ],
+          [
+            "parametrize",
+            "Independent case rows",
+            "4999,5000,5001"
+          ],
+          [
+            "pytest.raises",
+            "Validate exceptions",
+            "ValueError with match"
+          ],
+          [
+            "tmp_path",
+            "Unique test directory",
+            "invoices.sqlite3"
+          ],
+          [
+            "yield / finally",
+            "Resource lifecycle",
+            "Close connection"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Fixture lifecycle",
+          "text": "Default function scope creates a new fixture instance for each requesting test. Set up, yield resource, then close in finally even when a test fails."
+        },
+        {
+          "title": "Parametrization",
+          "text": "One decorated function becomes multiple separately collected cases with readable failure reporting. Inputs and expected values should derive from a requirement, not production output."
+        },
+        {
+          "title": "Exception assertions",
+          "text": "pytest.raises checks that the code inside its context raises the specified exception type; match checks the message against a regex. Test the narrow operation that should fail."
+        },
+        {
+          "title": "Isolation",
+          "text": "Each db request gets a unique tmp_path, so test_isolated does not see test_write data. Avoid assertions relying on collection order or a real clock."
+        },
+        {
+          "title": "Running pytest",
+          "text": "Use pytest -q for concise results and -k keyword to select cases. A nonzero test exit status should block a release; test output is evidence, not a production benchmark."
+        },
+        {
+          "title": "Coverage tradeoff",
+          "text": "Execution coverage highlights untested branches but does not establish assertion quality. Boundaries, negative paths, concurrency and side-effect checks matter."
+        }
+      ],
+      "interviews": [
+        [
+          "What is a pytest fixture?",
+          "Reusable setup and cleanup that provides dependencies or resources to tests."
+        ],
+        [
+          "What is default fixture scope?",
+          "Function: a fresh fixture instance per requesting test."
+        ],
+        [
+          "Why parametrize instead of looping test inputs manually?",
+          "Separate collected cases with independent failure reports and fixture handling."
+        ],
+        [
+          "What does pytest.raises verify?",
+          "That the selected code raises the expected exception type and optionally matching message."
+        ]
+      ],
+      "assignment": [
+        "Run the real pytest playground and verify nine passes.",
+        "Add boundary case (2500,'standard') and identify the new count.",
+        "Change expected value for 5000 to 'standard' temporarily; observe pytest nonzero exit then restore.",
+        "Add an invalid None case and a test that writes a different invoice in its own database; explain fixture teardown and isolation."
+      ],
+      "assignment_answer": "One new parameter row adds one separately reported test; deliberate wrong expectation makes pytest fail. Each db test has its own temp path and connection; closing in finally ensures cleanup on pass or failure.",
+      "quiz": [
+        [
+          "How many pytest cases are created by four parametrized boundary rows?",
+          [
+            "1",
+            "4",
+            "2",
+            "0"
+          ],
+          1,
+          "Each row is collected separately."
+        ],
+        [
+          "What does tmp_path help ensure?",
+          [
+            "Shared production database",
+            "No cleanup ever",
+            "Unique temporary directory per test",
+            "Real network access"
+          ],
+          2,
+          "Each test receives isolated temporary storage."
+        ],
+        [
+          "Where should a fixture close the SQLite connection?",
+          [
+            "In finally after yield",
+            "Only before yield",
+            "Only if the test passes",
+            "Never"
+          ],
+          0,
+          "Cleanup should run regardless of outcome."
+        ],
+        [
+          "Which verifies expected ValueError?",
+          [
+            "assert_called_once",
+            "pytest.mark.parametrize alone",
+            "time.sleep",
+            "pytest.raises(ValueError)"
+          ],
+          3,
+          "The context asserts the exception."
+        ],
+        [
+          "What should test_isolated see after another test wrote to its own fixture database?",
+          [
+            "One shared row",
+            "Zero rows",
+            "A duplicate conflict",
+            "The production rows"
+          ],
+          1,
+          "The fixture is fresh for each test."
+        ]
+      ],
+      "lab": "tr-4",
+      "expected_code_output": "pytest cases passed: 9\npytest failures: 0\nBoundary cases: 4 | invalid cases: 3 | database cases: 2"
+    }
+  },
+  "3/5.5": {
+    "section": {
+      "id": "3/5.5",
+      "number": "5.5",
+      "title": "Testing failure paths and assertions on side effects",
+      "status": "upcoming",
+      "concepts": [
+        "A robust failure-path test asserts both the visible outcome and the absence of forbidden side effects. Invalid input, provider timeout or malformed AI proposal must not bypass deterministic validation or authorization.",
+        "A valid model schema is not proof of semantic correctness. Use human review for this invoice workflow, check provider interactions, and distinguish a missing call from proof that a remote side effect never happened."
+      ],
+      "example": "Valid risk -> human_review with one save and one notification; timeout -> review_required and zero calls; unauthorized extra model field -> invalid_proposal and zero calls; storage error -> attempted save and no notification. Four tests pass; no real payments or notifications.",
+      "tasks": [
+        "Run all four behavioral tests and identify positive and negative assertions.",
+        "Test invalid invoice ID or amount; assert adviser, store and notifier are not called.",
+        "Set risk to an unsupported value and separately force notifier failure after a saved receipt; explain what each test establishes.",
+        "Design an AI eval dataset with labeled risk cases and malformed proposals; specify schema validity, recall for high-risk cases and human review coverage. Explain why an outbox and downstream idempotency are useful."
+      ],
+      "check": [
+        "Run all four behavioral tests and identify positive and negative assertions.",
+        "Invalid input calls no dependencies; unsupported risk returns review_required with no save/notification. Notifier failure after save propagates but does not roll back a prior independent save; reconcile and use durable delivery. Measure schema validity and business quality separately with labeled examples."
+      ],
+      "interview": [
+        "What is a negative side-effect assertion?",
+        "A check that an interaction that must not occur was not called, or that prohibited persisted effects are absent."
+      ],
+      "detail": {
+        "diagram": [
+          "Validate invoice input before provider",
+          "Call injected AI adviser for risk proposal",
+          "Timeout or invalid schema: return review_required; no save or notify",
+          "Valid risk: save review receipt",
+          "Notify human reviewer; payment authorization is not implemented"
+        ],
+        "walkthrough": [
+          "review_invoice validates ID and integer cents, calls an injected Adviser, and checks exactly {'risk':'low'|'high'}; extra fields such as authorize_payment are rejected.",
+          "On a valid proposal, store.save_review is called with the validated facts and risk, then notifier.notify_reviewer with the saved receipt; status human_review requires a human rather than authorizing payment.",
+          "On known TimeoutError return provider_timeout; assert_not_called on store and notifier proves no boundary call from this function. Invalid schema returns invalid_proposal with the same zero calls.",
+          "If storage raises OSError, the error propagates and notifier is not invoked. A storage exception does not establish no remote commit; real persisted-state checks and reconciliation are needed.",
+          "Notification failure after save is a partial-failure scenario. Production uses durable outbox/idempotency and status reconciliation; separate tests for real storage and provider quality are necessary."
+        ],
+        "mistake": "Do not assert only return status, swallow unexpected errors, treat model text as authorization, or interpret mocked call counts as real distributed-system effect counts.",
+        "practice_check": "Invalid input calls no dependencies; unsupported risk returns review_required with no save/notification. Notifier failure after save propagates but does not roll back a prior independent save; reconcile and use durable delivery. Measure schema validity and business quality separately with labeled examples."
+      },
+      "code": "from unittest.mock import Mock\n\n\nclass Adviser:\n    def risk(self, invoice_id, amount_cents):\n        raise NotImplementedError\n\n\nclass ReviewStore:\n    def save_review(self, invoice_id, amount_cents, risk):\n        raise NotImplementedError\n\n\nclass ReviewNotifier:\n    def notify_reviewer(self, receipt):\n        raise NotImplementedError\n\n\ndef review_invoice(invoice_id, amount_cents, adviser, store, notifier):\n    if not isinstance(invoice_id, str) or not invoice_id.strip():\n        raise ValueError(\"invoice ID required\")\n    if type(amount_cents) is not int or amount_cents < 0:\n        raise ValueError(\"invalid amount\")\n    try:\n        proposal = adviser.risk(invoice_id, amount_cents)\n    except TimeoutError:\n        return {\"status\": \"review_required\", \"reason\": \"provider_timeout\"}\n    if (not isinstance(proposal, dict) or set(proposal) != {\"risk\"}\n            or proposal[\"risk\"] not in (\"low\", \"high\")):\n        return {\"status\": \"review_required\", \"reason\": \"invalid_proposal\"}\n    risk = proposal[\"risk\"]\n    receipt = store.save_review(invoice_id, amount_cents, risk)\n    notifier.notify_reviewer(receipt)\n    # The AI can recommend risk, but never authorizes payment.\n    return {\"status\": \"human_review\", \"receipt\": receipt}\n\n\ndef doubles():\n    adviser = Mock(spec_set=Adviser)\n    store = Mock(spec_set=ReviewStore)\n    notifier = Mock(spec_set=ReviewNotifier)\n    adviser.risk.return_value = {\"risk\": \"low\"}\n    store.save_review.return_value = \"review-1\"\n    return adviser, store, notifier\n\n\ndef test_valid_proposal():\n    adviser, store, notifier = doubles()\n    assert review_invoice(\"INV-1\", 5000, adviser, store, notifier) == {\n        \"status\": \"human_review\", \"receipt\": \"review-1\"\n    }\n    adviser.risk.assert_called_once_with(\"INV-1\", 5000)\n    store.save_review.assert_called_once_with(\"INV-1\", 5000, \"low\")\n    notifier.notify_reviewer.assert_called_once_with(\"review-1\")\n\n\ndef test_timeout_has_no_effects():\n    adviser, store, notifier = doubles()\n    adviser.risk.side_effect = TimeoutError(\"offline\")\n    assert review_invoice(\"INV-1\", 5000, adviser, store, notifier) == {\n        \"status\": \"review_required\", \"reason\": \"provider_timeout\"\n    }\n    store.save_review.assert_not_called()\n    notifier.notify_reviewer.assert_not_called()\n\n\ndef test_invalid_proposal_has_no_effects():\n    adviser, store, notifier = doubles()\n    adviser.risk.return_value = {\"risk\": \"low\", \"authorize_payment\": True}\n    assert review_invoice(\"INV-1\", 5000, adviser, store, notifier) == {\n        \"status\": \"review_required\", \"reason\": \"invalid_proposal\"\n    }\n    store.save_review.assert_not_called()\n    notifier.notify_reviewer.assert_not_called()\n\n\ndef test_storage_failure_skips_notification():\n    adviser, store, notifier = doubles()\n    store.save_review.side_effect = OSError(\"storage unavailable\")\n    try:\n        review_invoice(\"INV-1\", 5000, adviser, store, notifier)\n    except OSError as error:\n        assert str(error) == \"storage unavailable\"\n    else:\n        raise AssertionError(\"expected storage error\")\n    store.save_review.assert_called_once_with(\"INV-1\", 5000, \"low\")\n    notifier.notify_reviewer.assert_not_called()\n\n\nif __name__ == \"__main__\":\n    for test in (test_valid_proposal, test_timeout_has_no_effects,\n                 test_invalid_proposal_has_no_effects,\n                 test_storage_failure_skips_notification):\n        test()\n        print(f\"PASS {test.__name__}\")\n    print(\"4 tests passed; zero real payments or notifications\")\n"
+    },
+    "teaching": {
+      "intro": [
+        "A robust failure-path test asserts both the visible outcome and the absence of forbidden side effects. Invalid input, provider timeout or malformed AI proposal must not bypass deterministic validation or authorization.",
+        "A valid model schema is not proof of semantic correctness. Use human review for this invoice workflow, check provider interactions, and distinguish a missing call from proof that a remote side effect never happened."
+      ],
+      "why": "Enterprise FDEs are responsible for customer outcomes, not just successful API responses. A timeout must not silently authorize payment or trigger an unsafe notification. Test fail-closed behavior and persistence evidence.",
+      "diagram": [
+        "Validate invoice input before provider",
+        "Call injected AI adviser for risk proposal",
+        "Timeout or invalid schema: return review_required; no save or notify",
+        "Valid risk: save review receipt",
+        "Notify human reviewer; payment authorization is not implemented"
+      ],
+      "comparison": {
+        "title": "Failure expectations",
+        "headers": [
+          "Scenario",
+          "Return / error",
+          "Expected boundary interactions"
+        ],
+        "rows": [
+          [
+            "Valid risk",
+            "human_review",
+            "Save once; notify once"
+          ],
+          [
+            "Invalid input",
+            "ValueError",
+            "No adviser/save/notify"
+          ],
+          [
+            "Provider timeout",
+            "review_required",
+            "No save/notify"
+          ],
+          [
+            "Invalid model proposal",
+            "review_required",
+            "No save/notify"
+          ],
+          [
+            "Storage failure",
+            "OSError",
+            "Save attempted; no notify"
+          ],
+          [
+            "Notification failure",
+            "Propagate failure",
+            "Save already attempted; reconcile"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Fail closed",
+          "text": "If AI output violates an agreed schema, do not proceed with automatic business effects. The demo returns review_required; it does not automatically create a manual task for these failure paths."
+        },
+        {
+          "title": "Negative assertions",
+          "text": "assert_not_called detects forbidden interaction; assert_called_once_with checks the intended successful path. Add integration tests that inspect actual persisted records."
+        },
+        {
+          "title": "Expected vs unexpected errors",
+          "text": "Handle explicit, expected provider timeouts. Propagate unexpected programming and storage errors for alerting/recovery rather than claiming success."
+        },
+        {
+          "title": "Partial failure",
+          "text": "Independent storage and notification are not one atomic transaction. A notification failure may follow a committed save; use durable outbox, idempotent consumers and reconciliation, not assumed rollback."
+        },
+        {
+          "title": "AI quality vs software tests",
+          "text": "Test structured output, constraints and authorization deterministically. For model correctness measure labeled high-risk recall, precision, schema validity and human review rate with representative cases. Tone/text exact matches are often brittle."
+        },
+        {
+          "title": "Release gates",
+          "text": "Run fast unit tests, integration/contract and regression checks, selected end-to-end flows, and quality evaluations. Review latency, cost, false negatives, failures and duplicate effects against agreed customer thresholds."
+        }
+      ],
+      "interviews": [
+        [
+          "What is a negative side-effect assertion?",
+          "A check that an interaction that must not occur was not called, or that prohibited persisted effects are absent."
+        ],
+        [
+          "What should happen on invalid model schema?",
+          "Reject the proposal and require review or a defined safe fallback; do not grant authorization."
+        ],
+        [
+          "Does a mock prove no real database rows were written?",
+          "No. It proves recorded interaction behavior under controlled dependencies; inspect actual database state in integration tests."
+        ],
+        [
+          "What if notification fails after save?",
+          "A prior save may be committed. Reconcile and use reliable delivery such as a durable outbox rather than assuming rollback."
+        ]
+      ],
+      "assignment": [
+        "Run all four behavioral tests and identify positive and negative assertions.",
+        "Test invalid invoice ID or amount; assert adviser, store and notifier are not called.",
+        "Set risk to an unsupported value and separately force notifier failure after a saved receipt; explain what each test establishes.",
+        "Design an AI eval dataset with labeled risk cases and malformed proposals; specify schema validity, recall for high-risk cases and human review coverage. Explain why an outbox and downstream idempotency are useful."
+      ],
+      "assignment_answer": "Invalid input calls no dependencies; unsupported risk returns review_required with no save/notification. Notifier failure after save propagates but does not roll back a prior independent save; reconcile and use durable delivery. Measure schema validity and business quality separately with labeled examples.",
+      "quiz": [
+        [
+          "What should the demo do after provider TimeoutError?",
+          [
+            "Authorize payment",
+            "Require review without save/notification",
+            "Fabricate a receipt",
+            "Ignore the failure"
+          ],
+          1,
+          "The known timeout takes the fail-closed branch."
+        ],
+        [
+          "Which mock assertion checks notification was never invoked?",
+          [
+            "assert_called_once",
+            "return_value",
+            "assert_not_called",
+            "assert_called"
+          ],
+          2,
+          "It specifically verifies zero calls."
+        ],
+        [
+          "An AI response includes an unexpected authorize_payment field. What should happen?",
+          [
+            "Reject invalid proposal",
+            "Authorize automatically",
+            "Strip authorization and pay",
+            "Trust the extra field"
+          ],
+          0,
+          "The schema allows only risk."
+        ],
+        [
+          "What if review storage raises OSError?",
+          [
+            "Notify with a fabricated receipt",
+            "Return successful payment",
+            "Retry every exception forever",
+            "Propagate failure; do not notify"
+          ],
+          3,
+          "No notification without a successful save result."
+        ],
+        [
+          "What is required in addition to mocked software paths to judge model quality?",
+          [
+            "Only exact matching prose",
+            "Representative labeled evaluation cases",
+            "Only line coverage",
+            "Only a 200 status"
+          ],
+          1,
+          "Evaluation must measure real task correctness."
+        ]
+      ],
+      "lab": "tr-5",
+      "expected_code_output": "PASS test_valid_proposal\nPASS test_timeout_has_no_effects\nPASS test_invalid_proposal_has_no_effects\nPASS test_storage_failure_skips_notification\n4 tests passed; zero real payments or notifications"
+    }
+  }
+}
