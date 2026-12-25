@@ -1,0 +1,1183 @@
+{
+  "3/3.1": {
+    "section": {
+      "id": "3/3.1",
+      "number": "3.1",
+      "title": "Async, concurrency and parallelism",
+      "status": "upcoming",
+      "concepts": [
+        "Synchronous sequential execution finishes each operation before starting the next. Asynchronous concurrency allows cooperating tasks to overlap waiting on I/O; parallelism means work executes simultaneously on different execution resources.",
+        "Concurrency can improve throughput or latency for independent I/O, but async syntax alone does not make code parallel or guarantee speedup."
+      ],
+      "example": "Three documents A,B,C yield identical results. Sequential peak is 1, concurrent peak is 3; both end with active=0.",
+      "tasks": [
+        "Run both modes and compare result lists and peak counters.",
+        "Repeat with empty input and a single ID.",
+        "Explain an illustrative three independent 2-second I/O requests: ideal sequential 6 seconds vs concurrent 2 seconds under stated assumptions.",
+        "Identify one workflow that cannot safely be parallelized because later steps depend on earlier results."
+      ],
+      "check": [
+        "Run both modes and compare result lists and peak counters.",
+        "Sequential peak is at most 1; concurrent peak equals number of demo items; no active operations remain. For independent equal-latency requests under unlimited capacity and negligible overhead, ideal latency is 6 vs 2 seconds, not a benchmark."
+      ],
+      "interview": [
+        "What is concurrency?",
+        "The ability to coordinate overlapping work, including interleaved execution while operations wait."
+      ],
+      "detail": {
+        "diagram": [
+          "Receive independent document IDs",
+          "Choose sequential await or concurrent gather",
+          "Each fake retrieval yields at an I/O suspension point",
+          "Collect results in request order",
+          "Observe peak in-flight operations and cleanup"
+        ],
+        "walkthrough": [
+          "FakeRetriever records the count of active operations and maximum observed count; sleep(0) yields cooperatively without modeling real time.",
+          "Sequential list comprehension awaits one retrieval at a time: peak 1 for three IDs.",
+          "gather schedules the three independent coroutines; while each suspends, another can start, so peak 3 in the demonstration.",
+          "gather returns outcomes in input order, not necessarily completion order. The finally block decrements active on exit.",
+          "Neither example proves simultaneous CPU execution or actual latency gains. Production needs limits, monitoring, and clear ownership/failure policy."
+        ],
+        "mistake": "Do not infer real parallel CPU execution from overlapping coroutine lifetimes. Do not send thousands of provider calls without concurrency or rate limits.",
+        "practice_check": "Sequential peak is at most 1; concurrent peak equals number of demo items; no active operations remain. For independent equal-latency requests under unlimited capacity and negligible overhead, ideal latency is 6 vs 2 seconds, not a benchmark."
+      },
+      "code": "import asyncio\n\n\nclass FakeRetriever:\n    def __init__(self):\n        self.active = 0\n        self.peak = 0\n\n    async def retrieve(self, document_id: str) -> str:\n        self.active += 1\n        self.peak = max(self.peak, self.active)\n        try:\n            await asyncio.sleep(0)  # Cooperative simulated I/O, not real latency.\n            return f\"reviewed:{document_id}\"\n        finally:\n            self.active -= 1\n\n\nasync def run_batch(ids, *, concurrent: bool):\n    provider = FakeRetriever()\n    if concurrent:\n        results = await asyncio.gather(*(provider.retrieve(i) for i in ids))\n    else:\n        results = [await provider.retrieve(i) for i in ids]\n    return results, provider.peak, provider.active\n\n\nasync def main():\n    for concurrent in (False, True):\n        results, peak, active = await run_batch([\"A\", \"B\", \"C\"], concurrent=concurrent)\n        print(\"concurrent\" if concurrent else \"sequential\", results)\n        print(\"peak:\", peak, \"active after:\", active)\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "Synchronous sequential execution finishes each operation before starting the next. Asynchronous concurrency allows cooperating tasks to overlap waiting on I/O; parallelism means work executes simultaneously on different execution resources.",
+        "Concurrency can improve throughput or latency for independent I/O, but async syntax alone does not make code parallel or guarantee speedup."
+      ],
+      "why": "An FDE may retrieve several independent customer documents or call multiple read-only endpoints before composing an answer. Overlap waiting rather than serially delaying the customer; measure actual latency and respect provider capacity.",
+      "diagram": [
+        "Receive independent document IDs",
+        "Choose sequential await or concurrent gather",
+        "Each fake retrieval yields at an I/O suspension point",
+        "Collect results in request order",
+        "Observe peak in-flight operations and cleanup"
+      ],
+      "comparison": {
+        "title": "Execution models",
+        "headers": [
+          "Model",
+          "What happens",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Sequential",
+            "One operation finishes before next",
+            "Dependent invoice stages"
+          ],
+          [
+            "Concurrent async",
+            "Cooperative overlapping waits",
+            "Independent RAG lookups"
+          ],
+          [
+            "Parallel",
+            "Simultaneous execution on resources",
+            "CPU workers on multiple cores"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Sequential is not always wrong",
+          "text": "If retrieval depends on authentication or on a previous response, complete the prerequisite first. Concurrency applies to independent work."
+        },
+        {
+          "title": "Concurrency vs parallelism",
+          "text": "A single event-loop thread can coordinate many in-flight I/O operations without executing their Python code simultaneously."
+        },
+        {
+          "title": "I/O-bound vs CPU-bound",
+          "text": "I/O-bound work primarily waits for external data. CPU-bound work consumes computation and can stall the loop."
+        },
+        {
+          "title": "The peak counter",
+          "text": "Track active requests using increments/decrements in one event-loop thread; no await occurs between counter updates. This is not a thread-safe multi-process metric."
+        },
+        {
+          "title": "Business measurement",
+          "text": "Compare elapsed time, throughput, error rate, rate-limit failures and resource consumption under representative workloads; do not equate theoretical speedup with production results."
+        }
+      ],
+      "interviews": [
+        [
+          "What is concurrency?",
+          "The ability to coordinate overlapping work, including interleaved execution while operations wait."
+        ],
+        [
+          "What is parallelism?",
+          "Simultaneous execution on different execution resources."
+        ],
+        [
+          "When does async help an FDE?",
+          "When independent external I/O has waiting time and the libraries cooperate with the event loop."
+        ],
+        [
+          "Does gather guarantee a speedup?",
+          "No; real capacity, dependencies, overhead and failure handling determine performance."
+        ]
+      ],
+      "assignment": [
+        "Run both modes and compare result lists and peak counters.",
+        "Repeat with empty input and a single ID.",
+        "Explain an illustrative three independent 2-second I/O requests: ideal sequential 6 seconds vs concurrent 2 seconds under stated assumptions.",
+        "Identify one workflow that cannot safely be parallelized because later steps depend on earlier results."
+      ],
+      "assignment_answer": "Sequential peak is at most 1; concurrent peak equals number of demo items; no active operations remain. For independent equal-latency requests under unlimited capacity and negligible overhead, ideal latency is 6 vs 2 seconds, not a benchmark.",
+      "quiz": [
+        [
+          "What is the sequential peak for three nonempty demo requests?",
+          [
+            "0",
+            "1",
+            "2",
+            "3"
+          ],
+          1,
+          "Each await completes before starting the next."
+        ],
+        [
+          "What does the concurrent peak of 3 establish?",
+          [
+            "Three CPU cores used",
+            "A guaranteed threefold speedup",
+            "Three simulated requests in flight",
+            "Three subprocesses"
+          ],
+          2,
+          "The counter measures overlapping operations, not CPU execution."
+        ],
+        [
+          "Which workload best suits async concurrency?",
+          [
+            "Waiting on independent network requests",
+            "Pure Python arithmetic in one coroutine",
+            "An operation requiring previous result",
+            "A single already-completed value"
+          ],
+          0,
+          "Independent nonblocking I/O can overlap waiting."
+        ],
+        [
+          "What is the active counter after successful batch completion?",
+          [
+            "3",
+            "2",
+            "1",
+            "0"
+          ],
+          3,
+          "Each retrieval decrements the counter in finally."
+        ],
+        [
+          "What is the ideal latency of three independent 2-second waits with unlimited capacity and no overhead?",
+          [
+            "6 seconds",
+            "2 seconds",
+            "3 seconds",
+            "1 second"
+          ],
+          1,
+          "The waits overlap; the longest wait determines the ideal duration."
+        ]
+      ],
+      "lab": "cw-1",
+      "expected_code_output": "sequential ['reviewed:A', 'reviewed:B', 'reviewed:C']\npeak: 1 active after: 0\nconcurrent ['reviewed:A', 'reviewed:B', 'reviewed:C']\npeak: 3 active after: 0"
+    }
+  },
+  "3/3.2": {
+    "section": {
+      "id": "3/3.2",
+      "number": "3.2",
+      "title": "Coroutines and the event loop",
+      "status": "upcoming",
+      "concepts": [
+        "Calling an async def function creates a coroutine object; its body does not execute until awaited or scheduled. An event loop runs ready tasks and lets suspended tasks resume when awaited operations become ready.",
+        "await does not mean automatic background threading. It may suspend only if the awaited operation is not ready. Awaiting a genuinely blocking synchronous call cannot make it nonblocking."
+      ],
+      "example": "After creation: []; while suspended: fetch started, other work while fetch waits; after release: fetch resumed; result document.",
+      "tasks": [
+        "Predict the event lists before running the demo.",
+        "Create a second independent coroutine with its own Event and schedule both.",
+        "Replace the simulated wait conceptually with time.sleep and explain the effect on other tasks.",
+        "Explain when await may return without giving another task a scheduling opportunity."
+      ],
+      "check": [
+        "Predict the event lists before running the demo.",
+        "Creation is lazy; task starts once scheduled; other ready work can happen while it waits. Completed awaitables may return immediately. Blocking sleep stalls the event-loop thread."
+      ],
+      "interview": [
+        "What happens when an async function is called?",
+        "It creates a coroutine object without running its body."
+      ],
+      "detail": {
+        "diagram": [
+          "Create coroutine without executing body",
+          "Schedule task using create_task",
+          "Task marks started then awaits unset Event",
+          "Event loop executes other ready work",
+          "Set Event and await task result"
+        ],
+        "walkthrough": [
+          "fetch returns a coroutine object when called; the event list remains empty.",
+          "create_task schedules execution on the running loop. Await started.wait() creates a deterministic handshake rather than using timing guesses.",
+          "fetch reaches release.wait() and suspends because the Event is unset. The caller records other work.",
+          "release.set() makes the gate ready; awaiting the task waits for completion and retrieves its returned string.",
+          "asyncio.run owns a top-level event loop; inside an existing event loop use await rather than nesting asyncio.run. Prefer structured ownership and always observe task results."
+        ],
+        "mistake": "Do not forget to await a coroutine or block the loop with time.sleep, synchronous requests or heavy CPU loops. Calling a coroutine object does not schedule it.",
+        "practice_check": "Creation is lazy; task starts once scheduled; other ready work can happen while it waits. Completed awaitables may return immediately. Blocking sleep stalls the event-loop thread."
+      },
+      "code": "import asyncio\n\n\nasync def fetch(events, started, release):\n    events.append(\"fetch started\")\n    started.set()\n    await release.wait()\n    events.append(\"fetch resumed\")\n    return \"document\"\n\n\nasync def main():\n    events = []\n    started, release = asyncio.Event(), asyncio.Event()\n    coroutine = fetch(events, started, release)\n    print(\"after coroutine creation:\", events)\n    task = asyncio.create_task(coroutine)\n    await started.wait()\n    events.append(\"other work while fetch waits\")\n    print(\"while suspended:\", events)\n    release.set()\n    result = await task\n    print(\"result:\", result)\n    print(\"after awaiting task:\", events)\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "Calling an async def function creates a coroutine object; its body does not execute until awaited or scheduled. An event loop runs ready tasks and lets suspended tasks resume when awaited operations become ready.",
+        "await does not mean automatic background threading. It may suspend only if the awaited operation is not ready. Awaiting a genuinely blocking synchronous call cannot make it nonblocking."
+      ],
+      "why": "React/Node Promise workflows are familiar, but Python coroutine objects are lazy until scheduled. FastAPI async endpoints need nonblocking dependencies or explicit offloading to keep other requests responsive.",
+      "diagram": [
+        "Create coroutine without executing body",
+        "Schedule task using create_task",
+        "Task marks started then awaits unset Event",
+        "Event loop executes other ready work",
+        "Set Event and await task result"
+      ],
+      "comparison": {
+        "title": "Python vs JavaScript",
+        "headers": [
+          "Concept",
+          "Python",
+          "JavaScript"
+        ],
+        "rows": [
+          [
+            "Async declaration",
+            "async def",
+            "async function"
+          ],
+          [
+            "Calling async function",
+            "Coroutine object (lazy)",
+            "Promise; body begins execution"
+          ],
+          [
+            "Schedule/coordinate",
+            "create_task / gather",
+            "Promise.all and promise callbacks"
+          ],
+          [
+            "Cooperative waiting",
+            "await async operation",
+            "await Promise"
+          ],
+          [
+            "Block event loop",
+            "time.sleep / long CPU loop",
+            "Synchronous CPU loop"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Coroutine object",
+          "text": "An async def call creates an object representing suspended computation. It must be awaited or scheduled; closing an unstarted coroutine is possible."
+        },
+        {
+          "title": "Event loop",
+          "text": "Dispatches ready task callbacks and handles I/O readiness/timers. It is not a pool of OS threads."
+        },
+        {
+          "title": "Task",
+          "text": "A Task schedules a coroutine on a running event loop, exposes completion state and supports cancellation."
+        },
+        {
+          "title": "await and readiness",
+          "text": "Awaiting an incomplete Event waits cooperatively. Awaiting a ready object may not suspend. Do not assume each await always switches tasks."
+        },
+        {
+          "title": "FastAPI bridge",
+          "text": "Use async-compatible HTTP/database clients for async routes, or offload blocking adapters. Choose based on real dependency behavior."
+        }
+      ],
+      "interviews": [
+        [
+          "What happens when an async function is called?",
+          "It creates a coroutine object without running its body."
+        ],
+        [
+          "What does create_task do?",
+          "Schedules the coroutine on the running event loop and returns a Task."
+        ],
+        [
+          "What does await mean?",
+          "Wait for an awaitable result, suspending the current coroutine when necessary."
+        ],
+        [
+          "Why avoid time.sleep inside an async route?",
+          "It blocks the event-loop thread, preventing other tasks from running during the sleep."
+        ]
+      ],
+      "assignment": [
+        "Predict the event lists before running the demo.",
+        "Create a second independent coroutine with its own Event and schedule both.",
+        "Replace the simulated wait conceptually with time.sleep and explain the effect on other tasks.",
+        "Explain when await may return without giving another task a scheduling opportunity."
+      ],
+      "assignment_answer": "Creation is lazy; task starts once scheduled; other ready work can happen while it waits. Completed awaitables may return immediately. Blocking sleep stalls the event-loop thread.",
+      "quiz": [
+        [
+          "After creating fetch but before scheduling, what is events?",
+          [
+            "['fetch started']",
+            "['fetch resumed']",
+            "None",
+            "[]"
+          ],
+          3,
+          "The coroutine body has not executed."
+        ],
+        [
+          "What does create_task return?",
+          [
+            "A Task",
+            "A final string",
+            "A new operating system process",
+            "A database connection"
+          ],
+          0,
+          "It schedules a coroutine and returns a Task."
+        ],
+        [
+          "What enables other work in this example?",
+          [
+            "Printing text",
+            "Waiting on an unset asyncio.Event",
+            "A CPU loop",
+            "Creating a dictionary"
+          ],
+          1,
+          "The await on the unset Event suspends the fetch task."
+        ],
+        [
+          "What does release.set() do?",
+          [
+            "Starts a process",
+            "Cancels every task",
+            "Makes the Event ready",
+            "Returns the coroutine result immediately"
+          ],
+          2,
+          "The waiting task becomes eligible to resume."
+        ],
+        [
+          "Which operation blocks the event-loop thread?",
+          [
+            "await asyncio.sleep(1)",
+            "Waiting on an unset asyncio.Event",
+            "Awaiting a pending task",
+            "time.sleep(1) inside async def"
+          ],
+          3,
+          "Synchronous sleep blocks the thread."
+        ]
+      ],
+      "lab": "cw-2",
+      "expected_code_output": "after coroutine creation: []\nwhile suspended: ['fetch started', 'other work while fetch waits']\nresult: document\nafter awaiting task: ['fetch started', 'other work while fetch waits', 'fetch resumed']"
+    }
+  },
+  "3/3.3": {
+    "section": {
+      "id": "3/3.3",
+      "number": "3.3",
+      "title": "Concurrency limits and CPU offloading",
+      "status": "upcoming",
+      "concepts": [
+        "A concurrency limit caps simultaneously admitted work. asyncio.Semaphore protects an in-flight section; async with releases the permit when the section exits, even during ordinary exception/cancellation unwinding.",
+        "Use asyncio.to_thread for blocking I/O adapters. A pure-Python CPU-heavy function may require a process pool; on standard GIL-enabled CPython, threads usually do not accelerate pure Python CPU work."
+      ],
+      "example": "Five inputs produce ordered results; peak=2, active after=0, offloaded to another thread=True.",
+      "tasks": [
+        "Run limits 1, 2 and 5 on five inputs and compare peak.",
+        "Pass 0 and True and verify rejection.",
+        "Explain why 100,000 queued coroutines can still consume memory with a semaphore of 2.",
+        "Sketch a fixed-worker bounded queue for a large ingestion stream."
+      ],
+      "check": [
+        "Run limits 1, 2 and 5 on five inputs and compare peak.",
+        "Peaks are 1,2,5; all successful batches end active=0. Invalid limits raise ValueError. Queue/batch bounds cap pending work as well as active work; rate limiting is separate."
+      ],
+      "interview": [
+        "What does Semaphore(2) guarantee in this service?",
+        "At most two tasks hold permits in the protected section at any instant."
+      ],
+      "detail": {
+        "diagram": [
+          "Validate positive concurrency limit",
+          "Create semaphore with available permits",
+          "Tasks wait for a permit",
+          "At most limit operations enter protected section",
+          "Release permits and collect results; offload blocking adapter to thread"
+        ],
+        "walkthrough": [
+          "bounded_reviews validates limit, rejecting zero, negative, non-int and bool. The semaphore is shared by all retrieval coroutines in this batch.",
+          "Each retrieval acquires a permit through async with, increments active and yields cooperatively.",
+          "With five items and limit 2, the peak is 2. finally decrements active and async with releases the permit.",
+          "asyncio.gather still creates/schedules work for all items, so a semaphore bounds active operations, not total task memory. Use bounded batches or fixed worker queues for massive input.",
+          "offload_thread awaits asyncio.to_thread(threading.get_ident); the boolean proves work ran on another thread, not that it ran faster. Cancellation of the await does not forcibly stop an already-running thread."
+        ],
+        "mistake": "Concurrency limit is not a rate limit (requests per second) and not a bound on created tasks. Do not treat to_thread as automatic safe CPU parallelism.",
+        "practice_check": "Peaks are 1,2,5; all successful batches end active=0. Invalid limits raise ValueError. Queue/batch bounds cap pending work as well as active work; rate limiting is separate."
+      },
+      "code": "import asyncio\nimport threading\n\n\nclass Counter:\n    def __init__(self):\n        self.active = 0\n        self.peak = 0\n\n\nasync def retrieve(item, semaphore, counter):\n    async with semaphore:\n        counter.active += 1\n        counter.peak = max(counter.peak, counter.active)\n        try:\n            await asyncio.sleep(0)\n            return f\"reviewed:{item}\"\n        finally:\n            counter.active -= 1\n\n\nasync def bounded_reviews(items, limit):\n    if type(limit) is not int or limit < 1:\n        raise ValueError(\"positive integer concurrency limit required\")\n    semaphore = asyncio.Semaphore(limit)\n    counter = Counter()\n    results = await asyncio.gather(\n        *(retrieve(item, semaphore, counter) for item in items)\n    )\n    return results, counter.peak, counter.active\n\n\nasync def offload_thread():\n    loop_thread = threading.get_ident()\n    worker_thread = await asyncio.to_thread(threading.get_ident)\n    return loop_thread != worker_thread\n\n\nasync def main():\n    results, peak, active = await bounded_reviews([\"A\", \"B\", \"C\", \"D\", \"E\"], 2)\n    print(\"results:\", results)\n    print(\"peak:\", peak, \"active after:\", active)\n    print(\"offloaded to another thread:\", await offload_thread())\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "A concurrency limit caps simultaneously admitted work. asyncio.Semaphore protects an in-flight section; async with releases the permit when the section exits, even during ordinary exception/cancellation unwinding.",
+        "Use asyncio.to_thread for blocking I/O adapters. A pure-Python CPU-heavy function may require a process pool; on standard GIL-enabled CPython, threads usually do not accelerate pure Python CPU work."
+      ],
+      "why": "FDE pipelines must protect an embedding service, local Ollama, vector database or customer API. A limit of two is an illustrative lightweight starting point, not an optimum for every machine or model.",
+      "diagram": [
+        "Validate positive concurrency limit",
+        "Create semaphore with available permits",
+        "Tasks wait for a permit",
+        "At most limit operations enter protected section",
+        "Release permits and collect results; offload blocking adapter to thread"
+      ],
+      "comparison": {
+        "title": "Workload choices",
+        "headers": [
+          "Workload",
+          "Suitable pattern",
+          "Caution"
+        ],
+        "rows": [
+          [
+            "Async network I/O",
+            "Semaphore + async client",
+            "Respect API rate limits"
+          ],
+          [
+            "Blocking I/O",
+            "asyncio.to_thread / thread pool",
+            "Running thread cannot be killed by cancellation"
+          ],
+          [
+            "Pure Python CPU work",
+            "Process pool",
+            "Serialization/startup/RAM costs"
+          ],
+          [
+            "Huge input stream",
+            "Bounded queue or batches",
+            "Do not create every task eagerly"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Semaphore permits",
+          "text": "A permit is acquired before entering the protected region and released on exit. The limit describes simultaneous admissions."
+        },
+        {
+          "title": "Why bound requests",
+          "text": "Excess concurrency may exhaust sockets, memory, provider quotas and CPU. Tune from metrics rather than arbitrary large numbers."
+        },
+        {
+          "title": "Memory and backpressure",
+          "text": "A semaphore with gather can still allocate a task for every input. Fixed workers or incremental batches bound pending tasks."
+        },
+        {
+          "title": "Offloading",
+          "text": "to_thread moves a synchronous callable to a worker thread, so the event loop can handle other ready tasks. Threads are particularly useful for blocking I/O."
+        },
+        {
+          "title": "Capacity vs rate",
+          "text": "A concurrency limit is simultaneous work, while a rate limit is operations per time interval. Both may be necessary in production."
+        }
+      ],
+      "interviews": [
+        [
+          "What does Semaphore(2) guarantee in this service?",
+          "At most two tasks hold permits in the protected section at any instant."
+        ],
+        [
+          "Does it cap the total number of tasks created?",
+          "No. gather may schedule all coroutines; use a bounded queue or incremental batches for memory control."
+        ],
+        [
+          "When use asyncio.to_thread?",
+          "For blocking synchronous work such as I/O when an async client is unavailable."
+        ],
+        [
+          "Does cancelling the awaiting task stop a running thread?",
+          "No. The thread may continue; use cooperative stop mechanisms and operation timeouts where appropriate."
+        ]
+      ],
+      "assignment": [
+        "Run limits 1, 2 and 5 on five inputs and compare peak.",
+        "Pass 0 and True and verify rejection.",
+        "Explain why 100,000 queued coroutines can still consume memory with a semaphore of 2.",
+        "Sketch a fixed-worker bounded queue for a large ingestion stream."
+      ],
+      "assignment_answer": "Peaks are 1,2,5; all successful batches end active=0. Invalid limits raise ValueError. Queue/batch bounds cap pending work as well as active work; rate limiting is separate.",
+      "quiz": [
+        [
+          "With five demo items and limit 2, what peak is observed?",
+          [
+            "5",
+            "2",
+            "1",
+            "0"
+          ],
+          1,
+          "Only two permits can be held concurrently."
+        ],
+        [
+          "Which limit is rejected by the explicit validation?",
+          [
+            "2",
+            "1",
+            "5",
+            "True"
+          ],
+          3,
+          "Bool is not accepted as an exact int by the code."
+        ],
+        [
+          "What does async with semaphore ensure on ordinary exit?",
+          [
+            "The permit is released",
+            "Every task becomes parallel CPU work",
+            "The network connection is automatically closed",
+            "The task list is discarded"
+          ],
+          0,
+          "The context manager releases its acquired permit."
+        ],
+        [
+          "What best controls pending work for a huge stream?",
+          [
+            "Gather all tasks at once",
+            "Raise the limit to input size",
+            "Bounded queue with fixed workers",
+            "Use a global lock without a queue"
+          ],
+          2,
+          "A bounded queue and limited workers provide backpressure."
+        ],
+        [
+          "What is to_thread best suited for here?",
+          [
+            "Automatic process creation",
+            "Offloading blocking I/O",
+            "Guaranteeing cancellation of threads",
+            "Reducing API rate to two per second"
+          ],
+          1,
+          "It schedules a synchronous callable in a thread."
+        ]
+      ],
+      "lab": "cw-3",
+      "expected_code_output": "results: ['reviewed:A', 'reviewed:B', 'reviewed:C', 'reviewed:D', 'reviewed:E']\npeak: 2 active after: 0\noffloaded to another thread: True"
+    }
+  },
+  "3/3.4": {
+    "section": {
+      "id": "3/3.4",
+      "number": "3.4",
+      "title": "Tasks, gather and TaskGroup",
+      "status": "upcoming",
+      "concepts": [
+        "Tasks provide handles for scheduled coroutines. gather coordinates awaitables and returns results in input order; when one raises, default gather propagates the exception without automatically cancelling other submitted siblings.",
+        "TaskGroup provides structured concurrency on Python 3.11+: its context scope owns child tasks. A non-cancellation failure normally cancels remaining tasks, waits for cleanup and raises an ExceptionGroup."
+      ],
+      "example": "Completion order B,A vs gather result A,B. On gather error, sibling pending True and completes after release. TaskGroup sibling cancelled True; caught one ValueError; cleanup recorded once.",
+      "tasks": [
+        "Predict completion and gather result order.",
+        "Run gather_failure and explain why the worker is pending.",
+        "Run taskgroup_failure and inspect cancellation and cleanup.",
+        "Choose a coordination strategy for optional independent document searches versus all-required policy checks."
+      ],
+      "check": [
+        "Predict completion and gather result order.",
+        "gather order A,B despite completion B,A; its sibling remains pending and is explicitly awaited. TaskGroup cancels the waiting sibling after failure and observes cleanup. Pick failure policy based on business dependencies."
+      ],
+      "interview": [
+        "Does gather preserve completion order?",
+        "It returns results in input order, not completion order."
+      ],
+      "detail": {
+        "diagram": [
+          "Schedule independent tasks with explicit ownership",
+          "gather coordinates and preserves input order",
+          "On gather failure: inspect/resolve still-running sibling",
+          "TaskGroup owns sibling tasks in a scope",
+          "On TaskGroup failure: cancel siblings, await cleanup, handle ExceptionGroup"
+        ],
+        "walkthrough": [
+          "ordered_results uses an Event so B finishes before A; gather still returns A,B in input order.",
+          "gather_failure starts a worker that suspends on an Event and a failing coroutine that waits until the worker has started.",
+          "Default gather propagates ValueError promptly; worker is still pending. The example explicitly releases and awaits it, with finally cleanup if necessary.",
+          "TaskGroup runs an equivalent pair. A ValueError cancels the waiting worker and waits for its finally cleanup; except* ValueError handles the matching grouped exception.",
+          "Neither primitive reverses completed external side effects. return_exceptions=True returns exceptions as values, so inspect each result. Avoid suppressing unhandled members of exception groups."
+        ],
+        "mistake": "Do not assume gather cancels siblings when one fails. Do not ignore exceptions returned as result values or treat TaskGroup as transaction rollback.",
+        "practice_check": "gather order A,B despite completion B,A; its sibling remains pending and is explicitly awaited. TaskGroup cancels the waiting sibling after failure and observes cleanup. Pick failure policy based on business dependencies."
+      },
+      "code": "import asyncio\n\n\nasync def gated_worker(started, release, events):\n    try:\n        started.set()\n        await release.wait()\n        return \"worker completed\"\n    finally:\n        events.append(\"worker cleaned up\")\n\n\nasync def fail_after_start(started):\n    await started.wait()\n    raise ValueError(\"provider failed\")\n\n\nasync def gather_failure():\n    started, release = asyncio.Event(), asyncio.Event()\n    events = []\n    worker = asyncio.create_task(gated_worker(started, release, events))\n    try:\n        await asyncio.gather(worker, fail_after_start(started))\n    except ValueError:\n        pending = not worker.done()\n        release.set()\n        result = await worker\n        return pending, result, events\n    finally:\n        if not worker.done():\n            worker.cancel()\n            await asyncio.gather(worker, return_exceptions=True)\n\n\nasync def taskgroup_failure():\n    started, release = asyncio.Event(), asyncio.Event()\n    events = []\n    caught = 0\n    try:\n        async with asyncio.TaskGroup() as group:\n            worker = group.create_task(gated_worker(started, release, events))\n            group.create_task(fail_after_start(started))\n    except* ValueError as group_error:\n        caught = len(group_error.exceptions)\n    return worker.cancelled(), caught, events\n\n\nasync def ordered_results():\n    release = asyncio.Event()\n    finished = []\n\n    async def first():\n        await release.wait()\n        finished.append(\"A\")\n        return \"A\"\n\n    async def second():\n        finished.append(\"B\")\n        release.set()\n        return \"B\"\n\n    result = await asyncio.gather(first(), second())\n    return finished, result\n\n\nasync def main():\n    finished, result = await ordered_results()\n    print(\"completion:\", finished, \"gather:\", result)\n    pending, result, events = await gather_failure()\n    print(\"gather sibling pending:\", pending, \"|\", result, \"|\", events)\n    cancelled, caught, events = await taskgroup_failure()\n    print(\"TaskGroup sibling cancelled:\", cancelled, \"| errors:\", caught, \"|\", events)\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "Tasks provide handles for scheduled coroutines. gather coordinates awaitables and returns results in input order; when one raises, default gather propagates the exception without automatically cancelling other submitted siblings.",
+        "TaskGroup provides structured concurrency on Python 3.11+: its context scope owns child tasks. A non-cancellation failure normally cancels remaining tasks, waits for cleanup and raises an ExceptionGroup."
+      ],
+      "why": "An agent workflow may fetch required policy data and account data together. Choose whether failure should cancel sibling work, or whether independent jobs should report individual outcomes. Do not leave orphan tasks.",
+      "diagram": [
+        "Schedule independent tasks with explicit ownership",
+        "gather coordinates and preserves input order",
+        "On gather failure: inspect/resolve still-running sibling",
+        "TaskGroup owns sibling tasks in a scope",
+        "On TaskGroup failure: cancel siblings, await cleanup, handle ExceptionGroup"
+      ],
+      "comparison": {
+        "title": "Coordination choices",
+        "headers": [
+          "Tool",
+          "Result/ownership",
+          "Failure behavior"
+        ],
+        "rows": [
+          [
+            "create_task",
+            "Explicit Task handle",
+            "Caller owns awaiting/cancelling"
+          ],
+          [
+            "gather",
+            "Ordered aggregate",
+            "Default propagates first exception; siblings may continue"
+          ],
+          [
+            "gather(return_exceptions=True)",
+            "Ordered values or exceptions",
+            "Caller must inspect each item"
+          ],
+          [
+            "TaskGroup",
+            "Scope owns children",
+            "Non-cancellation failure cancels siblings and raises grouped errors"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Task ownership",
+          "text": "Keep strong references or use TaskGroup for ownership. Every scheduled task should have its result/error observed."
+        },
+        {
+          "title": "gather order",
+          "text": "Gather returns results in supplied awaitable order, independent of completion order."
+        },
+        {
+          "title": "gather failure semantics",
+          "text": "By default one failure is propagated to the awaiter while other submitted awaitables may keep running. Explicitly finish or cancel them when appropriate."
+        },
+        {
+          "title": "Structured concurrency",
+          "text": "TaskGroup joins children at scope exit. Non-cancellation failure triggers sibling cancellation; cleanup is awaited before errors are grouped."
+        },
+        {
+          "title": "Exception groups and contracts",
+          "text": "except* matches members of an ExceptionGroup; unmatched members propagate. Cancellation is cooperative; already committed effects need idempotency or compensation."
+        }
+      ],
+      "interviews": [
+        [
+          "Does gather preserve completion order?",
+          "It returns results in input order, not completion order."
+        ],
+        [
+          "Does gather cancel all siblings by default on failure?",
+          "No; siblings may continue and the caller must manage them."
+        ],
+        [
+          "Why use TaskGroup?",
+          "It provides scoped ownership and coordinated failure/cancellation cleanup."
+        ],
+        [
+          "What is except* for?",
+          "Matching and handling members of an ExceptionGroup while unmatched exceptions continue propagating."
+        ]
+      ],
+      "assignment": [
+        "Predict completion and gather result order.",
+        "Run gather_failure and explain why the worker is pending.",
+        "Run taskgroup_failure and inspect cancellation and cleanup.",
+        "Choose a coordination strategy for optional independent document searches versus all-required policy checks."
+      ],
+      "assignment_answer": "gather order A,B despite completion B,A; its sibling remains pending and is explicitly awaited. TaskGroup cancels the waiting sibling after failure and observes cleanup. Pick failure policy based on business dependencies.",
+      "quiz": [
+        [
+          "B finishes before A. gather was called with A then B. What is result order?",
+          [
+            "B,A",
+            "A,B",
+            "Random order",
+            "Completion timestamps"
+          ],
+          1,
+          "Results correspond to input awaitable order."
+        ],
+        [
+          "After default gather propagates the failure, what happens to the gated sibling in this demo?",
+          [
+            "It has been forcibly killed",
+            "It is complete",
+            "It remains pending",
+            "It becomes a process"
+          ],
+          2,
+          "Default gather does not cancel other submitted siblings."
+        ],
+        [
+          "What happens to the waiting sibling on TaskGroup ValueError?",
+          [
+            "It is cancelled and cleanup is awaited",
+            "It is always retried",
+            "It becomes detached",
+            "Its already-completed side effects are reversed"
+          ],
+          0,
+          "Structured scope cancels remaining tasks and waits for them."
+        ],
+        [
+          "What catches matching grouped ValueErrors?",
+          [
+            "finally",
+            "except TimeoutError",
+            "return_exceptions=False",
+            "except* ValueError"
+          ],
+          3,
+          "except* selects matching members of the exception group."
+        ],
+        [
+          "What must you do with gather(return_exceptions=True) results?",
+          [
+            "Assume all succeeded",
+            "Inspect each result for exceptions",
+            "Ignore the returned list",
+            "Automatically commit all effects"
+          ],
+          1,
+          "Exceptions become result values and need explicit handling."
+        ]
+      ],
+      "lab": "cw-4",
+      "expected_code_output": "completion: ['B', 'A'] gather: ['A', 'B']\ngather sibling pending: True | worker completed | ['worker cleaned up']\nTaskGroup sibling cancelled: True | errors: 1 | ['worker cleaned up']"
+    }
+  },
+  "3/3.5": {
+    "section": {
+      "id": "3/3.5",
+      "number": "3.5",
+      "title": "Cancellation, deadlines and resource cleanup",
+      "status": "upcoming",
+      "concepts": [
+        "Cancellation is a cooperative control signal: task.cancel requests delivery of CancelledError at a suitable suspension point. Use finally for cleanup and normally re-raise cancellation after any needed handling.",
+        "asyncio.timeout creates a deadline scope; when its own cancellation expires, the context manager transforms it into TimeoutError outside the scope. A deadline does not forcibly terminate blocking code or running threads."
+      ],
+      "example": "Explicit cancellation: ['opened','cancelled','closed'], task cancelled True. Deadline: timeout and the same ordered events.",
+      "tasks": [
+        "Predict the cleanup events before running both examples.",
+        "Explain why the demo waits for started before cancelling.",
+        "Replace a zero deadline conceptually with a positive budget and explain where TimeoutError is caught.",
+        "Design a request deadline covering retrieval and generation; explain why retry attempts share the overall budget."
+      ],
+      "check": [
+        "Predict the cleanup events before running both examples.",
+        "Both paths record exactly opened/cancelled/closed. Explicit cancellation propagates CancelledError; own expired timeout scope raises TimeoutError outside. Cancellation may occur before a task starts, and a deadline is not a hard kill."
+      ],
+      "interview": [
+        "What does task.cancel do?",
+        "Requests cooperative cancellation, commonly delivered as CancelledError at an await."
+      ],
+      "detail": {
+        "diagram": [
+          "Start owned task and observe resource acquisition",
+          "Request cancellation or enter expired deadline scope",
+          "CancelledError delivered at cooperative suspension",
+          "Run finally cleanup and re-raise cancellation",
+          "Caller observes cancelled task or TimeoutError outside scope"
+        ],
+        "walkthrough": [
+          "pending_review logs opened and waits on an unset Event; the caller awaits started so cancellation happens after acquisition.",
+          "task.cancel requests cancellation; await task delivers CancelledError to the caller after the child re-raises and runs finally.",
+          "CancelledError derives from BaseException, not Exception in supported Python versions. Do not silently swallow it to manufacture success.",
+          "asyncio.timeout(0) schedules expiration at the next loop opportunity. The pending Event provides deterministic suspension; TimeoutError is observed outside the context.",
+          "The demo records opened/cancelled/closed once. It does not use an actual network connection, hard kill, or real deadline measurement; choose explicit budgets for production."
+        ],
+        "mistake": "Do not catch BaseException broadly or swallow CancelledError. Timeout scopes require cooperative suspension; blocking calls and already-running workers may outlive their awaiting task. Cancellation cannot undo external writes.",
+        "practice_check": "Both paths record exactly opened/cancelled/closed. Explicit cancellation propagates CancelledError; own expired timeout scope raises TimeoutError outside. Cancellation may occur before a task starts, and a deadline is not a hard kill."
+      },
+      "code": "import asyncio\n\n\nasync def pending_review(started, events):\n    try:\n        events.append(\"opened\")\n        started.set()\n        await asyncio.Event().wait()\n    except asyncio.CancelledError:\n        events.append(\"cancelled\")\n        raise\n    finally:\n        events.append(\"closed\")\n\n\nasync def cancel_demo():\n    started, events = asyncio.Event(), []\n    task = asyncio.create_task(pending_review(started, events))\n    await started.wait()\n    task.cancel()\n    try:\n        await task\n    except asyncio.CancelledError:\n        return events, task.cancelled()\n\n\nasync def deadline_demo():\n    started, events = asyncio.Event(), []\n    try:\n        # Zero budget schedules cancellation at the next event-loop opportunity.\n        async with asyncio.timeout(0):\n            await pending_review(started, events)\n    except TimeoutError:\n        return \"timeout\", events\n\n\nasync def main():\n    events, cancelled = await cancel_demo()\n    print(\"cancel:\", events, \"| task cancelled:\", cancelled)\n    status, events = await deadline_demo()\n    print(\"deadline:\", status, \"|\", events)\n\n\nif __name__ == \"__main__\":\n    asyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "Cancellation is a cooperative control signal: task.cancel requests delivery of CancelledError at a suitable suspension point. Use finally for cleanup and normally re-raise cancellation after any needed handling.",
+        "asyncio.timeout creates a deadline scope; when its own cancellation expires, the context manager transforms it into TimeoutError outside the scope. A deadline does not forcibly terminate blocking code or running threads."
+      ],
+      "why": "Customer requests must not run indefinitely when a user disconnects or a provider hangs. Cancel owned tasks, release resources and distinguish a timed-out attempt from a business success.",
+      "diagram": [
+        "Start owned task and observe resource acquisition",
+        "Request cancellation or enter expired deadline scope",
+        "CancelledError delivered at cooperative suspension",
+        "Run finally cleanup and re-raise cancellation",
+        "Caller observes cancelled task or TimeoutError outside scope"
+      ],
+      "comparison": {
+        "title": "Failure/control signals",
+        "headers": [
+          "Signal",
+          "Meaning",
+          "Action"
+        ],
+        "rows": [
+          [
+            "CancelledError",
+            "Cancellation request delivered",
+            "Clean up then propagate"
+          ],
+          [
+            "TimeoutError",
+            "Deadline expired (outside scope)",
+            "Report timeout; consider safe retry"
+          ],
+          [
+            "Provider error",
+            "Dependency failure",
+            "Classify and handle"
+          ],
+          [
+            "Unexpected error",
+            "Implementation defect",
+            "Propagate to boundary"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Cooperative cancellation",
+          "text": "Task.cancel arranges delivery of cancellation. A coroutine can delay or suppress it, which may break structured concurrency."
+        },
+        {
+          "title": "Cleanup ownership",
+          "text": "finally executes on ordinary unwinding. Acquire resources in scoped contexts and close them. A task cancelled before starting may never acquire anything."
+        },
+        {
+          "title": "Deadline scope",
+          "text": "asyncio.timeout supports a budget around several awaits; catch its TimeoutError outside the context."
+        },
+        {
+          "title": "wait_for comparison",
+          "text": "asyncio.wait_for awaits an operation with a timeout and requests cancellation on expiry; it may wait for cancellation to finish. Neither mechanism is a hard thread/process kill."
+        },
+        {
+          "title": "Production budgets",
+          "text": "Use end-to-end deadlines and dependency timeouts, propagate cancellation, bound retries and make side effects safe. Measure tail latency and avoid orphan tasks."
+        }
+      ],
+      "interviews": [
+        [
+          "What does task.cancel do?",
+          "Requests cooperative cancellation, commonly delivered as CancelledError at an await."
+        ],
+        [
+          "Why re-raise CancelledError?",
+          "Preserve cancellation semantics so the caller and structured task scope know the work did not succeed."
+        ],
+        [
+          "Where catch asyncio.timeout's TimeoutError?",
+          "Outside the timeout context, where it transforms the cancellation it initiated."
+        ],
+        [
+          "Can asyncio cancellation kill a running thread or undo an API write?",
+          "No. Running blocking work may continue, and external effects need separate coordination."
+        ]
+      ],
+      "assignment": [
+        "Predict the cleanup events before running both examples.",
+        "Explain why the demo waits for started before cancelling.",
+        "Replace a zero deadline conceptually with a positive budget and explain where TimeoutError is caught.",
+        "Design a request deadline covering retrieval and generation; explain why retry attempts share the overall budget."
+      ],
+      "assignment_answer": "Both paths record exactly opened/cancelled/closed. Explicit cancellation propagates CancelledError; own expired timeout scope raises TimeoutError outside. Cancellation may occur before a task starts, and a deadline is not a hard kill.",
+      "quiz": [
+        [
+          "What is the ordered event list when the started worker is cancelled?",
+          [
+            "closed, opened, cancelled",
+            "opened, cancelled, closed",
+            "cancelled, opened",
+            "opened only"
+          ],
+          1,
+          "The worker starts, observes cancellation, then runs finally."
+        ],
+        [
+          "Why await started before calling cancel?",
+          [
+            "To create a process",
+            "To force a timeout duration",
+            "To ensure the worker acquired its simulated resource",
+            "To ignore cancellation"
+          ],
+          2,
+          "The handshake ensures cleanup behavior is exercised after acquisition."
+        ],
+        [
+          "What exception should be handled outside an expired asyncio.timeout scope?",
+          [
+            "TimeoutError",
+            "ValueError",
+            "KeyError",
+            "StopIteration"
+          ],
+          0,
+          "The context converts its own cancellation into TimeoutError on exit."
+        ],
+        [
+          "What should a worker normally do after catching CancelledError for cleanup?",
+          [
+            "Return fake success",
+            "Retry forever",
+            "Convert to integer",
+            "Re-raise"
+          ],
+          3,
+          "Preserve cooperative cancellation semantics."
+        ],
+        [
+          "Does timeout forcibly terminate blocking synchronous work?",
+          [
+            "Yes for every thread",
+            "No, it depends on cooperative scheduling and operation behavior",
+            "Yes when timeout is zero",
+            "Yes if there is a finally block"
+          ],
+          1,
+          "The event loop cannot interrupt arbitrary blocking code."
+        ]
+      ],
+      "lab": "cw-5",
+      "expected_code_output": "cancel: ['opened', 'cancelled', 'closed'] | task cancelled: True\ndeadline: timeout | ['opened', 'cancelled', 'closed']"
+    }
+  },
+  "3/3.6": {
+    "section": {
+      "id": "3/3.6",
+      "number": "3.6",
+      "title": "Thread pool versus process pool",
+      "status": "upcoming",
+      "concepts": [
+        "ThreadPoolExecutor runs synchronous callables in worker threads sharing process memory. ProcessPoolExecutor uses separate worker processes and can execute pure Python CPU tasks in parallel if resources permit.",
+        "Normal GIL-enabled CPython makes threads a poor default for pure Python CPU parallel speedup. Native libraries may release the GIL, and free-threaded builds differ; benchmark actual workloads."
+      ],
+      "example": "Thread worker distinct=True, result=499500. Process worker distinct=True, results=[499500,1999000].",
+      "tasks": [
+        "Run the example and verify results and distinct identity booleans.",
+        "Calculate sum(range(10)) and verify using a process worker.",
+        "Explain why spawn needs an importable callable and a __main__ guard in normal scripts.",
+        "Choose execution patterns for synchronous CRM HTTP, independent pure-Python CPU processing, native inference and huge document ingestion."
+      ],
+      "check": [
+        "Run the example and verify results and distinct identity booleans.",
+        "sum(range(10))=45. Threads share memory; spawned workers have separate process memory and pickling costs. Use small measured worker counts (e.g. 1–2 as an initial experiment), not assumed optimal settings."
+      ],
+      "interview": [
+        "When choose threads?",
+        "For blocking I/O adapters or native work that benefits from threads, with bounded worker count and synchronization."
+      ],
+      "detail": {
+        "diagram": [
+          "Classify workload: blocking I/O or CPU-heavy",
+          "Submit blocking callable to thread executor",
+          "Submit picklable independent CPU callable to process executor",
+          "Wait for futures and inspect worker identity",
+          "Exit executor context to shut down workers"
+        ],
+        "walkthrough": [
+          "thread_demo creates a bounded ThreadPoolExecutor and uses threading.get_ident to verify worker thread differs from caller. sum(range(1000)) is a tiny deterministic stand-in, not an I/O benchmark.",
+          "process_demo uses spawn and importable built-in callables: os.getpid and sum. Worker PID differs from caller; inputs and results cross the process boundary.",
+          "Two sums evaluate to 499500 and 1999000. The example shows actual worker execution but does not prove tasks ran simultaneously or that processes improved speed.",
+          "The __main__ guard protects process startup in a normal script, especially on macOS. Spawn requires picklable functions and inputs; playground examples use importable built-ins to work with its -c launcher.",
+          "Executor context managers wait for worker shutdown by default. In async services don't block the loop on Future.result(); await loop.run_in_executor or to_thread as appropriate. Process overhead and model memory matter."
+        ],
+        "mistake": "Don't assume threads speed up pure Python CPU work under the GIL, or that a process pool is always faster. Avoid unpicklable closures and launching huge worker counts on an 8 GB Mac.",
+        "practice_check": "sum(range(10))=45. Threads share memory; spawned workers have separate process memory and pickling costs. Use small measured worker counts (e.g. 1–2 as an initial experiment), not assumed optimal settings."
+      },
+      "code": "import os\nimport threading\nfrom concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor\nfrom multiprocessing import get_context\n\n\ndef thread_demo():\n    # A small stand-in for a blocking I/O adapter. No network or file access.\n    caller_thread = threading.get_ident()\n    with ThreadPoolExecutor(max_workers=2) as pool:\n        another_thread = pool.submit(threading.get_ident).result() != caller_thread\n        result = pool.submit(sum, range(1000)).result()\n    return another_thread, result\n\n\ndef process_demo():\n    # Built-in callables are importable/picklable, including in the playground.\n    caller_pid = os.getpid()\n    with ProcessPoolExecutor(max_workers=2, mp_context=get_context(\"spawn\")) as pool:\n        another_process = pool.submit(os.getpid).result() != caller_pid\n        futures = [pool.submit(sum, range(n)) for n in (1000, 2000)]\n        results = [future.result() for future in futures]\n    return another_process, results\n\n\nif __name__ == \"__main__\":\n    another_thread, result = thread_demo()\n    print(\"thread worker distinct:\", another_thread, \"| result:\", result)\n    another_process, results = process_demo()\n    print(\"process worker distinct:\", another_process, \"| results:\", results)\n"
+    },
+    "teaching": {
+      "intro": [
+        "ThreadPoolExecutor runs synchronous callables in worker threads sharing process memory. ProcessPoolExecutor uses separate worker processes and can execute pure Python CPU tasks in parallel if resources permit.",
+        "Normal GIL-enabled CPython makes threads a poor default for pure Python CPU parallel speedup. Native libraries may release the GIL, and free-threaded builds differ; benchmark actual workloads."
+      ],
+      "why": "For an 8 GB MacBook, use modest worker counts, avoid copying large model state into processes and choose the execution model from workload behavior. A local model may itself use native parallelism.",
+      "diagram": [
+        "Classify workload: blocking I/O or CPU-heavy",
+        "Submit blocking callable to thread executor",
+        "Submit picklable independent CPU callable to process executor",
+        "Wait for futures and inspect worker identity",
+        "Exit executor context to shut down workers"
+      ],
+      "comparison": {
+        "title": "Worker comparison",
+        "headers": [
+          "Property",
+          "Threads",
+          "Processes"
+        ],
+        "rows": [
+          [
+            "Memory",
+            "Shared process memory",
+            "Separate address spaces"
+          ],
+          [
+            "Communication",
+            "Shared objects; synchronize access",
+            "Serialize/pickle inputs and results"
+          ],
+          [
+            "GIL-enabled CPython",
+            "Good for blocking I/O",
+            "Can parallelize pure Python CPU work"
+          ],
+          [
+            "Overhead",
+            "Usually lower",
+            "Startup and serialization costs"
+          ],
+          [
+            "Async integration",
+            "to_thread / run_in_executor",
+            "Await run_in_executor with owned pool"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Threads",
+          "text": "Multiple OS threads share the process and may overlap blocking I/O. Shared mutable state requires appropriate synchronization."
+        },
+        {
+          "title": "Processes",
+          "text": "Separate address spaces allow independent GIL-enabled interpreters to execute Python simultaneously. Data transfer and startup cost matter."
+        },
+        {
+          "title": "GIL nuance",
+          "text": "The conventional CPython GIL prevents simultaneous execution of Python bytecode in a single interpreter by multiple threads; native extensions may release it and free-threaded configurations differ."
+        },
+        {
+          "title": "Spawn portability",
+          "text": "Use top-level importable picklable functions and an if __name__ == '__main__' guard for normal scripts. Avoid process creation at module import."
+        },
+        {
+          "title": "Sizing and ownership",
+          "text": "Small pools and measurement are important on memory-constrained laptops. Shut down owned executors. Future.result blocks the calling thread; in async paths await supported executor integration."
+        }
+      ],
+      "interviews": [
+        [
+          "When choose threads?",
+          "For blocking I/O adapters or native work that benefits from threads, with bounded worker count and synchronization."
+        ],
+        [
+          "When choose process pools?",
+          "For independent CPU-bound pure Python jobs when measured benefits exceed overhead."
+        ],
+        [
+          "Why use __main__ guard for spawn?",
+          "To avoid recursive child process creation on module import."
+        ],
+        [
+          "Does a distinct PID prove speedup or simultaneous execution?",
+          "No, it proves execution in another process; measure representative performance separately."
+        ]
+      ],
+      "assignment": [
+        "Run the example and verify results and distinct identity booleans.",
+        "Calculate sum(range(10)) and verify using a process worker.",
+        "Explain why spawn needs an importable callable and a __main__ guard in normal scripts.",
+        "Choose execution patterns for synchronous CRM HTTP, independent pure-Python CPU processing, native inference and huge document ingestion."
+      ],
+      "assignment_answer": "sum(range(10))=45. Threads share memory; spawned workers have separate process memory and pickling costs. Use small measured worker counts (e.g. 1–2 as an initial experiment), not assumed optimal settings.",
+      "quiz": [
+        [
+          "What does a distinct worker PID prove?",
+          [
+            "Guaranteed 2x speedup",
+            "Another process executed the callable",
+            "Two tasks ran simultaneously",
+            "No memory overhead"
+          ],
+          1,
+          "The identity check verifies a separate process only."
+        ],
+        [
+          "Which is usually suitable for blocking synchronous network I/O?",
+          [
+            "A tight loop on the event thread",
+            "An unbounded process per request",
+            "A bounded thread pool",
+            "A serial sleep in async def"
+          ],
+          2,
+          "Threads can overlap blocking I/O without stalling the event loop when awaited appropriately."
+        ],
+        [
+          "Which requirement applies to spawn process-pool arguments and callable?",
+          [
+            "Picklable/importable as needed",
+            "Always be an async generator",
+            "Always share a global dictionary",
+            "Use a local lambda"
+          ],
+          0,
+          "Spawn serializes work and needs importable callable definitions."
+        ],
+        [
+          "What does Future.result() do if the worker has not finished?",
+          [
+            "Always returns None",
+            "Cancels every worker",
+            "Automatically awaits asynchronously",
+            "Blocks the caller until completion or error"
+          ],
+          3,
+          "It is a synchronous blocking wait."
+        ],
+        [
+          "What should guide worker count on an 8 GB laptop?",
+          [
+            "Always use 100 workers",
+            "Measure workload, available memory and overhead",
+            "Always use one process per record",
+            "Ignore model memory"
+          ],
+          1,
+          "Modest measured capacity helps avoid resource exhaustion."
+        ]
+      ],
+      "lab": "cw-6",
+      "expected_code_output": "thread worker distinct: True | result: 499500\nprocess worker distinct: True | results: [499500, 1999000]"
+    }
+  }
+}
