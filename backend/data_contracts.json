@@ -1,0 +1,999 @@
+{
+  "2/4.1": {
+    "section": {
+      "id": "2/4.1",
+      "number": "4.1",
+      "title": "Dataclasses, type hints and runtime validation",
+      "status": "upcoming",
+      "concepts": [
+        "A dataclass is a regular Python class decorated with @dataclass. It generates common data-oriented methods from annotated fields, such as __init__, __repr__ and __eq__ by default.",
+        "Annotations describe the intended type, not guaranteed runtime enforcement. Use explicit domain validation or a boundary model when inputs are untrusted."
+      ],
+      "example": "InvoiceLine('A',2,1500) prints the generated readable repr, equals another same-value instance, totals 3000 paise and converts to a dictionary. InvoiceLine('A','2',3) demonstrates unchecked type and result '222'.",
+      "tasks": [
+        "Create a dataclass InvoiceLine with sku, quantity and unit_price_paise.",
+        "Create two same-value instances and compare equality and identity; print generated repr.",
+        "Calculate line total and inspect asdict output.",
+        "Construct a deliberately invalid quantity string and explain why annotations do not reject it."
+      ],
+      "check": [
+        "Create a dataclass InvoiceLine with sku, quantity and unit_price_paise.",
+        "Same-value lines compare equal but are not identical. 2 * 1500 = 3000 paise. asdict returns field data. String '2' times 3 is '222', demonstrating absence of automatic validation."
+      ],
+      "interview": [
+        "What does @dataclass generate by default?",
+        "An initializer, repr and equality method based on fields, unless configured or overridden."
+      ],
+      "detail": {
+        "diagram": [
+          "Define annotated InvoiceLine fields",
+          "@dataclass generates initialization, repr and equality",
+          "Instantiate two separate records with the same values",
+          "Use total_paise() for deterministic computation",
+          "Convert to dict with asdict; unvalidated annotations remain advisory"
+        ],
+        "walkthrough": [
+          "Import dataclass from the standard library. Annotate SKU as str and quantity and unit price as int.",
+          "The decorator generates the ordinary initialization and useful representation; no handwritten __init__ is required for these fields.",
+          "Two normal InvoiceLine instances with identical fields compare equal, yet is is False because they are distinct objects.",
+          "Calculate total in integer paise; 2 * 1500 = 3000 paise. asdict builds a dictionary of dataclass fields, recursively converting nested dataclasses and copying other values as documented.",
+          "Construct a deliberately wrong quantity string '2'; it is accepted because no runtime validation was implemented, and multiplying by 3 repeats text. Do not use that result as currency."
+        ],
+        "mistake": "Do not confuse generated __init__ with schema validation, equality with identity, or asdict with guaranteed JSON serialization. Explicitly validate external data before computation.",
+        "practice_check": "Same-value lines compare equal but are not identical. 2 * 1500 = 3000 paise. asdict returns field data. String '2' times 3 is '222', demonstrating absence of automatic validation."
+      },
+      "code": "from dataclasses import asdict, dataclass\n\n\n@dataclass\nclass InvoiceLine:\n    sku: str\n    quantity: int\n    unit_price_paise: int\n\n    def total_paise(self) -> int:\n        return self.quantity * self.unit_price_paise\n\n\nif __name__ == \"__main__\":\n    first = InvoiceLine(\"A\", 2, 1500)\n    same = InvoiceLine(\"A\", 2, 1500)\n    print(\"repr:\", first)\n    print(\"equal:\", first == same, \"identical:\", first is same)\n    print(\"total:\", first.total_paise())\n    print(\"dict:\", asdict(first))\n    invalid = InvoiceLine(\"A\", \"2\", 3)\n    print(\"unchecked type:\", type(invalid.quantity).__name__)\n    print(\"unchecked result:\", repr(invalid.total_paise()))\n"
+    },
+    "teaching": {
+      "intro": [
+        "A dataclass is a regular Python class decorated with @dataclass. It generates common data-oriented methods from annotated fields, such as __init__, __repr__ and __eq__ by default.",
+        "Annotations describe the intended type, not guaranteed runtime enforcement. Use explicit domain validation or a boundary model when inputs are untrusted."
+      ],
+      "why": "FDE systems frequently exchange invoice lines, support tickets, retrieval results and model outputs. A dataclass reduces repetitive class boilerplate for trusted domain data while retaining familiar methods and equality behavior.",
+      "diagram": [
+        "Define annotated InvoiceLine fields",
+        "@dataclass generates initialization, repr and equality",
+        "Instantiate two separate records with the same values",
+        "Use total_paise() for deterministic computation",
+        "Convert to dict with asdict; unvalidated annotations remain advisory"
+      ],
+      "comparison": {
+        "title": "Choose the right data representation",
+        "headers": [
+          "Representation",
+          "Strength",
+          "Validation"
+        ],
+        "rows": [
+          [
+            "dict",
+            "Dynamic transport fields",
+            "Manual"
+          ],
+          [
+            "Regular class",
+            "Custom state and behavior",
+            "Manual"
+          ],
+          [
+            "dataclass",
+            "Generated data-oriented methods",
+            "Manual / __post_init__"
+          ],
+          [
+            "Pydantic BaseModel",
+            "Runtime schema and validation",
+            "Schema + validators"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Boilerplate before and after",
+          "text": "A normal class requires explicit field assignments and usually a custom repr/equality implementation. @dataclass derives these from annotated fields; user-defined methods remain possible."
+        },
+        {
+          "title": "Equality and identity",
+          "text": "Default dataclass equality compares field values for the same class; is tests object identity. Two same-value invoice lines are still separate objects."
+        },
+        {
+          "title": "Methods and exact amounts",
+          "text": "Add total_paise() like a regular class method. Store integer minor units for exact simple invoice arithmetic rather than binary floating-point money."
+        },
+        {
+          "title": "Conversion",
+          "text": "dataclasses.asdict recursively traverses dataclasses and supported containers. A dictionary may contain non-JSON types; serializing into a particular transport requires an explicit contract."
+        },
+        {
+          "title": "Type hints are not validation",
+          "text": "Dataclasses do not check annotated field types by default. An invalid string quantity can silently trigger string repetition instead of arithmetic."
+        }
+      ],
+      "interviews": [
+        [
+          "What does @dataclass generate by default?",
+          "An initializer, repr and equality method based on fields, unless configured or overridden."
+        ],
+        [
+          "Does a dataclass validate annotated types automatically?",
+          "No; explicit runtime validation is required."
+        ],
+        [
+          "What is the difference between == and is here?",
+          "Default equality compares matching class field values; is compares object identity."
+        ],
+        [
+          "When choose a dataclass instead of a Pydantic model?",
+          "For internal, already validated data with convenient record behavior; use validation models at untrusted data boundaries when appropriate."
+        ]
+      ],
+      "assignment": [
+        "Create a dataclass InvoiceLine with sku, quantity and unit_price_paise.",
+        "Create two same-value instances and compare equality and identity; print generated repr.",
+        "Calculate line total and inspect asdict output.",
+        "Construct a deliberately invalid quantity string and explain why annotations do not reject it."
+      ],
+      "assignment_answer": "Same-value lines compare equal but are not identical. 2 * 1500 = 3000 paise. asdict returns field data. String '2' times 3 is '222', demonstrating absence of automatic validation.",
+      "quiz": [
+        [
+          "Which decorator generates data-oriented methods from fields?",
+          [
+            "@property",
+            "@classmethod",
+            "@dataclass",
+            "@staticmethod"
+          ],
+          2,
+          "@dataclass creates common methods from annotated fields."
+        ],
+        [
+          "What does first == same mean for two separate same-class dataclass objects with equal fields?",
+          [
+            "True",
+            "False because separate objects",
+            "TypeError",
+            "None"
+          ],
+          0,
+          "Generated equality compares field values for instances of the same class."
+        ],
+        [
+          "What is the result of InvoiceLine('A','2',3).total_paise() in the unchecked example?",
+          [
+            "6",
+            "TypeError",
+            "222 as an integer",
+            "'222' as a string"
+          ],
+          3,
+          "Python repeats a string when multiplied by an integer."
+        ],
+        [
+          "Which operation converts dataclass fields into a dictionary?",
+          [
+            "isinstance",
+            "asdict",
+            "is",
+            "repr"
+          ],
+          1,
+          "dataclasses.asdict builds the dictionary representation."
+        ],
+        [
+          "What remains necessary for untrusted customer input?",
+          [
+            "Explicit runtime validation",
+            "Using repr only",
+            "Removing methods",
+            "Relying on annotation alone"
+          ],
+          0,
+          "Type annotations do not automatically reject wrong values."
+        ]
+      ],
+      "lab": "dc-1",
+      "expected_code_output": "repr: InvoiceLine(sku='A', quantity=2, unit_price_paise=1500)\nequal: True identical: False\ntotal: 3000\ndict: {'sku': 'A', 'quantity': 2, 'unit_price_paise': 1500}\nunchecked type: str\nunchecked result: '222'"
+    }
+  },
+  "2/4.2": {
+    "section": {
+      "id": "2/4.2",
+      "number": "4.2",
+      "title": "Dataclasses and safe field defaults",
+      "status": "upcoming",
+      "concepts": [
+        "Mutable default fields need a fresh value per constructor call. Use field(default_factory=list) for lists rather than a shared class list.",
+        "__post_init__ runs after the generated initializer and can enforce domain constraints. frozen=True blocks ordinary field assignment, not every possible mutation of nested values."
+      ],
+      "example": "A's notes and lines do not affect B. Original line total 3000 paise; replacement total 4500. Invalid replacement and direct frozen assignment fail; nested.notes.append still works.",
+      "tasks": [
+        "Create two drafts and add notes and lines only to the first; assert the second is empty.",
+        "Try invalid quantity, Boolean price and whitespace-only SKU; classify errors.",
+        "Use replace to increase quantity; verify old and new totals. Try an invalid replacement.",
+        "Demonstrate that frozen nested lists can mutate; explain how a tuple could help."
+      ],
+      "check": [
+        "Create two drafts and add notes and lines only to the first; assert the second is empty.",
+        "Factory-created lists are independent. Invalid type raises TypeError and invalid domain values raise ValueError. replace keeps original 3000 and new 4500; invalid replacement fails. frozen blocks field assignment, not mutation of a contained list."
+      ],
+      "interview": [
+        "Why use default_factory for lists?",
+        "It allocates a new list for each omitted field instead of sharing a default object."
+      ],
+      "detail": {
+        "diagram": [
+          "Create two InvoiceDraft objects",
+          "Allocate independent default lists",
+          "Validate immutable-by-convention InvoiceLine values in __post_init__",
+          "replace creates and validates a new line",
+          "Ordinary frozen assignment rejected; nested list still mutable"
+        ],
+        "walkthrough": [
+          "Use @dataclass(frozen=True) for InvoiceLine and validate nonblank SKU, exact int types, positive quantity and nonnegative price in __post_init__.",
+          "Use InvoiceDraft with separate list field factories. The factory is called when a field value is omitted, not when an explicit list is supplied.",
+          "Add a note and line to A, inspect B. Its notes and lines are still empty.",
+          "replace(original, quantity=3) creates a new instance and runs __post_init__. Invalid quantity=0 is rejected; original remains unchanged.",
+          "FrozenWithList deliberately shows that frozen does not recursively freeze list contents. Prefer immutable values such as tuples when deep immutability is required."
+        ],
+        "mistake": "Writing notes: list[str] = [] is rejected by modern dataclasses for mutable defaults. Do not assume default_factory copies a supplied list or frozen recursively freezes nested containers.",
+        "practice_check": "Factory-created lists are independent. Invalid type raises TypeError and invalid domain values raise ValueError. replace keeps original 3000 and new 4500; invalid replacement fails. frozen blocks field assignment, not mutation of a contained list."
+      },
+      "code": "from dataclasses import dataclass, field, replace\n\n\n@dataclass(frozen=True)\nclass InvoiceLine:\n    sku: str\n    quantity: int\n    unit_price_paise: int\n\n    def __post_init__(self) -> None:\n        if not isinstance(self.sku, str) or not self.sku.strip():\n            raise ValueError(\"nonblank SKU required\")\n        if type(self.quantity) is not int or type(self.unit_price_paise) is not int:\n            raise TypeError(\"quantity and price must be integers\")\n        if self.quantity <= 0 or self.unit_price_paise < 0:\n            raise ValueError(\"positive quantity and nonnegative price required\")\n\n    def total_paise(self) -> int:\n        return self.quantity * self.unit_price_paise\n\n\n@dataclass\nclass InvoiceDraft:\n    invoice_id: int\n    lines: list[InvoiceLine] = field(default_factory=list)\n    notes: list[str] = field(default_factory=list)\n\n\n@dataclass(frozen=True)\nclass FrozenWithList:\n    notes: list[str] = field(default_factory=list)\n\n\nif __name__ == \"__main__\":\n    a, b = InvoiceDraft(1), InvoiceDraft(2)\n    a.notes.append(\"Review\")\n    a.lines.append(InvoiceLine(\"A\", 2, 1500))\n    print(\"A notes:\", a.notes, \"B notes:\", b.notes)\n    print(\"A lines:\", len(a.lines), \"B lines:\", len(b.lines))\n    original = a.lines[0]\n    updated = replace(original, quantity=3)\n    print(\"original:\", original.total_paise(), \"replacement:\", updated.total_paise())\n    try:\n        replace(original, quantity=0)\n    except ValueError as error:\n        print(\"replace rejected:\", error)\n    try:\n        original.quantity = 4\n    except AttributeError:\n        print(\"frozen assignment: rejected\")\n    nested = FrozenWithList()\n    nested.notes.append(\"Mutable inside\")\n    print(\"frozen nested:\", nested.notes)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Mutable default fields need a fresh value per constructor call. Use field(default_factory=list) for lists rather than a shared class list.",
+        "__post_init__ runs after the generated initializer and can enforce domain constraints. frozen=True blocks ordinary field assignment, not every possible mutation of nested values."
+      ],
+      "why": "A customer invoice draft must not share lines or review notes with another draft. A validated frozen line makes accidental field changes harder, and replace supports an explicit new validated instance.",
+      "diagram": [
+        "Create two InvoiceDraft objects",
+        "Allocate independent default lists",
+        "Validate immutable-by-convention InvoiceLine values in __post_init__",
+        "replace creates and validates a new line",
+        "Ordinary frozen assignment rejected; nested list still mutable"
+      ],
+      "comparison": {
+        "title": "Safe defaults and updates",
+        "headers": [
+          "Technique",
+          "Purpose",
+          "Caution"
+        ],
+        "rows": [
+          [
+            "field(default_factory=list)",
+            "Fresh list per omitted argument",
+            "Explicit external list can still be aliased"
+          ],
+          [
+            "__post_init__",
+            "Validate generated initializer fields",
+            "Must implement checks"
+          ],
+          [
+            "frozen=True",
+            "Reject ordinary field assignment",
+            "Shallow; mutable nested values remain mutable"
+          ],
+          [
+            "replace(instance, ...)",
+            "Create a new instance",
+            "Re-runs generated initialization and post-init"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Default factory versus default value",
+          "text": "field(default_factory=list) receives the list constructor, not list(). Every omitted field gets a fresh list. Use a factory for mutable defaults."
+        },
+        {
+          "title": "Post-construction validation",
+          "text": "With the generated __init__, __post_init__ is called automatically after fields are assigned. Exact type checks reject bool as an integer ID or quantity where the business contract requires it."
+        },
+        {
+          "title": "Frozen dataclass",
+          "text": "Normal assignment to a frozen field raises FrozenInstanceError, a subclass of AttributeError. This is an ordinary immutability aid, not an access-control mechanism."
+        },
+        {
+          "title": "Explicit replacement",
+          "text": "dataclasses.replace creates a new object by calling initialization with original fields plus requested changes; it can share referenced mutable values. Here the line contains only immutable scalar fields."
+        },
+        {
+          "title": "State ownership",
+          "text": "A draft's list fields are mutable by design. Constructor caller-owned lists can still alias; use deliberate copies or immutable tuples if the domain requires ownership isolation."
+        }
+      ],
+      "interviews": [
+        [
+          "Why use default_factory for lists?",
+          "It allocates a new list for each omitted field instead of sharing a default object."
+        ],
+        [
+          "When does __post_init__ run?",
+          "After the generated initializer has assigned fields."
+        ],
+        [
+          "Does frozen=True make a nested list immutable?",
+          "No; frozen prevents ordinary reassignment, not nested list mutation."
+        ],
+        [
+          "How can you update a frozen dataclass?",
+          "Use replace to create a new instance and validate the new field values."
+        ]
+      ],
+      "assignment": [
+        "Create two drafts and add notes and lines only to the first; assert the second is empty.",
+        "Try invalid quantity, Boolean price and whitespace-only SKU; classify errors.",
+        "Use replace to increase quantity; verify old and new totals. Try an invalid replacement.",
+        "Demonstrate that frozen nested lists can mutate; explain how a tuple could help."
+      ],
+      "assignment_answer": "Factory-created lists are independent. Invalid type raises TypeError and invalid domain values raise ValueError. replace keeps original 3000 and new 4500; invalid replacement fails. frozen blocks field assignment, not mutation of a contained list.",
+      "quiz": [
+        [
+          "Which declaration makes a fresh default list?",
+          [
+            "notes: list[str] = []",
+            "notes: list[str] = field(default_factory=list)",
+            "notes: list[str] = field(default=[])",
+            "notes: list[str] = field(default_factory=list())"
+          ],
+          1,
+          "Use a callable factory, not its return value."
+        ],
+        [
+          "Where can a dataclass with generated __init__ check domain invariants after assigning fields?",
+          [
+            "__repr__",
+            "__eq__",
+            "asdict",
+            "__post_init__"
+          ],
+          3,
+          "The generated initializer calls __post_init__ if defined."
+        ],
+        [
+          "Does a frozen dataclass prevent notes.append on an existing nested list?",
+          [
+            "No",
+            "Yes, always",
+            "Only when list is annotated",
+            "Only when notes is empty"
+          ],
+          0,
+          "Frozen controls ordinary field assignments, not list operations."
+        ],
+        [
+          "What does replace(original, quantity=3) produce?",
+          [
+            "An in-place mutation",
+            "The same object",
+            "A new initialized instance",
+            "An unvalidated dictionary"
+          ],
+          2,
+          "replace calls initialization, including the post-init checks in this example."
+        ],
+        [
+          "What should happen when replacing with quantity=0 in the validated line?",
+          [
+            "Original quantity becomes 0",
+            "ValueError; original stays unchanged",
+            "Return None silently",
+            "Convert to 1 automatically"
+          ],
+          1,
+          "The replacement invokes validation and rejects the invalid quantity."
+        ]
+      ],
+      "lab": "dc-2",
+      "expected_code_output": "A notes: ['Review'] B notes: []\nA lines: 1 B lines: 0\noriginal: 3000 replacement: 4500\nreplace rejected: positive quantity and nonnegative price required\nfrozen assignment: rejected\nfrozen nested: ['Mutable inside']"
+    }
+  },
+  "2/4.3": {
+    "section": {
+      "id": "2/4.3",
+      "number": "4.3",
+      "title": "Type hints versus runtime validation",
+      "status": "upcoming",
+      "concepts": [
+        "Python annotations support readability, editors, static type checkers and interface contracts. They do not automatically validate arguments or return values of an ordinary function call.",
+        "Runtime validation enforces types and business constraints before performing calculations or side effects."
+      ],
+      "example": "Both valid functions return 3000. Unchecked string returns '222'. Checked string and bool raise TypeError; zero quantity and negative unit price raise ValueError.",
+      "tasks": [
+        "Run annotated calculate_total with integers and with a quantity string.",
+        "Test checked_total with a valid zero-price item, bool, string, zero quantity and negative price.",
+        "Add a test that a wrong type is rejected before any numeric operation.",
+        "Explain the difference between a static type checker and a runtime validation boundary."
+      ],
+      "check": [
+        "Run annotated calculate_total with integers and with a quantity string.",
+        "The unchecked function may return text despite its annotation. Valid integer zero-price item totals zero. Unsupported types raise TypeError; invalid numeric values raise ValueError. Static checks help development, runtime checks guard actual data."
+      ],
+      "interview": [
+        "Are type hints runtime enforcement?",
+        "No, ordinary Python calls do not automatically enforce them."
+      ],
+      "detail": {
+        "diagram": [
+          "Untrusted quantity and price enter function",
+          "Type annotation describes intended int arguments",
+          "Ordinary Python call may still receive string",
+          "Explicitly validate exact int type and value constraints",
+          "Only then compute integer paise total"
+        ],
+        "walkthrough": [
+          "calculate_total is intentionally unchecked and annotated to return int. Python still accepts a string and repeats it when multiplied.",
+          "isinstance(True, int) is True because bool subclasses int. For this numerical contract use type(value) is int to reject bool.",
+          "checked_total distinguishes unsupported argument types from unacceptable numeric values.",
+          "Validate quantity > 0 and unit price >= 0 before calculating. Zero unit price is allowed by this illustrative policy.",
+          "Use static checking for developer feedback and runtime checks at trust boundaries; neither is a substitute for production tests."
+        ],
+        "mistake": "Do not assume Python automatically rejects calls inconsistent with type hints. Do not blindly coerce every number-like string; conversion may need an explicit, documented policy.",
+        "practice_check": "The unchecked function may return text despite its annotation. Valid integer zero-price item totals zero. Unsupported types raise TypeError; invalid numeric values raise ValueError. Static checks help development, runtime checks guard actual data."
+      },
+      "code": "def calculate_total(quantity: int, unit_price_paise: int) -> int:\n    return quantity * unit_price_paise\n\n\ndef checked_total(quantity: int, unit_price_paise: int) -> int:\n    if type(quantity) is not int or type(unit_price_paise) is not int:\n        raise TypeError(\"quantity and price must be integers\")\n    if quantity <= 0 or unit_price_paise < 0:\n        raise ValueError(\"positive quantity and nonnegative price required\")\n    return quantity * unit_price_paise\n\n\nif __name__ == \"__main__\":\n    print(\"annotated valid:\", calculate_total(2, 1500))\n    print(\"annotated wrong type:\", repr(calculate_total(\"2\", 3)))\n    print(\"bool is int subclass:\", isinstance(True, int))\n    print(\"checked valid:\", checked_total(2, 1500))\n    for quantity, price in [(\"2\", 3), (True, 3), (0, 1500), (1, -1)]:\n        try:\n            checked_total(quantity, price)\n        except (TypeError, ValueError) as error:\n            print(type(error).__name__ + \":\", error)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Python annotations support readability, editors, static type checkers and interface contracts. They do not automatically validate arguments or return values of an ordinary function call.",
+        "Runtime validation enforces types and business constraints before performing calculations or side effects."
+      ],
+      "why": "FDE inputs arrive from web forms, spreadsheets, OCR, third-party APIs and model responses. Type hints alone cannot protect invoices from wrong numeric types, negative quantities or Boolean values.",
+      "diagram": [
+        "Untrusted quantity and price enter function",
+        "Type annotation describes intended int arguments",
+        "Ordinary Python call may still receive string",
+        "Explicitly validate exact int type and value constraints",
+        "Only then compute integer paise total"
+      ],
+      "comparison": {
+        "title": "Two complementary checks",
+        "headers": [
+          "Check",
+          "When",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Static checking",
+            "Before execution; optional checker",
+            "quantity: int"
+          ],
+          [
+            "Runtime type validation",
+            "During actual call",
+            "type(quantity) is int"
+          ],
+          [
+            "Runtime business validation",
+            "During actual call",
+            "quantity > 0"
+          ],
+          [
+            "Error contract",
+            "On rejection",
+            "TypeError or ValueError"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Type hints",
+          "text": "Annotations describe the contract to maintainers and tooling. This example does not run a static checker; running the Python interpreter will not enforce them."
+        },
+        {
+          "title": "Unexpected Python behavior",
+          "text": "'2' * 3 is a legitimate string repetition. A return annotation of int does not transform or validate the return value."
+        },
+        {
+          "title": "Boolean edge case",
+          "text": "bool is a subclass of int. Exact type checks deliberately exclude bool and other int subclasses in this educational input contract."
+        },
+        {
+          "title": "TypeError and ValueError",
+          "text": "TypeError indicates a disallowed type in our explicit contract. ValueError indicates a valid type with disallowed value."
+        },
+        {
+          "title": "Validation in the workflow",
+          "text": "Validate before arithmetic, SQL writes or model calls. Input acceptance and normalization are domain decisions; this example intentionally rejects numeric strings."
+        }
+      ],
+      "interviews": [
+        [
+          "Are type hints runtime enforcement?",
+          "No, ordinary Python calls do not automatically enforce them."
+        ],
+        [
+          "What is the result of '2' * 3?",
+          "The string '222', not the integer 6."
+        ],
+        [
+          "Why reject bool explicitly here?",
+          "True is an int subclass, but a Boolean is not a meaningful numeric quantity for this contract."
+        ],
+        [
+          "When use TypeError vs ValueError?",
+          "TypeError for an unsupported type; ValueError for a supported type with an unacceptable value."
+        ]
+      ],
+      "assignment": [
+        "Run annotated calculate_total with integers and with a quantity string.",
+        "Test checked_total with a valid zero-price item, bool, string, zero quantity and negative price.",
+        "Add a test that a wrong type is rejected before any numeric operation.",
+        "Explain the difference between a static type checker and a runtime validation boundary."
+      ],
+      "assignment_answer": "The unchecked function may return text despite its annotation. Valid integer zero-price item totals zero. Unsupported types raise TypeError; invalid numeric values raise ValueError. Static checks help development, runtime checks guard actual data.",
+      "quiz": [
+        [
+          "What does a return annotation of -> int guarantee during an ordinary unchecked Python call?",
+          [
+            "It coerces every return to int",
+            "It raises automatically for strings",
+            "It documents the expected return type without automatic enforcement",
+            "It guarantees positive values"
+          ],
+          2,
+          "Annotations do not enforce ordinary runtime return behavior."
+        ],
+        [
+          "Why does checked_total use an exact integer type check?",
+          [
+            "To also admit booleans",
+            "To exclude booleans from the quantity/price contract",
+            "To convert strings",
+            "To reject every zero price"
+          ],
+          1,
+          "bool subclasses int; the exact check rejects it."
+        ],
+        [
+          "Which exception is raised by checked_total(0,1500)?",
+          [
+            "TypeError",
+            "KeyError",
+            "AttributeError",
+            "ValueError"
+          ],
+          3,
+          "Zero is an int but violates the positive quantity rule."
+        ],
+        [
+          "Which valid calculation has a zero result in our policy?",
+          [
+            "checked_total(1,0)",
+            "checked_total(0,1500)",
+            "checked_total(True,0)",
+            "checked_total('1',0)"
+          ],
+          0,
+          "A positive quantity and zero unit price are accepted."
+        ],
+        [
+          "Where should validation occur for an external invoice before calculating totals?",
+          [
+            "After saving invalid values",
+            "Before arithmetic and side effects",
+            "Only in comments",
+            "Only in a type annotation"
+          ],
+          1,
+          "Guard business operations before using external data."
+        ]
+      ],
+      "lab": "dc-3",
+      "expected_code_output": "annotated valid: 3000\nannotated wrong type: '222'\nbool is int subclass: True\nchecked valid: 3000\nTypeError: quantity and price must be integers\nTypeError: quantity and price must be integers\nValueError: positive quantity and nonnegative price required\nValueError: positive quantity and nonnegative price required"
+    }
+  },
+  "2/4.4": {
+    "section": {
+      "id": "2/4.4",
+      "number": "4.4",
+      "title": "Optional, Union and generic collection types",
+      "status": "upcoming",
+      "concepts": [
+        "Union types express permitted alternatives: int | str means either an int or a string. str | None is equivalent to Optional[str] and means a value may be absent as None.",
+        "Parameterized collections describe item/key/value types. A generic TypeVar expresses a relationship between input and output types; it is not an automatic runtime validator."
+      ],
+      "example": "normalize_invoice_id('001') returns 1; lookup missing returns None and display_title shows Not found. first_or_none works for integers, strings and empty sequences. Invalid IDs raise TypeError or ValueError.",
+      "tasks": [
+        "Normalize integer 1, string '001', zero, Boolean, fractional text, non-ASCII digits and an out-of-range ID.",
+        "Compare lookup_title for found and missing IDs, then render with display_title.",
+        "Call first_or_none with a list of integers, strings, a tuple and an empty sequence.",
+        "Explain why a nullable parameter without a default still must be supplied."
+      ],
+      "check": [
+        "Normalize integer 1, string '001', zero, Boolean, fractional text, non-ASCII digits and an out-of-range ID.",
+        "Valid forms normalize to a positive signed 64-bit int. Invalid types or strings are rejected. Missing lookup gives None; generic helper returns first item or None. A default is necessary for omission."
+      ],
+      "interview": [
+        "What does int | str express?",
+        "A union allowing integer or string values in the declared contract."
+      ],
+      "detail": {
+        "diagram": [
+          "Receive int or bounded ASCII-digit string ID",
+          "Check type, syntax and signed 64-bit bounds",
+          "Normalize permitted values to int",
+          "Lookup dictionary; return str or None",
+          "Handle None explicitly; use generic helper for list/sequence items"
+        ],
+        "walkthrough": [
+          "normalize_invoice_id accepts exact int or an ASCII decimal string 1 to 19 characters. It rejects Boolean, fractional text and non-ASCII digits, then checks the positive signed 64-bit range.",
+          "Leading zeros are accepted deliberately ('001' becomes 1). This differs from strict Pydantic boundary policy in lesson 4.5, which accepts actual integer JSON values only.",
+          "lookup_title uses dict.get so missing IDs return None. display_title(title: str | None = None) makes the parameter omittable; the union alone would not.",
+          "Sequence[T] describes a sequence of a consistent item type. first_or_none returns the first item or None, preserving the item type in static analysis.",
+          "Annotations on list/dict do not validate their contents. Only pass appropriate collections into these internal helper functions, or validate at the input boundary."
+        ],
+        "mistake": "Optional does not mean a parameter can be omitted unless it also has a default. Do not confuse Python annotations with runtime collection-element checks or use int(value) without a deliberate conversion policy.",
+        "practice_check": "Valid forms normalize to a positive signed 64-bit int. Invalid types or strings are rejected. Missing lookup gives None; generic helper returns first item or None. A default is necessary for omission."
+      },
+      "code": "from collections.abc import Sequence\nfrom typing import TypeVar\n\nT = TypeVar(\"T\")\nMAX_INVOICE_ID = 2**63 - 1\n\n\ndef normalize_invoice_id(value: int | str) -> int:\n    if type(value) is int:\n        invoice_id = value\n    elif isinstance(value, str):\n        if not 1 <= len(value) <= 19 or not value.isascii() or not value.isdecimal():\n            raise ValueError(\"ID must contain 1 to 19 ASCII digits\")\n        invoice_id = int(value)\n    else:\n        raise TypeError(\"ID must be an integer or digit string\")\n    if not 1 <= invoice_id <= MAX_INVOICE_ID:\n        raise ValueError(\"ID outside positive signed 64-bit range\")\n    return invoice_id\n\n\ndef lookup_title(records: dict[int, str], invoice_id: int) -> str | None:\n    return records.get(invoice_id)\n\n\ndef display_title(title: str | None = None) -> str:\n    return \"Not found\" if title is None else title\n\n\ndef first_or_none(items: Sequence[T]) -> T | None:\n    return items[0] if items else None\n\n\nif __name__ == \"__main__\":\n    records: dict[int, str] = {1: \"Invoice A\"}\n    print(\"normalized:\", normalize_invoice_id(\"001\"))\n    print(\"found:\", display_title(lookup_title(records, 1)))\n    print(\"missing:\", display_title(lookup_title(records, 2)))\n    print(\"generic:\", first_or_none([1, 2]), first_or_none([\"A\", \"B\"]), first_or_none([]))\n    for value in [True, \"1.5\", \"１２\", \"0\", str(MAX_INVOICE_ID + 1)]:\n        try:\n            normalize_invoice_id(value)\n        except (TypeError, ValueError) as error:\n            print(type(error).__name__ + \":\", error)\n"
+    },
+    "teaching": {
+      "intro": [
+        "Union types express permitted alternatives: int | str means either an int or a string. str | None is equivalent to Optional[str] and means a value may be absent as None.",
+        "Parameterized collections describe item/key/value types. A generic TypeVar expresses a relationship between input and output types; it is not an automatic runtime validator."
+      ],
+      "why": "A customer system may send numeric identifiers as strings and a lookup may not find an invoice. Normalize inputs under an explicit policy, handle absence safely, and use generic collection contracts to retain useful type information.",
+      "diagram": [
+        "Receive int or bounded ASCII-digit string ID",
+        "Check type, syntax and signed 64-bit bounds",
+        "Normalize permitted values to int",
+        "Lookup dictionary; return str or None",
+        "Handle None explicitly; use generic helper for list/sequence items"
+      ],
+      "comparison": {
+        "title": "Python and TypeScript parallels",
+        "headers": [
+          "Python",
+          "TypeScript",
+          "Meaning"
+        ],
+        "rows": [
+          [
+            "int | str",
+            "number | string",
+            "Alternative accepted types; Python int is exact integer type"
+          ],
+          [
+            "str | None",
+            "string | null",
+            "Nullable value"
+          ],
+          [
+            "list[str]",
+            "string[]",
+            "List of strings"
+          ],
+          [
+            "dict[int, str]",
+            "Map<number, string>",
+            "Integer-keyed record mapping"
+          ],
+          [
+            "Sequence[T] -> T | None",
+            "ReadonlyArray<T> -> T | null",
+            "Generic return preserves item type"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Union and explicit normalization",
+          "text": "An input union can be useful for legacy APIs. Normalize only the accepted forms; reject Boolean and decimal-point strings rather than silently rounding them."
+        },
+        {
+          "title": "Optional and None",
+          "text": "A nullable field is allowed to contain None. It is not necessarily optional to provide. Use a default such as = None if omission is allowed."
+        },
+        {
+          "title": "Typed containers",
+          "text": "dict[int,str] documents integer IDs and string titles, list[InvoiceLine] documents nested values. Unlike TypeScript object keys, a Python dict preserves actual integer keys in memory."
+        },
+        {
+          "title": "Generics and TypeVar",
+          "text": "T links the input Sequence[T] and result T | None. A type checker can infer specific result types at call sites; the interpreter does not enforce T."
+        },
+        {
+          "title": "FDE boundary decisions",
+          "text": "Use explicit normalization if a legacy source sends IDs as strings. For strict controlled JSON interfaces, require actual integer values; keep this distinction visible in the API contract."
+        }
+      ],
+      "interviews": [
+        [
+          "What does int | str express?",
+          "A union allowing integer or string values in the declared contract."
+        ],
+        [
+          "Is Optional[str] the same as a default argument?",
+          "No; it means str or None. A default makes an argument omittable."
+        ],
+        [
+          "What is the purpose of TypeVar T?",
+          "To relate input and output types and preserve type information in generic functions."
+        ],
+        [
+          "Why reject True when normalizing IDs?",
+          "Boolean is not a meaningful invoice ID; exact int validation avoids accidental conversion to 1."
+        ]
+      ],
+      "assignment": [
+        "Normalize integer 1, string '001', zero, Boolean, fractional text, non-ASCII digits and an out-of-range ID.",
+        "Compare lookup_title for found and missing IDs, then render with display_title.",
+        "Call first_or_none with a list of integers, strings, a tuple and an empty sequence.",
+        "Explain why a nullable parameter without a default still must be supplied."
+      ],
+      "assignment_answer": "Valid forms normalize to a positive signed 64-bit int. Invalid types or strings are rejected. Missing lookup gives None; generic helper returns first item or None. A default is necessary for omission.",
+      "quiz": [
+        [
+          "What does str | None mean?",
+          [
+            "The parameter must be omitted",
+            "String or None is allowed",
+            "Only nonempty strings are allowed",
+            "The string is always converted"
+          ],
+          1,
+          "This is a nullable union."
+        ],
+        [
+          "What does normalize_invoice_id('001') return under the stated legacy policy?",
+          [
+            "1",
+            "'001'",
+            "None",
+            "ValueError"
+          ],
+          0,
+          "Bounded ASCII digits are normalized to an integer."
+        ],
+        [
+          "Which type describes a Python mapping with integer keys and string values?",
+          [
+            "list[int, str]",
+            "tuple[str, int]",
+            "dict[int, str]",
+            "set[int, str]"
+          ],
+          2,
+          "dict[K,V] describes key and value types."
+        ],
+        [
+          "What does first_or_none([]) return?",
+          [
+            "IndexError",
+            "An empty string",
+            "0",
+            "None"
+          ],
+          3,
+          "The helper explicitly handles an empty sequence."
+        ],
+        [
+          "What does TypeVar T link in Sequence[T] -> T | None?",
+          [
+            "Input element and non-None output type",
+            "The sequence length and integer result",
+            "Every item to str",
+            "Runtime conversions"
+          ],
+          0,
+          "The generic relationship preserves item type in static analysis."
+        ]
+      ],
+      "lab": "dc-4",
+      "expected_code_output": "normalized: 1\nfound: Invoice A\nmissing: Not found\ngeneric: 1 A None\nTypeError: ID must be an integer or digit string\nValueError: ID must contain 1 to 19 ASCII digits\nValueError: ID must contain 1 to 19 ASCII digits\nValueError: ID outside positive signed 64-bit range\nValueError: ID outside positive signed 64-bit range"
+    }
+  },
+  "2/4.5": {
+    "section": {
+      "id": "2/4.5",
+      "number": "4.5",
+      "title": "Pydantic field validation and model boundaries",
+      "status": "upcoming",
+      "concepts": [
+        "Pydantic v2 BaseModel parses and validates external data with schemas. strict=True rejects unwanted coercion in this integer contract; extra='forbid' rejects unexpected fields.",
+        "Nested models validate each line. Field constraints enforce local values, field_validator handles field-specific normalization, and model_validator checks relationships across validated fields."
+      ],
+      "example": "Sample invoice has 2 * 1500 plus 1 * 2000 = 5000 paise. Valid input produces normalized SKU A. Numeric string/Boolean produce lines.0.quantity: int_type; unknown status, bad total, empty lines and blank SKU are rejected.",
+      "tasks": [
+        "Run the valid invoice and compare model_dump and JSON roundtrip; verify total 5000.",
+        "Try numeric string, Boolean, unknown status, total mismatch, empty lines and blank SKU; record each location and type.",
+        "Add a nested unsupported field and an invalid currency; verify both are rejected.",
+        "Explain what authorization, source evidence and human review must still verify before persisting approval."
+      ],
+      "check": [
+        "Run the valid invoice and compare model_dump and JSON roundtrip; verify total 5000.",
+        "Valid data normalizes SKU and confirms exact total. Invalid field shapes produce indexed validation errors, mismatch is a model-level error, and unexpected keys are forbidden. Schema acceptance is not authority or factual correctness."
+      ],
+      "interview": [
+        "Dataclass vs Pydantic model?",
+        "A dataclass provides convenient internal records but no automatic type validation; Pydantic validates model input at runtime."
+      ],
+      "detail": {
+        "diagram": [
+          "Receive JSON or dictionary payload",
+          "model_validate or model_validate_json",
+          "Strict nested field types and range/length checks",
+          "Normalize SKU; reject blank",
+          "Model-level exact integer total check",
+          "Accept typed model and serialize, or return structured error locations"
+        ],
+        "walkthrough": [
+          "Define LineInput with strict types, required SKU, positive quantity up to 10000 and price from 0 to 100000000 paise. Trim SKU after length/type constraints; whitespace-only SKU fails.",
+          "InvoiceInput accepts bounded positive signed 64-bit invoice ID, INR currency, 1 to 100 lines, bounded declared total and optional note with default None. Both models forbid unknown fields.",
+          "An after model validator sums validated line quantities * prices. Check declared total equality and return self. This is deterministic arithmetic, never delegated to an LLM.",
+          "Use model_validate for a raw dict and model_validate_json for JSON text. model_dump returns a Python dictionary, model_dump_json returns serialized JSON. Strict mode behavior can differ by type and input mode; shown integer fields reject numeric strings/booleans.",
+          "On ValidationError, expose only error location/type for this teaching example, not raw invoice input. This schema is not authorization, tenant isolation or AI factual accuracy. Default models are mutable; revalidate untrusted updates or design controlled immutable domain state."
+        ],
+        "mistake": "Do not confuse a valid Pydantic schema with verified customer facts, authorization or durable state. Avoid bypass APIs such as model_construct for untrusted inputs; model_copy(update=...) does not validate updates. Do not log raw error inputs indiscriminately.",
+        "practice_check": "Valid data normalizes SKU and confirms exact total. Invalid field shapes produce indexed validation errors, mismatch is a model-level error, and unexpected keys are forbidden. Schema acceptance is not authority or factual correctness."
+      },
+      "code": "import json\nfrom copy import deepcopy\nfrom typing import Literal, Self\nfrom pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator\n\n\nclass LineInput(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n\n    sku: str = Field(min_length=1, max_length=64)\n    quantity: int = Field(gt=0, le=10_000)\n    unit_price_paise: int = Field(ge=0, le=100_000_000)\n\n    @field_validator(\"sku\")\n    @classmethod\n    def clean_sku(cls, value: str) -> str:\n        cleaned = value.strip()\n        if not cleaned:\n            raise ValueError(\"SKU cannot be blank\")\n        return cleaned\n\n\nclass InvoiceInput(BaseModel):\n    model_config = ConfigDict(strict=True, extra=\"forbid\")\n\n    invoice_id: int = Field(gt=0, le=2**63 - 1)\n    currency: Literal[\"INR\"]\n    lines: list[LineInput] = Field(min_length=1, max_length=100)\n    declared_total_paise: int = Field(ge=0, le=100_000_000_000_000)\n    note: str | None = Field(default=None, max_length=500)\n\n    @model_validator(mode=\"after\")\n    def check_total(self) -> Self:\n        calculated = sum(\n            line.quantity * line.unit_price_paise for line in self.lines\n        )\n        if self.declared_total_paise != calculated:\n            raise ValueError(\"declared total does not match line totals\")\n        return self\n\n\ndef sample_payload() -> dict:\n    return {\n        \"invoice_id\": 1,\n        \"currency\": \"INR\",\n        \"lines\": [\n            {\"sku\": \" A \", \"quantity\": 2, \"unit_price_paise\": 1500},\n            {\"sku\": \"B\", \"quantity\": 1, \"unit_price_paise\": 2000},\n        ],\n        \"declared_total_paise\": 5000,\n    }\n\n\ndef error_summary(error: ValidationError) -> str:\n    # Do not echo raw input values in a customer-facing log.\n    return \"; \".join(\n        (\".\".join(map(str, item[\"loc\"])) or \"<model>\") + \": \" + item[\"type\"]\n        for item in error.errors(include_input=False, include_url=False)\n    )\n\n\nif __name__ == \"__main__\":\n    raw = sample_payload()\n    invoice = InvoiceInput.model_validate(raw)\n    print(\"accepted:\", invoice.invoice_id, invoice.declared_total_paise, invoice.lines[0].sku)\n    print(\"dump:\", invoice.model_dump())\n    print(\"json roundtrip:\", InvoiceInput.model_validate_json(json.dumps(raw)) == invoice)\n    for label in (\"numeric string\", \"boolean\", \"extra status\", \"total mismatch\", \"empty lines\", \"blank SKU\"):\n        case = deepcopy(raw)\n        if label == \"numeric string\":\n            case[\"lines\"][0][\"quantity\"] = \"2\"\n        elif label == \"boolean\":\n            case[\"lines\"][0][\"quantity\"] = True\n        elif label == \"extra status\":\n            case[\"status\"] = \"approved\"\n        elif label == \"total mismatch\":\n            case[\"declared_total_paise\"] = 4999\n        elif label == \"empty lines\":\n            case[\"lines\"] = []\n        else:\n            case[\"lines\"][0][\"sku\"] = \" \"\n        try:\n            InvoiceInput.model_validate(case)\n        except ValidationError as error:\n            print(label + \":\", error_summary(error))\n"
+    },
+    "teaching": {
+      "intro": [
+        "Pydantic v2 BaseModel parses and validates external data with schemas. strict=True rejects unwanted coercion in this integer contract; extra='forbid' rejects unexpected fields.",
+        "Nested models validate each line. Field constraints enforce local values, field_validator handles field-specific normalization, and model_validator checks relationships across validated fields."
+      ],
+      "why": "FDE applications receive JSON from React, customer ERPs and LLM structured outputs. Validate the full boundary contract before applying deterministic business logic, sending payments or storing review state.",
+      "diagram": [
+        "Receive JSON or dictionary payload",
+        "model_validate or model_validate_json",
+        "Strict nested field types and range/length checks",
+        "Normalize SKU; reject blank",
+        "Model-level exact integer total check",
+        "Accept typed model and serialize, or return structured error locations"
+      ],
+      "comparison": {
+        "title": "Validation levels",
+        "headers": [
+          "Level",
+          "Example",
+          "Failure"
+        ],
+        "rows": [
+          [
+            "Declared field type",
+            "quantity: int, strict",
+            "int_type"
+          ],
+          [
+            "Field constraint",
+            "quantity > 0",
+            "greater_than"
+          ],
+          [
+            "Field validator",
+            "nonblank trimmed SKU",
+            "value_error"
+          ],
+          [
+            "Nested schema",
+            "lines: list[LineInput]",
+            "indexed error location"
+          ],
+          [
+            "Model validator",
+            "declared total equals calculated sum",
+            "model-level value_error"
+          ],
+          [
+            "Extra field policy",
+            "no status from untrusted payload",
+            "extra_forbidden"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Schema with BaseModel",
+          "text": "Pydantic provides runtime schema validation for actual dictionary/JSON input. The current project already depends on Pydantic v2 through FastAPI; no new package is required."
+        },
+        {
+          "title": "Strict and extra policies",
+          "text": "ConfigDict(strict=True, extra='forbid') is deliberate. A strict integer rejects '2' and True. Unknown status fields are rejected on both invoice and nested line models; this prevents unsupported field injection, not unauthorized access by itself."
+        },
+        {
+          "title": "Field vs model validators",
+          "text": "Use Field for bounds and lengths, field_validator for a single field such as SKU trimming, and an after model_validator for calculated vs declared total. The before/after choice controls when data is checked."
+        },
+        {
+          "title": "ValidationError and serialization",
+          "text": "errors() gives structured locations and error types. Avoid raw sensitive values in logs. Use model_dump for dictionaries and model_dump_json for JSON; parsing and validation are not the same as authorization."
+        },
+        {
+          "title": "FDE LLM/API boundary",
+          "text": "A structured AI response may still hallucinate or include wrong business facts. Validate shape and constraints, check source evidence/deterministic totals, then enforce permissions and human review before side effects."
+        }
+      ],
+      "interviews": [
+        [
+          "Dataclass vs Pydantic model?",
+          "A dataclass provides convenient internal records but no automatic type validation; Pydantic validates model input at runtime."
+        ],
+        [
+          "Why use strict=True and extra='forbid'?",
+          "Reject unwanted coercion and unexpected keys under this explicit boundary contract."
+        ],
+        [
+          "What distinguishes field_validator from model_validator?",
+          "A field validator checks or normalizes a field; a model validator checks relationships across fields."
+        ],
+        [
+          "Does valid structured LLM output prove truth or authorization?",
+          "No. Schema validation checks contract compliance, not factual grounding or caller authority."
+        ]
+      ],
+      "assignment": [
+        "Run the valid invoice and compare model_dump and JSON roundtrip; verify total 5000.",
+        "Try numeric string, Boolean, unknown status, total mismatch, empty lines and blank SKU; record each location and type.",
+        "Add a nested unsupported field and an invalid currency; verify both are rejected.",
+        "Explain what authorization, source evidence and human review must still verify before persisting approval."
+      ],
+      "assignment_answer": "Valid data normalizes SKU and confirms exact total. Invalid field shapes produce indexed validation errors, mismatch is a model-level error, and unexpected keys are forbidden. Schema acceptance is not authority or factual correctness.",
+      "quiz": [
+        [
+          "What is the total in paise of two units at 1500 and one unit at 2000?",
+          [
+            "3500",
+            "5000",
+            "7000",
+            "3000"
+          ],
+          1,
+          "2*1500 + 1*2000 = 5000."
+        ],
+        [
+          "Which validator is appropriate for declared total compared with the sum of line totals?",
+          [
+            "model_validator(mode='after')",
+            "A property getter only",
+            "repr",
+            "A mutable default factory"
+          ],
+          0,
+          "The invariant relates multiple validated fields."
+        ],
+        [
+          "In the shown strict integer contract, what happens to nested quantity '2'?",
+          [
+            "Accepted as 2",
+            "Accepted as text",
+            "Rejected with int_type",
+            "Converted to True"
+          ],
+          2,
+          "Strict integer validation rejects numeric text."
+        ],
+        [
+          "What does extra='forbid' do when payload includes unexpected status?",
+          [
+            "Silently allow it",
+            "Convert it into note",
+            "Automatically approve invoice",
+            "Reject the extra field"
+          ],
+          3,
+          "The schema forbids undeclared input fields."
+        ],
+        [
+          "What does a successfully validated LLM response establish?",
+          [
+            "Everything is factually correct",
+            "The caller is authorized",
+            "The model satisfies the defined schema and checks",
+            "The invoice has been paid"
+          ],
+          2,
+          "Validation checks the defined contract, not external facts or side effects."
+        ]
+      ],
+      "lab": "dc-5",
+      "expected_code_output": "accepted: 1 5000 A\ndump: {'invoice_id': 1, 'currency': 'INR', 'lines': [{'sku': 'A', 'quantity': 2, 'unit_price_paise': 1500}, {'sku': 'B', 'quantity': 1, 'unit_price_paise': 2000}], 'declared_total_paise': 5000, 'note': None}\njson roundtrip: True\nnumeric string: lines.0.quantity: int_type\nboolean: lines.0.quantity: int_type\nextra status: status: extra_forbidden\ntotal mismatch: <model>: value_error\nempty lines: lines: too_short\nblank SKU: lines.0.sku: value_error"
+    }
+  }
+}

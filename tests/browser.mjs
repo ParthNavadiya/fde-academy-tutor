@@ -249,10 +249,76 @@ async function oopPillarChecks(){
  await page.getByRole('heading',{name:'Dataclasses, type hints and runtime validation',exact:true}).waitFor();
 }
 
+async function dataContractChecks(){
+ await page.getByRole('button',{name:'Read all 5 lessons',exact:true}).click();
+ await page.getByRole('heading',{name:'Pydantic field validation and model boundaries',exact:true}).waitFor();
+ assert.equal(await page.locator('.section-reader').count(),5);
+ assert.equal(await page.locator('.assessment-block').count(),5);
+ const scope=n=>page.locator('[id="lesson-2-4.'+n+'"]');
+ const lab=n=>scope(n).locator('.file-lab');
+ const result=n=>lab(n).locator('.lesson-output pre').last();
+ await lab(1).getByLabel('Dataclass input').selectOption('Unchecked string');
+ assert.match(await result(1).innerText(),/'222'/);
+ await lab(2).getByRole('button',{name:'Add note to A'}).click();
+ assert.ok((await lab(2).locator('.lesson-output pre').first().innerText()).includes('A notes: ["Review"]\nB notes: []'));
+ await lab(2).getByRole('button',{name:'Mutate frozen nested list'}).click();
+ assert.match(await lab(2).locator('.lesson-output pre').first().innerText(),/Mutable inside/);
+ await lab(2).getByRole('button',{name:'Replace frozen line'}).click();
+ assert.match(await result(2).innerText(),/Replacement total: 4500/);
+ await lab(2).getByLabel('Replacement quantity').selectOption('0');
+ await lab(2).getByRole('button',{name:'Replace frozen line'}).click();
+ assert.match(await result(2).innerText(),/ValueError/);
+ assert.match(await result(2).innerText(),/Original total: 3000/);
+ await lab(3).getByLabel('Input scenario').selectOption('Numeric string');
+ assert.match(await result(3).innerText(),/'222'/);
+ await lab(3).getByLabel('Function implementation').selectOption('Runtime checked');
+ assert.match(await result(3).innerText(),/TypeError/);
+ await lab(3).getByLabel('Input scenario').selectOption('Boolean quantity');
+ assert.match(await result(3).innerText(),/TypeError/);
+ await lab(3).getByLabel('Input scenario').selectOption('Zero quantity');
+ assert.match(await result(3).innerText(),/ValueError/);
+ await lab(3).getByLabel('Input scenario').selectOption('Zero price');
+ assert.match(await result(3).innerText(),/0 \(int\)/);
+ assert.match(await result(4).innerText(),/Normalized ID: 1/);
+ await lab(4).getByLabel('ID input').selectOption('Overflow');
+ assert.match(await result(4).innerText(),/ValueError/);
+ await lab(4).getByLabel('Lookup result').selectOption('Missing ID');
+ assert.match(await result(4).innerText(),/Display: Not found/);
+ await lab(4).getByLabel('Sequence items').selectOption('Empty');
+ assert.match(await result(4).innerText(),/First item: None/);
+ assert.match(await result(5).innerText(),/5000 paise/);
+ for(const [scenario,error] of [['Numeric string','int_type'],['Boolean quantity','int_type'],['Extra status','extra_forbidden'],['Total mismatch','value_error'],['Empty lines','too_short'],['Blank SKU','value_error'],['Nested extra field','extra_forbidden'],['Invalid currency','literal_error']]){
+  await lab(5).getByLabel('Invoice payload').selectOption(scenario);
+  assert.ok((await result(5).innerText()).includes(error));
+ }
+ const lesson=await page.request.get(base+'/api/section-lesson/2/4.5').then(r=>r.json());
+ for(const [i,q] of lesson.quiz.entries()) await scope(5).locator('.lesson-question').nth(i).locator('input[type=radio]').nth(q[2]).check();
+ await scope(5).getByRole('button',{name:'Submit assessment'}).click();
+ await scope(5).locator('.lesson-score').getByText('100/100',{exact:true}).waitFor();
+ await scope(5).getByLabel('Your code, explanation or evidence').fill('Strict schema validates structure and totals, not authority.');
+ await scope(5).getByRole('button',{name:'Save assignment'}).click();
+ await scope(5).getByText('Assignment saved locally.').waitFor();
+ await page.getByRole('button',{name:'4.5 Pydantic field validation and model boundaries',exact:true}).click();
+ await page.locator('.section-item.selected').getByText('4.5 Pydantic field validation and model boundaries',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Single lesson',exact:true}).click();
+ await page.getByRole('button',{name:'Next section',exact:true}).click();
+ await page.getByRole('heading',{name:'Generators, decorators, SOLID and dependency injection',exact:true}).waitFor();
+}
+
 try{
  await page.goto(base);
  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
- if(process.env.FDE_BROWSER_MODULE==='2.3'){
+ if(process.env.FDE_BROWSER_MODULE==='2.4'){
+  assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
+  assert.equal((await page.request.post(base+'/api/section',{data:{id:'2/4.1',action:'open'}})).status(),200);
+  await page.reload();
+  await page.getByRole('heading',{name:'Good to see you.'}).waitFor();
+  await page.getByRole('button',{name:'Masterclass tutor',exact:true}).click();
+  await page.getByRole('heading',{name:'Dataclasses, type hints and runtime validation',exact:true}).waitFor();
+  await dataContractChecks();
+  assert.deepEqual(errors,[]);
+  console.log('PASS browser: focused Day 2 Module 4, five lessons, simulations, assessment, assignment and Module 5 navigation.');
+ }else if(process.env.FDE_BROWSER_MODULE==='2.3'){
   assert.equal((await page.request.post(base+'/api/availability',{data:{hours:2}})).status(),200);
   assert.equal((await page.request.post(base+'/api/section',{data:{id:'2/3.1',action:'open'}})).status(),200);
   await page.reload();
@@ -733,6 +799,7 @@ try{
  await functionContractChecks();
  await oopClassChecks();
  await oopPillarChecks();
+ await dataContractChecks();
  await page.getByRole('button',{name:'Daily lesson'}).click();
  await page.getByRole('button',{name:'Open detailed Day 1 masterclass'}).click();
  assert.equal(await page.getByLabel('Course day').inputValue(),'1');
