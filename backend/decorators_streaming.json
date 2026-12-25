@@ -1,0 +1,1590 @@
+{
+  "1/5.13.1": {
+    "section": {
+      "id": "1/5.13.1",
+      "number": "5.13.1",
+      "title": "Higher-order functions and closures",
+      "unit": "Decorators, generators, and streaming",
+      "status": "upcoming",
+      "concepts": [
+        "Functions are first-class values in Python. You can assign one to a variable, pass it as an argument, or return it. A higher-order function accepts or returns a function. A closure is an inner function that retains access to variables from its enclosing lexical scope after the outer call returns.",
+        "The React/JavaScript analogy is a factory that returns an event handler configured with a particular value. In Python use nonlocal when rebinding an enclosing variable; reading it normally needs no declaration."
+      ],
+      "example": "Discount configuration of 10% vs 20% applied to the same verified amount; independent closure counters illustrate retained state.",
+      "check": [
+        "What is a higher-order function?",
+        "A function accepting or returning another function."
+      ],
+      "interview": [
+        "What is a closure?",
+        "A function retaining access to its enclosing lexical scope."
+      ],
+      "tasks": [
+        "Implement make_discount with integer minor units."
+      ],
+      "detail": {
+        "diagram": [
+          "Pass a function as an argument",
+          "Create a rule factory",
+          "Capture configured percentage",
+          "Call returned rule with amount",
+          "Return result; independent counters retain own state"
+        ],
+        "walkthrough": [
+          "apply_rule accepts a callable and invokes it with the amount. Passing discount_10 is different from calling discount_10 immediately.",
+          "make_discount returns calculate, which closes over percent. Two calls produce independent closures with 10 and 20 respectively.",
+          "50000 paise equals ₹500. A 10% discount yields 45000 paise and a 20% discount yields 40000 paise.",
+          "make_counter captures count and uses nonlocal to rebind it. a and b have independent state; calls a(), a(), b() return 1, 2, 1."
+        ],
+        "mistake": "Do not accidentally call a function instead of passing it, assume all loop closures capture a distinct snapshot, or rely on in-memory closures for durable shared customer state.",
+        "practice_check": "45000, 40000, and 1 2 1. Each factory invocation provides independent configuration/state."
+      },
+      "code": "def apply_rule(amount, rule):\n    return rule(amount)\n\ndef make_discount(percent):\n    def calculate(amount):\n        return amount * (100 - percent) // 100\n    return calculate\n\ndef make_counter():\n    count = 0\n    def increment():\n        nonlocal count\n        count += 1\n        return count\n    return increment\n\ndiscount_10 = make_discount(10)\ndiscount_20 = make_discount(20)\nprint(apply_rule(50000, discount_10))\nprint(apply_rule(50000, discount_20))\n\na, b = make_counter(), make_counter()\nprint(a(), a(), b())\n"
+    },
+    "teaching": {
+      "intro": [
+        "Functions are first-class values in Python. You can assign one to a variable, pass it as an argument, or return it. A higher-order function accepts or returns a function. A closure is an inner function that retains access to variables from its enclosing lexical scope after the outer call returns.",
+        "The React/JavaScript analogy is a factory that returns an event handler configured with a particular value. In Python use nonlocal when rebinding an enclosing variable; reading it normally needs no declaration."
+      ],
+      "why": "An FDE may reuse a single workflow with customer-specific rules, provider adapters and test doubles. Passing trusted deterministic rules as functions avoids duplicated logic. For exact currency follow documented rounding rules; the exercise uses whole paise and deliberately divisible values.",
+      "diagram": [
+        "Pass a function as an argument",
+        "Create a rule factory",
+        "Capture configured percentage",
+        "Call returned rule with amount",
+        "Return result; independent counters retain own state"
+      ],
+      "comparison": {
+        "title": "Function building blocks",
+        "headers": [
+          "Concept",
+          "Meaning",
+          "Example"
+        ],
+        "rows": [
+          [
+            "First-class function",
+            "Function is a value",
+            "rule = discount_10"
+          ],
+          [
+            "Higher-order function",
+            "Accepts or returns functions",
+            "apply_rule(amount, rule)"
+          ],
+          [
+            "Closure",
+            "Retains enclosing variables",
+            "make_discount(10)"
+          ],
+          [
+            "nonlocal",
+            "Rebind enclosing variable",
+            "nonlocal count"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Functions as values",
+          "text": "Different rules can be injected without changing the caller. Pass the function object, not its return value.",
+          "files": [
+            {
+              "name": "rules.py",
+              "code": "def double(n):\n    return n * 2\n\ndef run(value, action):\n    return action(value)\n\nprint(run(5, double))\n"
+            }
+          ],
+          "output": "10"
+        },
+        {
+          "title": "Closures and lexical scope",
+          "text": "A returned function may access an enclosing variable even after the outer function returns. A new call of the factory creates distinct local state."
+        },
+        {
+          "title": "Mutable captured state",
+          "text": "nonlocal lets a closure rebind a name from the enclosing function. This is useful for local counters, but not a thread-safe or persistent cross-request counter. Use proper state storage for real shared services."
+        },
+        {
+          "title": "Late binding caution",
+          "text": "Closures capture variables, not immutable snapshots of every value. In loops, use a factory or explicit default parameter when separate captured values are required."
+        }
+      ],
+      "interviews": [
+        [
+          "What is a higher-order function?",
+          "A function accepting or returning another function."
+        ],
+        [
+          "What is a closure?",
+          "A function retaining access to its enclosing lexical scope."
+        ],
+        [
+          "Why use nonlocal?",
+          "To rebind a variable from an enclosing function."
+        ],
+        [
+          "Are all closures independent?",
+          "Separate factory invocations can have distinct state; closures can intentionally share a captured variable."
+        ],
+        [
+          "Why is closure state unsuitable for a durable counter?",
+          "It lives in process memory, is not inherently concurrency-safe, and disappears on restart."
+        ]
+      ],
+      "assignment": [
+        "Implement make_discount with integer minor units.",
+        "Create 10% and 20% functions; call each with 50000 paise.",
+        "Create independent counters using nonlocal.",
+        "Explain why an authorized server-side price rule is distinct from an AI proposal."
+      ],
+      "assignment_answer": "45000, 40000, and 1 2 1. Each factory invocation provides independent configuration/state.",
+      "quiz": [
+        [
+          "What can a higher-order function accept?",
+          [
+            "Only integers",
+            "Another function",
+            "Only JSON",
+            "Only a class"
+          ],
+          1,
+          "Functions can be passed as arguments."
+        ],
+        [
+          "What does a closure retain access to?",
+          [
+            "Enclosing lexical variables",
+            "All databases",
+            "Every API key",
+            "Only return types"
+          ],
+          0,
+          "A closure references its enclosing scope."
+        ],
+        [
+          "Which keyword rebinds an enclosing function variable?",
+          [
+            "global always",
+            "import",
+            "nonlocal",
+            "class"
+          ],
+          2,
+          "nonlocal selects the enclosing binding."
+        ],
+        [
+          "Two factory counters a(), a(), b() initially produce?",
+          [
+            "1 2 3",
+            "1 1 1",
+            "0 0 0",
+            "1 2 1"
+          ],
+          3,
+          "Separate factory calls have separate local states."
+        ],
+        [
+          "50000 paise with 10% discount equals?",
+          [
+            "45000",
+            "5000",
+            "40000",
+            "55000"
+          ],
+          0,
+          "50000 × 90 / 100."
+        ]
+      ],
+      "lab": "dg-closure",
+      "expected_code_output": "45000\n40000\n1 2 1"
+    }
+  },
+  "1/5.13.2": {
+    "section": {
+      "id": "1/5.13.2",
+      "number": "5.13.2",
+      "title": "Function decorators and functools.wraps",
+      "unit": "Decorators, generators, and streaming",
+      "status": "upcoming",
+      "concepts": [
+        "A decorator is a callable applied to a function to return a replacement callable, usually a wrapper. @audit above def total is equivalent to total = audit(total). Applying the decorator happens when the function is defined; the wrapper runs when the decorated function is called.",
+        "A wrapper normally accepts *args and **kwargs, invokes the original function, and preserves its result or exception. functools.wraps copies useful metadata and adds __wrapped__, supporting introspection and framework tooling."
+      ],
+      "example": "Audit a deterministic ticket-price function without mixing logging and arithmetic. The wrapper writes only operation names, not customer or payment data.",
+      "check": [
+        "What is a decorator?",
+        "A callable that transforms or replaces another callable."
+      ],
+      "interview": [
+        "What is @audit equivalent to?",
+        "total = audit(total) after defining total."
+      ],
+      "tasks": [
+        "Implement an audit decorator for a price calculation."
+      ],
+      "detail": {
+        "diagram": [
+          "Define original function",
+          "Apply audit decorator",
+          "Call the replacement wrapper",
+          "Run before / original / finally",
+          "Return result with metadata preserved"
+        ],
+        "walkthrough": [
+          "audit(func) captures the original function and returns wrapper. @audit binds total to that wrapper.",
+          "Calling total triggers a start log, forwards positional and keyword arguments and computes quantity × price_minor.",
+          "A finally block records finish on success or failure; it must not replace or swallow an original exception.",
+          "wraps preserves the original name and annotations for inspection. The original result (150000) is returned unchanged."
+        ],
+        "mistake": "Do not omit return or wraps, change argument conventions accidentally, swallow errors, or log customer secrets in generic wrappers.",
+        "practice_check": "name: total, start: total, finish: total, total: 150000. Exceptions must still propagate."
+      },
+      "code": "from functools import wraps\n\ndef audit(func):\n    @wraps(func)\n    def wrapper(*args, **kwargs):\n        print(\"start:\", func.__name__)\n        try:\n            return func(*args, **kwargs)\n        finally:\n            print(\"finish:\", func.__name__)\n    return wrapper\n\n@audit\ndef total(quantity: int, price_minor: int) -> int:\n    return quantity * price_minor\n\nprint(\"name:\", total.__name__)\nprint(\"total:\", total(3, price_minor=50000))\n"
+    },
+    "teaching": {
+      "intro": [
+        "A decorator is a callable applied to a function to return a replacement callable, usually a wrapper. @audit above def total is equivalent to total = audit(total). Applying the decorator happens when the function is defined; the wrapper runs when the decorated function is called.",
+        "A wrapper normally accepts *args and **kwargs, invokes the original function, and preserves its result or exception. functools.wraps copies useful metadata and adds __wrapped__, supporting introspection and framework tooling."
+      ],
+      "why": "FDE services repeatedly need structured logging, measurements, caching or policy checks. Decorators can isolate cross-cutting concerns rather than duplicating them across every CRM, RAG or invoice service method.",
+      "diagram": [
+        "Define original function",
+        "Apply audit decorator",
+        "Call the replacement wrapper",
+        "Run before / original / finally",
+        "Return result with metadata preserved"
+      ],
+      "comparison": {
+        "title": "Decoration vs invocation",
+        "headers": [
+          "Expression",
+          "When executed"
+        ],
+        "rows": [
+          [
+            "@audit",
+            "At function definition"
+          ],
+          [
+            "def wrapper",
+            "Creates replacement callable"
+          ],
+          [
+            "total(3, price_minor=50000)",
+            "At invocation"
+          ],
+          [
+            "@wraps(func)",
+            "Copies metadata onto wrapper"
+          ],
+          [
+            "return func(*args, **kwargs)",
+            "Preserves result"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Decorator syntax",
+          "text": "@audit above def total is equivalent to defining total and then assigning total = audit(total). No special runtime magic beyond function replacement."
+        },
+        {
+          "title": "Forward arguments and results",
+          "text": "*args receives positional arguments, **kwargs receives keyword arguments. Return the wrapped call; otherwise the caller unexpectedly receives None."
+        },
+        {
+          "title": "Metadata and introspection",
+          "text": "functools.wraps retains useful metadata and a reference to the wrapped function. Frameworks can inspect signatures through the wrapper; it does not by itself make an incompatible wrapper safe."
+        },
+        {
+          "title": "Safe audit logging",
+          "text": "Log operation name, status, request ID and latency as appropriate, not raw prompts, tokens, credentials, invoices or personal data. Logging itself must not mask the real function error."
+        }
+      ],
+      "interviews": [
+        [
+          "What is a decorator?",
+          "A callable that transforms or replaces another callable."
+        ],
+        [
+          "What is @audit equivalent to?",
+          "total = audit(total) after defining total."
+        ],
+        [
+          "Why use functools.wraps?",
+          "Preserve useful metadata and __wrapped__ for introspection."
+        ],
+        [
+          "Why use *args and **kwargs?",
+          "To forward positional and keyword inputs."
+        ],
+        [
+          "Why use finally in an audit wrapper?",
+          "To record completion/cleanup even when the wrapped call raises."
+        ]
+      ],
+      "assignment": [
+        "Implement an audit decorator for a price calculation.",
+        "Use wraps and forward keyword arguments.",
+        "Return the original result and preserve exception behavior.",
+        "Check total.__name__ and call total(3, price_minor=50000)."
+      ],
+      "assignment_answer": "name: total, start: total, finish: total, total: 150000. Exceptions must still propagate.",
+      "quiz": [
+        [
+          "When is @audit applied?",
+          [
+            "At function definition",
+            "Only after every return",
+            "At database commit",
+            "Only when Python exits"
+          ],
+          0,
+          "Decoration binds the replacement at definition time."
+        ],
+        [
+          "What is @audit above total equivalent to?",
+          [
+            "audit = total",
+            "total = audit(total)",
+            "total() = audit",
+            "return None"
+          ],
+          1,
+          "The decorator receives and replaces the defined callable."
+        ],
+        [
+          "What preserves useful function metadata?",
+          [
+            "print",
+            "time.sleep",
+            "functools.wraps",
+            "json.dumps"
+          ],
+          2,
+          "wraps updates metadata and __wrapped__."
+        ],
+        [
+          "Why return func(*args, **kwargs)?",
+          [
+            "To discard output",
+            "To force an exception",
+            "To start a new thread",
+            "To forward inputs and preserve the output"
+          ],
+          3,
+          "The wrapper should preserve the callable contract."
+        ],
+        [
+          "Which block executes for normal or exceptional exit?",
+          [
+            "finally",
+            "else always",
+            "import",
+            "class"
+          ],
+          0,
+          "finally handles cleanup."
+        ]
+      ],
+      "lab": "dg-wrapper",
+      "expected_code_output": "name: total\nstart: total\nfinish: total\ntotal: 150000"
+    }
+  },
+  "1/5.13.3": {
+    "section": {
+      "id": "1/5.13.3",
+      "number": "5.13.3",
+      "title": "Parameterized decorators and decorator stacking",
+      "unit": "Decorators, generators, and streaming",
+      "status": "upcoming",
+      "concepts": [
+        "A parameterized decorator is often a factory returning a decorator. trace('outer') returns decorate; decorate receives the function and returns wrapper, which closes over the configuration.",
+        "When decorators are stacked, Python applies them from the bottom upward, but invocation enters the outer wrapper first. @outer above @inner represents outer(inner(function)). Order affects authorization, logging, caching, and retry semantics."
+      ],
+      "example": "Stack tracing wrappers to demonstrate execution nesting before choosing security-sensitive ordering.",
+      "check": [
+        "What is a decorator factory?",
+        "A function that accepts configuration and returns a decorator."
+      ],
+      "interview": [
+        "In what order do stacked decorators apply?",
+        "Bottom-up, inner first."
+      ],
+      "tasks": [
+        "Write trace(label) returning a decorator."
+      ],
+      "detail": {
+        "diagram": [
+          "Evaluate decorator factory labels",
+          "Apply inner decorator first",
+          "Apply outer around inner",
+          "Invoke outer > inner > original",
+          "Unwind inner then outer"
+        ],
+        "walkthrough": [
+          "trace(label) captures label in its returned decorate function. decorate captures func within wrapper.",
+          "For @trace('outer') above @trace('inner'), the underlying function is wrapped by inner and then outer.",
+          "On invocation the log is enter outer, enter inner, create ticket, exit inner, exit outer. Return value 101 passes through both wrappers.",
+          "Choose order based on explicit business policy; logging before auth may record attempts but must not disclose secrets. Cache access must not bypass auth."
+        ],
+        "mistake": "Do not confuse bottom-up decoration with top-down wrapper execution or place a protected cache where it can bypass authorization.",
+        "practice_check": "enter outer, enter inner, create ticket, exit inner, exit outer, ticket: 101."
+      },
+      "code": "from functools import wraps\n\ndef trace(label):\n    def decorate(func):\n        @wraps(func)\n        def wrapper(*args, **kwargs):\n            print(\"enter\", label)\n            try:\n                return func(*args, **kwargs)\n            finally:\n                print(\"exit\", label)\n        return wrapper\n    return decorate\n\n@trace(\"outer\")\n@trace(\"inner\")\ndef create_ticket():\n    print(\"create ticket\")\n    return 101\n\nprint(\"ticket:\", create_ticket())\n"
+    },
+    "teaching": {
+      "intro": [
+        "A parameterized decorator is often a factory returning a decorator. trace('outer') returns decorate; decorate receives the function and returns wrapper, which closes over the configuration.",
+        "When decorators are stacked, Python applies them from the bottom upward, but invocation enters the outer wrapper first. @outer above @inner represents outer(inner(function)). Order affects authorization, logging, caching, and retry semantics."
+      ],
+      "why": "In enterprise integrations, configuration makes wrappers reusable across operations. Wrapper order matters: protected operations must not execute or return cached tenant data before authorization. FastAPI route decorators register handlers; they do not automatically add authentication.",
+      "diagram": [
+        "Evaluate decorator factory labels",
+        "Apply inner decorator first",
+        "Apply outer around inner",
+        "Invoke outer > inner > original",
+        "Unwind inner then outer"
+      ],
+      "comparison": {
+        "title": "Decorator forms",
+        "headers": [
+          "Form",
+          "Interpretation"
+        ],
+        "rows": [
+          [
+            "@audit",
+            "audit(func)"
+          ],
+          [
+            "@trace('db')",
+            "trace('db')(func)"
+          ],
+          [
+            "@outer then @inner",
+            "outer(inner(func))"
+          ],
+          [
+            "@app.get('/tickets')",
+            "Registers the handler with the web framework"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Three function layers",
+          "text": "A parameterized decorator commonly has factory(configuration), decorator(func), and wrapper(*args, **kwargs). Each nested scope has its own responsibility."
+        },
+        {
+          "title": "Stacking and order",
+          "text": "Application is bottom-up; calls enter outer first and unwind in reverse. Trace logs help confirm behavior instead of assuming the order."
+        },
+        {
+          "title": "Decorator order and policy",
+          "text": "For a protected cache, verify the caller and tenant before releasing cached data. Include the tenant and authorized access scope in cache keys. A generic decorator alone is not a complete authorization system."
+        },
+        {
+          "title": "Framework integration",
+          "text": "FastAPI decorators such as @app.get register endpoints. Standard dependencies or middleware are often better for framework authentication, tracing and request state; preserve metadata if wrapping handlers."
+        }
+      ],
+      "interviews": [
+        [
+          "What is a decorator factory?",
+          "A function that accepts configuration and returns a decorator."
+        ],
+        [
+          "In what order do stacked decorators apply?",
+          "Bottom-up, inner first."
+        ],
+        [
+          "Which wrapper starts on a call?",
+          "The outermost wrapper."
+        ],
+        [
+          "Why does order matter for caching?",
+          "A cached response must not bypass authorization or tenant isolation."
+        ],
+        [
+          "Does @app.get automatically authenticate callers?",
+          "No; authentication and authorization must be configured explicitly."
+        ]
+      ],
+      "assignment": [
+        "Write trace(label) returning a decorator.",
+        "Stack inner and outer labels, then run the ticket function.",
+        "Swap decorator order and predict the trace.",
+        "Explain where authorization should occur relative to cache access."
+      ],
+      "assignment_answer": "enter outer, enter inner, create ticket, exit inner, exit outer, ticket: 101.",
+      "quiz": [
+        [
+          "What does trace('outer') return?",
+          [
+            "A decorator",
+            "An HTTP response",
+            "A thread",
+            "The ticket ID"
+          ],
+          0,
+          "The factory returns decorate."
+        ],
+        [
+          "Two stacked decorators apply in which order?",
+          [
+            "Outer first",
+            "Bottom-up, inner first",
+            "Random",
+            "Alphabetical"
+          ],
+          1,
+          "outer(inner(func)) wraps the inner callable."
+        ],
+        [
+          "Which wrapper executes first when called?",
+          [
+            "The original",
+            "The inner",
+            "The outer",
+            "Neither"
+          ],
+          2,
+          "The outer wrapper receives the call first."
+        ],
+        [
+          "What should happen before returning a protected cached response?",
+          [
+            "Skip permissions",
+            "Trust cache globally",
+            "Use a shared public cache key",
+            "Verify caller/tenant authorization"
+          ],
+          3,
+          "Cached data must not bypass authorization."
+        ],
+        [
+          "Does @app.get alone enforce authentication?",
+          [
+            "No",
+            "Yes always",
+            "Only for GET",
+            "Only with wraps"
+          ],
+          0,
+          "Route registration is not access control."
+        ]
+      ],
+      "lab": "dg-stack",
+      "expected_code_output": "enter outer\nenter inner\ncreate ticket\nexit inner\nexit outer\nticket: 101"
+    }
+  },
+  "1/5.13.4": {
+    "section": {
+      "id": "1/5.13.4",
+      "number": "5.13.4",
+      "title": "Logging, authorization and async retry decorators",
+      "unit": "Decorators, generators, and streaming",
+      "status": "upcoming",
+      "concepts": [
+        "Cross-cutting wrappers may implement diagnostics, trusted policy checks and bounded retry behavior. Async functions need an async wrapper that awaits the original, so exceptions occurring during asynchronous execution can be observed.",
+        "Retry only classified transient failures for operations safe to repeat, with a maximum attempt count. Do not retry cancellation, permissions, invalid input or ambiguous non-idempotent writes. Real retry policies include remaining deadline, measured backoff/jitter and rate limits."
+      ],
+      "example": "Reject a non-reviewer in a toy approval function; a transient read succeeds on its second attempt. No database change or actual payment is performed.",
+      "check": [
+        "Can a client-provided role be trusted?",
+        "No; derive identity/role from verified server-side authentication and authorize per resource."
+      ],
+      "interview": [
+        "Why must an async retry wrapper await the function?",
+        "Exceptions from coroutine execution occur when awaited, not merely when the coroutine is created."
+      ],
+      "tasks": [
+        "Implement a reviewer guard with trusted simulated roles."
+      ],
+      "detail": {
+        "diagram": [
+          "Trusted authenticated role context",
+          "Check policy before operation",
+          "Await classified retryable read",
+          "Success or bounded retry on TimeoutError",
+          "Propagate failure; never auto-approve an ambiguous write"
+        ],
+        "walkthrough": [
+          "require_role rejects viewer before approve executes. reviewer is simulated trusted input, not a role accepted from client JSON.",
+          "retry_read(2) checks a positive attempt budget and returns an async wrapper. await func is required to catch errors during the operation.",
+          "The first fake CRM read raises TimeoutError. The wrapper retries once with asyncio.sleep(0) solely for deterministic offline practice.",
+          "The second read returns CRM OK. If timeout happens on the final attempt, raise it. Other errors or cancellation propagate; never claim approval for uncertain writes."
+        ],
+        "mistake": "Do not permit a client-controlled role, wrap async work without awaiting it, catch cancellation as success, or reuse read retries for ambiguous financial writes.",
+        "practice_check": "denied; approved: INV-101; read attempt 1; retrying; read attempt 2; CRM OK. No real approval or network operation occurs."
+      },
+      "code": "import asyncio\nfrom functools import wraps\n\ndef require_role(expected):\n    def decorate(func):\n        @wraps(func)\n        def wrapper(role, *args, **kwargs):\n            if role != expected:\n                raise PermissionError(\"Forbidden\")\n            return func(role, *args, **kwargs)\n        return wrapper\n    return decorate\n\n@require_role(\"reviewer\")\ndef approve(role, invoice_id):\n    return \"approved: \" + invoice_id\n\ndef retry_read(max_attempts):\n    if max_attempts < 1:\n        raise ValueError(\"max_attempts must be positive\")\n    def decorate(func):\n        @wraps(func)\n        async def wrapper(*args, **kwargs):\n            for attempt in range(1, max_attempts + 1):\n                try:\n                    return await func(*args, **kwargs)\n                except TimeoutError:\n                    if attempt == max_attempts:\n                        raise\n                    print(\"retrying\")\n                    await asyncio.sleep(0)\n        return wrapper\n    return decorate\n\nasync def main():\n    calls = 0\n\n    @retry_read(2)\n    async def read_crm():\n        nonlocal calls\n        calls += 1\n        print(\"read attempt\", calls)\n        if calls == 1:\n            raise TimeoutError(\"temporary\")\n        return \"CRM OK\"\n\n    print(await read_crm())\n\ntry:\n    approve(\"viewer\", \"INV-101\")\nexcept PermissionError:\n    print(\"denied\")\n\nprint(approve(\"reviewer\", \"INV-101\"))\nasyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "Cross-cutting wrappers may implement diagnostics, trusted policy checks and bounded retry behavior. Async functions need an async wrapper that awaits the original, so exceptions occurring during asynchronous execution can be observed.",
+        "Retry only classified transient failures for operations safe to repeat, with a maximum attempt count. Do not retry cancellation, permissions, invalid input or ambiguous non-idempotent writes. Real retry policies include remaining deadline, measured backoff/jitter and rate limits."
+      ],
+      "why": "Use your Node.js middleware experience: authentication determines identity, authorization checks identity against permissions and resource/tenant. A role parameter is only safe if derived from a trusted authenticated server context. The demo explicitly simulates that context, not a production security layer.",
+      "diagram": [
+        "Trusted authenticated role context",
+        "Check policy before operation",
+        "Await classified retryable read",
+        "Success or bounded retry on TimeoutError",
+        "Propagate failure; never auto-approve an ambiguous write"
+      ],
+      "comparison": {
+        "title": "Cross-cutting decisions",
+        "headers": [
+          "Concern",
+          "Appropriate approach"
+        ],
+        "rows": [
+          [
+            "Authentication",
+            "Trusted identity verification"
+          ],
+          [
+            "Authorization",
+            "Resource and tenant policy before action"
+          ],
+          [
+            "Logging",
+            "Safe metadata, no secrets"
+          ],
+          [
+            "Read retry",
+            "Narrow transient failure + bound"
+          ],
+          [
+            "Payment/write retry",
+            "Idempotency and reconciliation first"
+          ],
+          [
+            "Async wrapper",
+            "async def and await original"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Trust boundary before permission check",
+          "text": "The example's role must represent server-derived authenticated state. Never accept a user-provided 'reviewer' claim as proof of permission. In production authorize against both identity and target resource."
+        },
+        {
+          "title": "Sync vs async decorators",
+          "text": "A synchronous wrapper that returns a coroutine without awaiting it cannot catch exceptions raised later inside that coroutine. Use async def wrapper and await func for asynchronous behavior."
+        },
+        {
+          "title": "Bounded retry",
+          "text": "The demo uses two attempts and retries only TimeoutError, with a zero-duration cooperative yield. Production must use documented transient-error classification, backoff, jitter and a remaining time budget."
+        },
+        {
+          "title": "Protect reliability",
+          "text": "Do not retry all exceptions or retry after an ambiguous payment result. Use idempotency keys, retrieve verified state and reconcile. Record safe error types and metrics without sensitive data."
+        }
+      ],
+      "interviews": [
+        [
+          "Can a client-provided role be trusted?",
+          "No; derive identity/role from verified server-side authentication and authorize per resource."
+        ],
+        [
+          "Why must an async retry wrapper await the function?",
+          "Exceptions from coroutine execution occur when awaited, not merely when the coroutine is created."
+        ],
+        [
+          "Should PermissionError trigger a retry?",
+          "No; an authorization denial is not a transient service failure."
+        ],
+        [
+          "What happens when max attempts are exhausted?",
+          "Propagate the last failure rather than forge success."
+        ],
+        [
+          "Why avoid retrying timed-out payments blindly?",
+          "The remote write may already have succeeded; reconcile with idempotency."
+        ]
+      ],
+      "assignment": [
+        "Implement a reviewer guard with trusted simulated roles.",
+        "Write an async retry_read(max_attempts) decorator.",
+        "Test first timeout then success; test exhausted attempts and invalid nonpositive attempt count.",
+        "Explain why permissions, cancellation and uncertain writes should not be retried."
+      ],
+      "assignment_answer": "denied; approved: INV-101; read attempt 1; retrying; read attempt 2; CRM OK. No real approval or network operation occurs.",
+      "quiz": [
+        [
+          "Where must the role for authorization come from?",
+          [
+            "Client JSON",
+            "Verified server-side identity/context",
+            "A model guess",
+            "Query string"
+          ],
+          1,
+          "Never trust an unverified role claim."
+        ],
+        [
+          "Which wrapper catches exceptions inside async work?",
+          [
+            "async wrapper that awaits original",
+            "A wrapper returning coroutine without await",
+            "A print statement",
+            "A static annotation"
+          ],
+          0,
+          "Awaiting observes execution exceptions."
+        ],
+        [
+          "What error is retried in the example?",
+          [
+            "PermissionError",
+            "All BaseException",
+            "TimeoutError",
+            "SyntaxError"
+          ],
+          2,
+          "Only the classified transient timeout."
+        ],
+        [
+          "What happens at the last failed attempt?",
+          [
+            "Retry forever",
+            "Return fake result",
+            "Ignore timeout",
+            "Propagate failure"
+          ],
+          3,
+          "The retry budget is bounded."
+        ],
+        [
+          "How handle an ambiguous payment timeout?",
+          [
+            "Reconcile and use idempotency",
+            "Immediately charge again",
+            "Approve from model output",
+            "Ignore status"
+          ],
+          0,
+          "Prevent duplicate side effects."
+        ]
+      ],
+      "lab": "dg-retry",
+      "expected_code_output": "denied\napproved: INV-101\nread attempt 1\nretrying\nread attempt 2\nCRM OK"
+    }
+  },
+  "1/5.13.5": {
+    "section": {
+      "id": "1/5.13.5",
+      "number": "5.13.5",
+      "title": "Iterables, iterators and the iteration protocol",
+      "unit": "Decorators, generators, and streaming",
+      "status": "upcoming",
+      "concepts": [
+        "An iterable provides an iterator, obtained through iter(obj). An iterator delivers one element at a time with next(iterator), and signals exhaustion using StopIteration. A for loop automatically gets and advances an iterator.",
+        "Lists are reusable iterables: calling iter(list) produces fresh iterators. An iterator generally returns itself from __iter__ and maintains a single advancing position. Once exhausted it is not reset by calling list() or iter() on that same object."
+      ],
+      "example": "Invoice IDs 101–103 are generated by a stateful iterator. A fresh instance restarts the sequence; an exhausted one does not.",
+      "check": [
+        "What is an iterable?",
+        "An object that can provide an iterator."
+      ],
+      "interview": [
+        "What is an iterator?",
+        "A stateful object that returns successive items via next."
+      ],
+      "tasks": [
+        "Implement an InvoiceIds iterator with exclusive stop."
+      ],
+      "detail": {
+        "diagram": [
+          "Iterable provides iter()",
+          "Iterator tracks current position",
+          "next() returns one element",
+          "Position advances",
+          "StopIteration signals exhaustion"
+        ],
+        "walkthrough": [
+          "InvoiceIds stores current and stop. __iter__ returns self because the object is a stateful iterator.",
+          "__next__ checks the exclusive stop; returns a formatted invoice ID and advances the cursor.",
+          "next(ids) consumes INV-101. list(ids) consumes remaining INV-102 and INV-103. A second list(ids) returns empty.",
+          "A fresh InvoiceIds instance begins from 101 again. next(iterator, default) can return a fallback instead of raising StopIteration."
+        ],
+        "mistake": "Do not assume iter(iterator) resets it, confuse a list with a stateful iterator, or materialize an arbitrarily large input unnecessarily.",
+        "practice_check": "INV-101, Remaining: ['INV-102', 'INV-103'], Exhausted: [], Fresh: INV-101, Default: empty."
+      },
+      "code": "class InvoiceIds:\n    def __init__(self, start, stop):\n        self.current = start\n        self.stop = stop\n\n    def __iter__(self):\n        return self\n\n    def __next__(self):\n        if self.current >= self.stop:\n            raise StopIteration\n        result = f\"INV-{self.current}\"\n        self.current += 1\n        return result\n\nids = InvoiceIds(101, 104)\nprint(next(ids))\nprint(\"Remaining:\", list(ids))\nprint(\"Exhausted:\", list(ids))\n\nagain = InvoiceIds(101, 104)\nprint(\"Fresh:\", next(again))\nprint(\"Default:\", next(iter([]), \"empty\"))\n"
+    },
+    "teaching": {
+      "intro": [
+        "An iterable provides an iterator, obtained through iter(obj). An iterator delivers one element at a time with next(iterator), and signals exhaustion using StopIteration. A for loop automatically gets and advances an iterator.",
+        "Lists are reusable iterables: calling iter(list) produces fresh iterators. An iterator generally returns itself from __iter__ and maintains a single advancing position. Once exhausted it is not reset by calling list() or iter() on that same object."
+      ],
+      "why": "Iterators power looping across invoice rows, retrieval pages, document loaders and model chunks. An FDE needs to understand one-pass data flows, especially when processing a customer dataset without materializing it repeatedly.",
+      "diagram": [
+        "Iterable provides iter()",
+        "Iterator tracks current position",
+        "next() returns one element",
+        "Position advances",
+        "StopIteration signals exhaustion"
+      ],
+      "comparison": {
+        "title": "Iteration contracts",
+        "headers": [
+          "Concept",
+          "Behavior",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Iterable",
+            "Can provide iterator",
+            "list, tuple, range"
+          ],
+          [
+            "Iterator",
+            "Tracks next item",
+            "iter(list)"
+          ],
+          [
+            "next()",
+            "Advances or raises StopIteration",
+            "next(ids)"
+          ],
+          [
+            "for loop",
+            "Consumes until exhaustion",
+            "for id in ids"
+          ],
+          [
+            "Fresh iterator",
+            "Independent traversal",
+            "iter(a_list) twice"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Iterable is not identical to iterator",
+          "text": "A list supports iteration but is not itself a next()-able iterator. iter([1,2]) creates an iterator. A one-pass iterator generally returns itself when passed to iter()."
+        },
+        {
+          "title": "Iteration protocol implementation",
+          "text": "Implement __iter__ and __next__ for a custom iterator. Raise StopIteration when no item remains instead of returning None, which could be valid data."
+        },
+        {
+          "title": "For loop under the hood",
+          "text": "Conceptually a loop uses iter, repeatedly calls next, and stops at StopIteration. Do not explicitly raise StopIteration from inside generator bodies; return from a generator instead."
+        },
+        {
+          "title": "Exhaustion and repeatability",
+          "text": "Reusing the same iterator after consuming it yields no new elements. Create a fresh iterator or deliberately materialize bounded data when multiple passes are needed."
+        }
+      ],
+      "interviews": [
+        [
+          "What is an iterable?",
+          "An object that can provide an iterator."
+        ],
+        [
+          "What is an iterator?",
+          "A stateful object that returns successive items via next."
+        ],
+        [
+          "What signals normal exhaustion?",
+          "StopIteration, handled automatically by for loops."
+        ],
+        [
+          "Can an exhausted iterator be reset with iter(iterator)?",
+          "Generally no; make a fresh iterator."
+        ],
+        [
+          "Why does next(iter([]), 'empty') return 'empty'?",
+          "The default is returned when the iterator is exhausted."
+        ]
+      ],
+      "assignment": [
+        "Implement an InvoiceIds iterator with exclusive stop.",
+        "Consume one value with next then collect the remainder.",
+        "Verify repeated consumption is empty.",
+        "Make a fresh iterator and explain why it restarts."
+      ],
+      "assignment_answer": "INV-101, Remaining: ['INV-102', 'INV-103'], Exhausted: [], Fresh: INV-101, Default: empty.",
+      "quiz": [
+        [
+          "Which function obtains an iterator?",
+          [
+            "iter()",
+            "print()",
+            "json.loads()",
+            "len()"
+          ],
+          0,
+          "iter invokes the iteration protocol."
+        ],
+        [
+          "Which method returns the next custom iterator item?",
+          [
+            "__init__",
+            "__next__",
+            "__str__",
+            "__len__"
+          ],
+          1,
+          "next calls __next__."
+        ],
+        [
+          "Which exception signals ordinary exhaustion?",
+          [
+            "ValueError",
+            "PermissionError",
+            "StopIteration",
+            "TimeoutError"
+          ],
+          2,
+          "The for loop stops at StopIteration."
+        ],
+        [
+          "What happens after list(ids) consumes the rest?",
+          [
+            "Automatic restart",
+            "Duplicates",
+            "New instance",
+            "Iterator exhausted"
+          ],
+          3,
+          "The iterator has advanced to its end."
+        ],
+        [
+          "What yields a new traversal in this example?",
+          [
+            "Create a fresh InvoiceIds instance",
+            "next exhausted iterator",
+            "iter exhausted iterator",
+            "Sleep"
+          ],
+          0,
+          "A fresh instance has a fresh cursor."
+        ]
+      ],
+      "lab": "dg-iterator",
+      "expected_code_output": "INV-101\nRemaining: ['INV-102', 'INV-103']\nExhausted: []\nFresh: INV-101\nDefault: empty"
+    }
+  },
+  "1/5.13.6": {
+    "section": {
+      "id": "1/5.13.6",
+      "number": "5.13.6",
+      "title": "Yield, lazy generators and bounded data pipelines",
+      "unit": "Decorators, generators, and streaming",
+      "status": "upcoming",
+      "concepts": [
+        "A generator function contains yield. Calling it creates a generator without running its body immediately. On iteration it executes until yield, emits one value and preserves its execution state until resumed. In contrast, return completes the function.",
+        "Generators allow lazy processing of files, paginated results, document chunks and transformations without building a list of all items. Memory benefit depends on downstream consumers: list(generator), unbounded buffers or retained items can still consume large memory."
+      ],
+      "example": "Three invoices in size-two batches produce [INV-101, INV-102] 80000 and [INV-103] 20000. For N rows, retained batch records are O(batch_size) when upstream/downstream do not accumulate.",
+      "check": [
+        "What is a generator?",
+        "A special iterator created by a generator function or expression."
+      ],
+      "interview": [
+        "What does yield do?",
+        "Emits a value and suspends execution until resumed."
+      ],
+      "tasks": [
+        "Create a lazy CSV invoice reader using yield."
+      ],
+      "detail": {
+        "diagram": [
+          "Open or receive input stream",
+          "Read one record lazily",
+          "Convert/validate fields",
+          "Group into bounded batches",
+          "Process batch then release references"
+        ],
+        "walkthrough": [
+          "read_invoices uses csv.DictReader to emit one converted row at a time. The example StringIO is a tiny in-memory fixture; a real large file should be opened as a stream with a with block.",
+          "batches uses islice to take at most two items per pass. It yields each batch instead of gathering every batch in a list.",
+          "The first two invoices total 80000 paise. The final single invoice totals 20000 paise.",
+          "The example assumes a correct CSV schema and integer cells; in production validate records, tenant boundaries, malformed rows and business rules, routing invalid rows to review instead of silently dropping them."
+        ],
+        "mistake": "Do not convert a large stream to a list, retain all batches, close a file before its generator consumes it, or silently drop malformed invoices.",
+        "practice_check": "Generator created; ['INV-101', 'INV-102'] 80000; ['INV-103'] 20000. Use a real open file context for large inputs."
+      },
+      "code": "import csv\nfrom io import StringIO\nfrom itertools import islice\n\ndef read_invoices(source):\n    for row in csv.DictReader(source):\n        yield {\n            \"id\": row[\"id\"],\n            \"amount_minor\": int(row[\"amount_minor\"])\n        }\n\ndef batches(items, size):\n    if size < 1:\n        raise ValueError(\"size must be positive\")\n    iterator = iter(items)\n    while batch := list(islice(iterator, size)):\n        yield batch\n\nsource = StringIO(\n    \"id,amount_minor\\n\"\n    \"INV-101,30000\\n\"\n    \"INV-102,50000\\n\"\n    \"INV-103,20000\\n\"\n)\nprint(\"Generator created\")\nfor batch in batches(read_invoices(source), 2):\n    print([item[\"id\"] for item in batch],\n          sum(item[\"amount_minor\"] for item in batch))\n"
+    },
+    "teaching": {
+      "intro": [
+        "A generator function contains yield. Calling it creates a generator without running its body immediately. On iteration it executes until yield, emits one value and preserves its execution state until resumed. In contrast, return completes the function.",
+        "Generators allow lazy processing of files, paginated results, document chunks and transformations without building a list of all items. Memory benefit depends on downstream consumers: list(generator), unbounded buffers or retained items can still consume large memory."
+      ],
+      "why": "Your 8 GB MacBook should process invoices and RAG documents in small batches. A lazy pipeline reduces simultaneously retained records, but each record and batch still consumes memory; validate individual records, cap document/chunk sizes and measure real RSS.",
+      "diagram": [
+        "Open or receive input stream",
+        "Read one record lazily",
+        "Convert/validate fields",
+        "Group into bounded batches",
+        "Process batch then release references"
+      ],
+      "comparison": {
+        "title": "Eager versus lazy",
+        "headers": [
+          "Approach",
+          "Memory behavior",
+          "Use"
+        ],
+        "rows": [
+          [
+            "list comprehension",
+            "Materializes results",
+            "Small reused data"
+          ],
+          [
+            "Generator expression",
+            "Pulls on demand",
+            "Streaming transformation"
+          ],
+          [
+            "yield",
+            "Suspends and emits value",
+            "Custom iteration pipeline"
+          ],
+          [
+            "yield from",
+            "Delegates to iterable",
+            "Compose synchronous generators"
+          ],
+          [
+            "islice + batch",
+            "Retains at most a batch",
+            "Bounded service calls"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Yield versus return",
+          "text": "yield pauses generator execution and emits one value; the next request resumes execution after that point. return ends the generator.",
+          "files": [
+            {
+              "name": "yield_demo.py",
+              "code": "def values():\n    yield 10\n    yield 20\n\ng = values()\nprint(next(g))\nprint(next(g))\nprint(next(g, \"done\"))\n"
+            }
+          ],
+          "output": "10\n20\ndone"
+        },
+        {
+          "title": "Generator expression and yield from",
+          "text": "Use expressions such as (n*n for n in range(10)) for lazy transformations. yield from delegates iteration to another iterable in a synchronous generator.",
+          "files": [
+            {
+              "name": "delegation.py",
+              "code": "def sequence():\n    yield from [1, 2]\n    yield 3\n\nprint(list(sequence()))\n"
+            }
+          ],
+          "output": "[1, 2, 3]"
+        },
+        {
+          "title": "Bounded batching",
+          "text": "islice takes up to the requested number of items. The final batch can be shorter; validate positive size. A large input should remain an iterator until each consumer needs data."
+        },
+        {
+          "title": "Resource ownership and failure",
+          "text": "Open files with with, keep the context alive while consuming, and close generators early if needed. Route malformed records to explicit error handling. Lazy processing does not guarantee total memory savings if outputs accumulate."
+        }
+      ],
+      "interviews": [
+        [
+          "What is a generator?",
+          "A special iterator created by a generator function or expression."
+        ],
+        [
+          "What does yield do?",
+          "Emits a value and suspends execution until resumed."
+        ],
+        [
+          "What does yield from do?",
+          "Delegates to an iterable in a synchronous generator."
+        ],
+        [
+          "Why not list a million generated rows?",
+          "Materializing all rows defeats the memory benefit."
+        ],
+        [
+          "What must be true for bounded-pipeline memory?",
+          "Upstream and downstream are bounded, batches are limited, and consumers release records."
+        ]
+      ],
+      "assignment": [
+        "Create a lazy CSV invoice reader using yield.",
+        "Batch records in groups of two with islice.",
+        "Check first batch and final shorter batch totals.",
+        "Explain file lifetime and how invalid records should be reported."
+      ],
+      "assignment_answer": "Generator created; ['INV-101', 'INV-102'] 80000; ['INV-103'] 20000. Use a real open file context for large inputs.",
+      "quiz": [
+        [
+          "Calling a generator function initially returns?",
+          [
+            "All computed results",
+            "Generator object",
+            "A thread",
+            "HTTP status"
+          ],
+          1,
+          "Execution begins when iteration requests a value."
+        ],
+        [
+          "What does yield do?",
+          [
+            "Emits one value and suspends",
+            "Terminates every time",
+            "Creates a new process",
+            "Saves to SQL"
+          ],
+          0,
+          "The generator resumes from the suspension point."
+        ],
+        [
+          "What defeats lazy memory savings?",
+          [
+            "next()",
+            "islice batch",
+            "list(generator) for huge input",
+            "Consuming each row once"
+          ],
+          2,
+          "A full list retains every value."
+        ],
+        [
+          "Three rows at batch size two: batch sizes?",
+          [
+            "3 and 3",
+            "1 and 1",
+            "2 only",
+            "2 and 1"
+          ],
+          3,
+          "Final batch may be shorter."
+        ],
+        [
+          "What delegates synchronous generator iteration?",
+          [
+            "yield from",
+            "await list",
+            "nonlocal",
+            "wraps"
+          ],
+          0,
+          "yield from yields delegated values."
+        ]
+      ],
+      "lab": "dg-batch",
+      "expected_code_output": "Generator created\n['INV-101', 'INV-102'] 80000\n['INV-103'] 20000"
+    }
+  },
+  "1/5.13.7": {
+    "section": {
+      "id": "1/5.13.7",
+      "number": "5.13.7",
+      "title": "Async generators, async for and stream cleanup",
+      "unit": "Decorators, generators, and streaming",
+      "status": "upcoming",
+      "concepts": [
+        "An async generator is declared with async def and yield. It can await asynchronous operations before yielding incremental pieces of data. Consume with async for (or anext), not await generator directly. It is different from an ordinary coroutine that returns one final value.",
+        "Async generators can own resources such as an upstream HTTP stream. Use async context management and finally for cleanup; contextlib.aclosing ensures deterministic aclose on early loop exit. Cancellation should propagate after cleanup."
+      ],
+      "example": "The consumer receives 'Hello' then ' Parth', stops early and closes the synthetic provider; the full stream was not required.",
+      "check": [
+        "What makes an async generator?",
+        "async def containing yield."
+      ],
+      "interview": [
+        "How consume an async generator?",
+        "async for or await anext(generator)."
+      ],
+      "tasks": [
+        "Create an async generator that emits three text fragments."
+      ],
+      "detail": {
+        "diagram": [
+          "Create async generator",
+          "await upstream fragment",
+          "yield fragment to consumer",
+          "async for consumes incrementally",
+          "Close stream on completion, break or cancellation"
+        ],
+        "walkthrough": [
+          "fake_tokens emits three artificial text fragments with cooperative yields. The leading space is part of the second fragment.",
+          "async for gets one fragment at a time. The consumer appends fragments as delivered, without inserting extra whitespace.",
+          "The demo deliberately stops after Hello Parth, leaving the exclamation fragment unread. aclosing closes the generator on leaving its context.",
+          "finally prints provider closed before the consumer prints its final partial answer. In real services close upstream sockets and do not swallow cancellation."
+        ],
+        "mistake": "Do not await an async generator object, assume chunk boundaries equal words, skip cleanup on early exit, or treat partial JSON/tool calls as safe executable output.",
+        "practice_check": "chunk: 'Hello'; chunk: ' Parth'; provider closed; answer: Hello Parth. The final fragment was not consumed."
+      },
+      "code": "import asyncio\nfrom contextlib import aclosing\n\nasync def fake_tokens():\n    try:\n        for chunk in (\"Hello\", \" Parth\", \"!\"):\n            await asyncio.sleep(0)\n            yield chunk\n    finally:\n        print(\"provider closed\")\n\nasync def main():\n    answer = \"\"\n    async with aclosing(fake_tokens()) as tokens:\n        async for chunk in tokens:\n            print(\"chunk:\", repr(chunk))\n            answer += chunk\n            if answer == \"Hello Parth\":\n                break\n    print(\"answer:\", answer)\n\nasyncio.run(main())\n"
+    },
+    "teaching": {
+      "intro": [
+        "An async generator is declared with async def and yield. It can await asynchronous operations before yielding incremental pieces of data. Consume with async for (or anext), not await generator directly. It is different from an ordinary coroutine that returns one final value.",
+        "Async generators can own resources such as an upstream HTTP stream. Use async context management and finally for cleanup; contextlib.aclosing ensures deterministic aclose on early loop exit. Cancellation should propagate after cleanup."
+      ],
+      "why": "AI providers can return incremental text deltas, metadata or tool-call fragments. An FDE streams them safely to improve time to first useful content, without claiming that fragments are complete sentences or complete JSON. Model tokens, chunks and words are not equivalent.",
+      "diagram": [
+        "Create async generator",
+        "await upstream fragment",
+        "yield fragment to consumer",
+        "async for consumes incrementally",
+        "Close stream on completion, break or cancellation"
+      ],
+      "comparison": {
+        "title": "Asynchronous types",
+        "headers": [
+          "Type",
+          "Consumption",
+          "Result"
+        ],
+        "rows": [
+          [
+            "Coroutine",
+            "await",
+            "One completed result"
+          ],
+          [
+            "Sync generator",
+            "for / next",
+            "Incremental synchronous values"
+          ],
+          [
+            "Async generator",
+            "async for / anext",
+            "Incremental awaited values"
+          ],
+          [
+            "aclosing",
+            "async with",
+            "Deterministic aclose on exit"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "Coroutine versus async generator",
+          "text": "async def fetch() with return returns a coroutine; async def tokens() containing yield returns an asynchronous generator. Await an individual anext or use async for; do not await the generator object."
+        },
+        {
+          "title": "Text fragments are not words",
+          "text": "A provider may split text at arbitrary boundaries. Concatenate exact deltas; do not insert spaces automatically. Tool call or JSON fragments must be assembled and validated before execution."
+        },
+        {
+          "title": "Early exit and cleanup",
+          "text": "A break exits the loop but does not by itself guarantee deterministic cleanup of a resource-owning async generator. aclosing provides explicit cleanup in the same context."
+        },
+        {
+          "title": "Backpressure and memory",
+          "text": "A pull-based consumer requests the next fragment when ready, but real transports may buffer. Bound queues and output sizes, handle disconnects, and measure time-to-first-event and overall completion; token streaming does not necessarily reduce total generation time."
+        }
+      ],
+      "interviews": [
+        [
+          "What makes an async generator?",
+          "async def containing yield."
+        ],
+        [
+          "How consume an async generator?",
+          "async for or await anext(generator)."
+        ],
+        [
+          "Why use aclosing?",
+          "Ensure aclose is awaited on early exit."
+        ],
+        [
+          "Are text chunks always words or tokens?",
+          "No; boundaries vary by provider and transport."
+        ],
+        [
+          "What should happen on cancellation?",
+          "Clean up and generally propagate cancellation; do not claim completion."
+        ]
+      ],
+      "assignment": [
+        "Create an async generator that emits three text fragments.",
+        "Consume using async for and preserve fragment spacing.",
+        "Stop after the second value and use aclosing.",
+        "Verify cleanup occurs and explain the difference between a partial answer and completion."
+      ],
+      "assignment_answer": "chunk: 'Hello'; chunk: ' Parth'; provider closed; answer: Hello Parth. The final fragment was not consumed.",
+      "quiz": [
+        [
+          "Which syntax defines an async generator?",
+          [
+            "def with return",
+            "async def with yield",
+            "class only",
+            "await list"
+          ],
+          1,
+          "yield in async def defines an async generator."
+        ],
+        [
+          "How consume its values?",
+          [
+            "async for",
+            "await generator object directly",
+            "list() always",
+            "eval()"
+          ],
+          0,
+          "async for handles asynchronous iteration."
+        ],
+        [
+          "Which helper ensures deterministic early async generator close?",
+          [
+            "wraps",
+            "islice",
+            "aclosing",
+            "time.sleep"
+          ],
+          2,
+          "aclosing awaits aclose on context exit."
+        ],
+        [
+          "Second chunk is ' Parth'. How append it?",
+          [
+            "Remove space always",
+            "Add another space",
+            "Drop it",
+            "Concatenate unchanged"
+          ],
+          3,
+          "Preserve exact delta text."
+        ],
+        [
+          "Does a partial stream equal a complete answer?",
+          [
+            "No",
+            "Yes always",
+            "Only when first chunk arrives",
+            "Only using async"
+          ],
+          0,
+          "Explicit completion state matters."
+        ]
+      ],
+      "lab": "dg-asyncgen",
+      "expected_code_output": "chunk: 'Hello'\nchunk: ' Parth'\nprovider closed\nanswer: Hello Parth"
+    }
+  },
+  "1/5.13.8": {
+    "section": {
+      "id": "1/5.13.8",
+      "number": "5.13.8",
+      "title": "FastAPI SSE streaming and React AI response consumption",
+      "unit": "Decorators, generators, and streaming",
+      "status": "upcoming",
+      "concepts": [
+        "StreamingResponse sends output incrementally from an iterator or async generator. Server-sent events (SSE) use text/event-stream, named event lines, data lines and a blank line terminating each event. SSE is one-way server-to-client; it is not WebSocket bidirectional communication.",
+        "Use typed event envelopes for deltas, done and application errors. Validate/authenticate requests before streaming starts; after headers are sent a later provider failure cannot change the HTTP status. Emit an explicit stream_error event or abort with an incomplete status; do not emit done after failure."
+      ],
+      "example": "Normal GET returns 200 with two token frames and done. Broken provider returns 200 with token then stream_error (partial answer). Empty question returns 422. TestClient verifies event bodies but buffers output; it does not prove real-time first-byte delivery.",
+      "check": [
+        "What is SSE?",
+        "One-way server-to-client HTTP event streaming with text/event-stream framing."
+      ],
+      "interview": [
+        "Which terminal event indicates success in this example?",
+        "done, not merely HTTP 200."
+      ],
+      "tasks": [
+        "Implement typed token, done and stream_error SSE events."
+      ],
+      "detail": {
+        "diagram": [
+          "Validate and authorize request before headers",
+          "Open async provider stream",
+          "Encode each typed SSE event",
+          "React appends token deltas",
+          "Explicit done / stream_error; close connection"
+        ],
+        "walkthrough": [
+          "The GET /stream route validates length before creating StreamingResponse. The example has no real authentication or confidential prompts; production must authorize before headers and avoid sending sensitive prompts via URL.",
+          "The provider yields Hello and ' Parth!' normally. Broken provider raises after the first chunk. events wraps each fragment in a Pydantic StreamEvent with increasing sequence and JSON data.",
+          "frame builds SSE event/data lines followed by two newlines, so a receiver can identify message boundaries; TCP chunks need not correspond to SSE frames.",
+          "A normal stream sends token, token, done. A provider failure sends token, stream_error while HTTP stays 200; invalid request returns 422 before streaming. React closes the EventSource on terminal events or connection error, and on component cleanup."
+        ],
+        "mistake": "Do not equate HTTP 200 with complete content, send private prompts in GET URLs, log secrets, parse arbitrary transport chunks as complete frames, or execute incomplete streamed tool calls. This is a local tutorial, not production authentication or a real model.",
+        "practice_check": "200 ['token','token','done'] 'Hello Parth!'; 200 ['token','stream_error'] 'Hello'; 422 invalid request. Partial failure never sends done."
+      },
+      "code": "import asyncio\nimport json\nfrom contextlib import aclosing\nfrom typing import Literal\nfrom fastapi import FastAPI, Query\nfrom fastapi.responses import StreamingResponse\nfrom fastapi.testclient import TestClient\nfrom pydantic import BaseModel, Field\n\nclass StreamEvent(BaseModel):\n    kind: Literal[\"token\", \"done\", \"stream_error\"]\n    seq: int = Field(ge=1)\n    text: str = \"\"\n\ndef frame(event):\n    return (\n        f\"event: {event.kind}\\n\"\n        f\"data: {event.model_dump_json()}\\n\\n\"\n    )\n\nasync def provider(question):\n    await asyncio.sleep(0)\n    yield \"Hello\"\n    if question == \"Broken provider\":\n        raise RuntimeError(\"simulated provider failure\")\n    await asyncio.sleep(0)\n    yield \" Parth!\"\n\nasync def events(question):\n    seq = 0\n    try:\n        async with aclosing(provider(question)) as chunks:\n            async for text in chunks:\n                seq += 1\n                yield frame(StreamEvent(\n                    kind=\"token\", seq=seq, text=text\n                ))\n    except RuntimeError:\n        yield frame(StreamEvent(\n            kind=\"stream_error\", seq=seq + 1,\n            text=\"Provider unavailable\"\n        ))\n    else:\n        yield frame(StreamEvent(kind=\"done\", seq=seq + 1))\n\napp = FastAPI()\n\n@app.get(\"/stream\")\nasync def stream(question: str = Query(min_length=3, max_length=200)):\n    return StreamingResponse(\n        events(question), media_type=\"text/event-stream\",\n        headers={\"Cache-Control\": \"no-cache\"}\n    )\n\nwith TestClient(app) as client:\n    for question in (\"Hello\", \"Broken provider\", \"\"):\n        response = client.get(\"/stream\", params={\"question\": question})\n        if response.status_code != 200:\n            print(response.status_code, \"invalid request\")\n            continue\n        payloads = [\n            json.loads(line[6:])\n            for line in response.text.splitlines()\n            if line.startswith(\"data: \")\n        ]\n        text = \"\".join(p[\"text\"] for p in payloads if p[\"kind\"] == \"token\")\n        print(response.status_code, [p[\"kind\"] for p in payloads], repr(text))\n"
+    },
+    "teaching": {
+      "intro": [
+        "StreamingResponse sends output incrementally from an iterator or async generator. Server-sent events (SSE) use text/event-stream, named event lines, data lines and a blank line terminating each event. SSE is one-way server-to-client; it is not WebSocket bidirectional communication.",
+        "Use typed event envelopes for deltas, done and application errors. Validate/authenticate requests before streaming starts; after headers are sent a later provider failure cannot change the HTTP status. Emit an explicit stream_error event or abort with an incomplete status; do not emit done after failure."
+      ],
+      "why": "FDE customer-facing AI interfaces should show progress quickly, handle cancellation or connection errors, preserve exact deltas and avoid displaying a partial result as complete. React EventSource plus FastAPI is a simple local demonstration; real sensitive POST prompts require a fetch stream and robust framing parser or other appropriate authenticated design.",
+      "diagram": [
+        "Validate and authorize request before headers",
+        "Open async provider stream",
+        "Encode each typed SSE event",
+        "React appends token deltas",
+        "Explicit done / stream_error; close connection"
+      ],
+      "comparison": {
+        "title": "Transport choice",
+        "headers": [
+          "Approach",
+          "Direction",
+          "Use"
+        ],
+        "rows": [
+          [
+            "Regular JSON HTTP",
+            "Request then full response",
+            "Small completed result"
+          ],
+          [
+            "SSE",
+            "Server to client",
+            "Progress and model deltas"
+          ],
+          [
+            "Fetch streaming",
+            "Request with streamed response",
+            "POST prompts/custom headers and parser"
+          ],
+          [
+            "WebSocket",
+            "Bidirectional",
+            "Interactive two-way channels"
+          ],
+          [
+            "Typed terminal events",
+            "Explicit lifecycle",
+            "Complete vs incomplete status"
+          ]
+        ]
+      },
+      "blocks": [
+        {
+          "title": "SSE wire format",
+          "text": "Each frame has event: name, data: JSON, then a blank line. JSON encoding safely escapes embedded newline characters. Do not parse network chunks as complete events without buffering and framing support."
+        },
+        {
+          "title": "React EventSource consumer",
+          "text": "This supporting component expects the local GET /stream example. Native EventSource handles framing, but cannot set arbitrary Authorization headers or send POST bodies. Close on done, application error, connection failure and component cleanup. Do not put private prompts or secrets in the URL.",
+          "files": [
+            {
+              "name": "StreamAnswer.tsx",
+              "code": "import { useEffect, useState } from \"react\";\n\nexport function StreamAnswer({ question }: { question: string }) {\n  const [answer, setAnswer] = useState(\"\");\n  const [status, setStatus] = useState(\"connecting\");\n\n  useEffect(() => {\n    setAnswer(\"\");\n    setStatus(\"connecting\");\n    const url = \"/stream?\" + new URLSearchParams({ question });\n    const source = new EventSource(url);\n    source.addEventListener(\"token\", (e: MessageEvent) => {\n      try {\n        const event: unknown = JSON.parse(e.data);\n        if (!event || typeof event !== \"object\" ||\n            !(\"kind\" in event) || event.kind !== \"token\" ||\n            !(\"text\" in event) || typeof event.text !== \"string\") {\n          throw new Error(\"Invalid event\");\n        }\n        const text = event.text;\n        setAnswer(prev => prev + text);\n        setStatus(\"streaming\");\n      } catch {\n        setStatus(\"invalid event\");\n        source.close();\n      }\n    });\n    source.addEventListener(\"done\", () => {\n      setStatus(\"complete\");\n      source.close();\n    });\n    source.addEventListener(\"stream_error\", () => {\n      setStatus(\"incomplete: provider error\");\n      source.close();\n    });\n    source.onerror = () => {\n      setStatus(\"incomplete: connection error\");\n      source.close();\n    };\n    return () => source.close();\n  }, [question]);\n\n  return <section><p>{answer}</p><small>{status}</small></section>;\n}\n"
+            }
+          ]
+        },
+        {
+          "title": "Handle failure after headers",
+          "text": "Preflight input and authorization before returning the stream. Once HTTP 200 is sent, an upstream failure is represented by a stream_error frame (or an interrupted incomplete connection). Never claim success based solely on HTTP 200."
+        },
+        {
+          "title": "Production reliability and evaluation",
+          "text": "Use actual authenticated upstream clients, disconnect cleanup, deadline and output cap, bounded concurrency, proxy buffering/heartbeat checks and monitoring. Track time to first event, completion latency, incomplete streams and error rate. TestClient checks content, not real incremental network delivery."
+        }
+      ],
+      "interviews": [
+        [
+          "What is SSE?",
+          "One-way server-to-client HTTP event streaming with text/event-stream framing."
+        ],
+        [
+          "Which terminal event indicates success in this example?",
+          "done, not merely HTTP 200."
+        ],
+        [
+          "What if a provider fails after headers?",
+          "Send a safe stream_error event or interrupt the incomplete stream; cannot replace committed HTTP status."
+        ],
+        [
+          "How does React consume SSE?",
+          "EventSource listens to named events and appends validated deltas; close on terminal events or unmount."
+        ],
+        [
+          "Can EventSource send POST with arbitrary auth headers?",
+          "Native EventSource uses GET and does not support arbitrary custom headers; use fetch streaming when appropriate."
+        ],
+        [
+          "Does TestClient prove token-by-token network timing?",
+          "No; test bodies and lifecycle semantics, then separately test real server/proxy delivery."
+        ]
+      ],
+      "assignment": [
+        "Implement typed token, done and stream_error SSE events.",
+        "Use an async generator and StreamingResponse.",
+        "Test normal completion, upstream failure after first chunk, and invalid request.",
+        "Adapt React EventSource to close on terminal events and unmount.",
+        "Explain how to handle private prompts, authorization, proxy buffering and disconnects in production."
+      ],
+      "assignment_answer": "200 ['token','token','done'] 'Hello Parth!'; 200 ['token','stream_error'] 'Hello'; 422 invalid request. Partial failure never sends done.",
+      "quiz": [
+        [
+          "Which media type is used for SSE?",
+          [
+            "text/event-stream",
+            "application/zip",
+            "image/png",
+            "audio/wav"
+          ],
+          0,
+          "SSE uses text/event-stream."
+        ],
+        [
+          "What terminates an SSE event frame?",
+          [
+            "Comma",
+            "Blank line",
+            "Tab",
+            "Single space"
+          ],
+          1,
+          "A blank line separates frames."
+        ],
+        [
+          "Provider fails after HTTP 200 headers. What should occur?",
+          [
+            "Change sent status to 422",
+            "Always send done",
+            "Emit stream_error or mark incomplete",
+            "Invent rest of answer"
+          ],
+          2,
+          "HTTP headers have already been committed."
+        ],
+        [
+          "What must React do on done or unmount?",
+          [
+            "Reconnect forever",
+            "Discard all cleanup",
+            "Leave connection open",
+            "Close EventSource"
+          ],
+          3,
+          "Close resources explicitly."
+        ],
+        [
+          "Does buffered TestClient prove real time-to-first-token?",
+          [
+            "No",
+            "Yes always",
+            "Only on Mac",
+            "Only with Pydantic"
+          ],
+          0,
+          "Separate network timing tests are needed."
+        ]
+      ],
+      "lab": "dg-sse",
+      "expected_code_output": "200 ['token', 'token', 'done'] 'Hello Parth!'\n200 ['token', 'stream_error'] 'Hello'\n422 invalid request"
+    }
+  }
+}

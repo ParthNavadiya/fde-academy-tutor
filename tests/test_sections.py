@@ -14,11 +14,11 @@ class SectionsTest(unittest.TestCase):
     def post(self,path,body): return self.client.post('/api/'+path,json=body)
     def test_curriculum(self):
         self.assertEqual(len(COURSE['days']),30)
-        self.assertEqual(len(SECTIONS),662)
+        self.assertEqual(len(SECTIONS),669)
         self.assertTrue(all(s['check'][0] and s['check'][1] and s['tasks'] for s in SECTIONS.values()))
         self.assertTrue(all(len(s['detail']['diagram'])>=3 and len(s['detail']['walkthrough'])>=3 and s['detail']['mistake'] and s['detail']['practice_check'] for s in SECTIONS.values()))
-        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),662)
-        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),108)
+        self.assertEqual(len({tuple(s['detail']['walkthrough']) for s in SECTIONS.values()}),669)
+        self.assertEqual(sum(len(m['sections']) for m in COURSE['days'][0]['modules']),115)
         for day in COURSE['days'][1:]:
             self.assertEqual(len(day['modules']),5)
             for module in day['modules']:
@@ -235,6 +235,155 @@ with TestClient(app) as client:
         self.assertNotIn(new,state["completed"])
         self.assertEqual(state["notes"][old],"Existing async notes")
         self.assertEqual(state["lesson_work"][new],"No provider agreement means review")
+        self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
+        self.assertEqual(state["cursor"],new)
+
+    def test_decorators_streaming_all_eight(self):
+        expected = [f"1/5.13.{n}" for n in range(1, 9)]
+        sections = COURSE["days"][0]["modules"][4]["sections"]
+        self.assertEqual([s["id"] for s in sections if s.get("unit") == "Decorators, generators, and streaming"], expected)
+        i = next(i for i, s in enumerate(sections) if s["id"] == expected[0])
+        self.assertEqual(sections[i-1]["id"], "1/5.12.8")
+        self.assertEqual(sections[i+8]["id"], "1/5.14.1")
+        labs = set()
+        for sid in expected:
+            with self.subTest(sid=sid):
+                response = self.client.get("/api/section-lesson/" + sid)
+                self.assertEqual(response.status_code, 200)
+                content = response.json()
+                self.assertEqual(content["quiz_source"], "authored")
+                self.assertGreaterEqual(len(content["blocks"]), 4)
+                self.assertGreaterEqual(len(content["interviews"]), 5)
+                self.assertGreaterEqual(len(content["assignment"]), 4)
+                self.assertEqual(len(content["quiz"]), 5)
+                self.assertTrue(content["comparison"]["rows"] and content["lab"].startswith("dg-"))
+                labs.add(content["lab"])
+                src = SECTIONS[sid]["code"]
+                if sid == expected[3]:
+                    src += """
+from io import StringIO
+from contextlib import redirect_stdout
+
+async def extra_checks():
+    attempts = 0
+    @retry_read(2)
+    async def unavailable():
+        nonlocal attempts
+        attempts += 1
+        raise TimeoutError("still unavailable")
+    try:
+        await unavailable()
+    except TimeoutError:
+        assert attempts == 2
+    else:
+        raise AssertionError("Timeout must propagate")
+
+    attempts = 0
+    @retry_read(3)
+    async def forbidden():
+        nonlocal attempts
+        attempts += 1
+        raise PermissionError("denied")
+    try:
+        await forbidden()
+    except PermissionError:
+        assert attempts == 1
+    else:
+        raise AssertionError("Permission error must propagate")
+
+    attempts = 0
+    @retry_read(3)
+    async def cancelled():
+        nonlocal attempts
+        attempts += 1
+        raise asyncio.CancelledError
+    try:
+        await cancelled()
+    except asyncio.CancelledError:
+        assert attempts == 1
+    else:
+        raise AssertionError("Cancellation must propagate")
+
+with redirect_stdout(StringIO()):
+    asyncio.run(extra_checks())
+try:
+    retry_read(0)
+except ValueError:
+    pass
+else:
+    raise AssertionError("Invalid attempt count")
+"""
+                elif sid == expected[5]:
+                    src += """
+assert list(batches(iter([1,2,3,4,5]), 2)) == [[1,2],[3,4],[5]]
+try:
+    next(batches(iter([1]), 0))
+except ValueError:
+    pass
+else:
+    raise AssertionError("Invalid batch size")
+"""
+                elif sid == expected[-1]:
+                    src += r"""
+with TestClient(app) as client:
+    for question, kinds in (("Hello", ["token","token","done"]), ("Broken provider", ["token","stream_error"])):
+        r = client.get("/stream", params={"question":question})
+        assert r.status_code == 200
+        assert "text/event-stream" in r.headers["content-type"]
+        assert r.text.endswith("\n\n")
+        payloads = []
+        for part in r.text.strip().split("\n\n"):
+            name, data = part.splitlines()
+            event = StreamEvent.model_validate_json(data[6:])
+            assert name == "event: " + event.kind
+            payloads.append(event)
+        assert [e.kind for e in payloads] == kinds
+        assert [e.seq for e in payloads] == list(range(1,len(kinds)+1))
+    assert client.get("/stream", params={"question":""}).status_code == 422
+
+async def close_check():
+    global provider
+    original = provider
+    closed = []
+    async def tracked(question):
+        try:
+            yield "first"
+            await asyncio.Event().wait()
+        finally:
+            closed.append(True)
+    provider = tracked
+    try:
+        async with aclosing(events("Hello")) as stream:
+            assert "event: token" in await anext(stream)
+        assert closed == [True]
+    finally:
+        provider = original
+asyncio.run(close_check())
+"""
+                result = self.post("run", {"language":"python","code":src,"trusted":True})
+                self.assertEqual(result.status_code, 200)
+                self.assertTrue(result.json()["ok"], result.json())
+                self.assertTrue(result.json()["output"].strip().endswith(content["expected_code_output"]), result.json())
+                for block in content["blocks"]:
+                    for file in block.get("files", []):
+                        if file["name"].endswith(".py"):
+                            compile(file["code"], file["name"], "exec")
+        self.assertEqual(len(labs), 8)
+
+    def test_decorators_streaming_preserves_progress(self):
+        self.post("availability", {"hours":4})
+        old, new = "1/5.13.1", "1/5.13.8"
+        self.post("section", {"id":old,"action":"complete"})
+        self.post("section", {"id":old,"action":"note","text":"Existing decorator notes"})
+        self.post("section", {"id":new,"action":"open"})
+        self.post("section", {"id":new,"action":"practice","text":"Partial stream is not done"})
+        self.assertEqual(self.post("section-quiz", {"id":"lesson:"+new,
+            "answers":[q[2] for q in TEACHING[new]["quiz"]]}).json(), {"score":5,"total":5})
+        state = TestClient(create_app(self.db)).get("/api/section-state").json()
+        self.assertIn(old,state["completed"])
+        self.assertNotIn(new,state["completed"])
+        self.assertEqual(state["notes"][old],"Existing decorator notes")
+        self.assertEqual(state["lesson_work"][new],"Partial stream is not done")
         self.assertEqual(state["attempts"]["lesson:"+new][0]["score"],5)
         self.assertEqual(state["cursor"],new)
 
